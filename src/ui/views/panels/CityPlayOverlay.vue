@@ -10,14 +10,17 @@ import { hudFigure } from '../../cityHudFigure.js';
 import { boundsOf, placeBeside, placeWheel, stackPins, wheelBounds, wheelLayout, wheelSize } from '../../cityPlayModel.js';
 // FORK-ONLY (exp/city-game-hud, ?cityHud=…): the game HUD and the district layer's chips.
 import CityGameHud from './CityGameHud.vue';
+import CityPlotHighlight from './CityPlotHighlight.vue';
 import { pageHudFlags } from '../../../data/cityGameHud.js';
+import { pageLookFlags } from '../../../data/cityLookFlags.js';
 const hud = pageHudFlags();
+const diorama = pageLookFlags().look === 'diorama';
 
 // City builder play mode on the globe: the resource bar, the plot's radial
 // wheel and tag, in-world callouts and pins, and the concept carousel. The
 // globe owner (src/standalone/cityPlay.js) publishes the view and the screen
 // anchors; every click goes back through its controls.
-const { view, anchors, controls } = storeToRefs(useCityPlayStore());
+const { view, anchors, controls, massing } = storeToRefs(useCityPlayStore());
 
 const viewport = ref({ width: 1440, height: 900 });
 const measure = () => {
@@ -33,6 +36,13 @@ const active = computed(() => Boolean(view.value?.active));
 const mobile = computed(() => viewport.value.width < 600);
 const tier = computed(() => view.value?.tier ?? 'plot');
 const plotPoint = computed(() => anchors.value?.plot ?? null);
+const plotHighlight = computed(() => {
+  if (!diorama || !hud.drape || tier.value === 'district' || !view.value?.plot ||
+      view.value.district || massing.value?.on) return null;
+  const corners = anchors.value?.footprint;
+  if (corners?.length !== 4 || !corners.every(Boolean)) return null;
+  return corners.map(({ x, y }) => `${x},${y}`).join(' ');
+});
 const wheelWanted = computed(() => Boolean(view.value?.plot && view.value.wheelOpen && tier.value === 'plot'));
 // On a phone the wheel and the carousel take turns; on desktop both fit.
 const showCarousel = computed(
@@ -226,6 +236,7 @@ const bars = computed(() => {
 
 <template>
   <div v-if="active" class="city-play" data-city-play :data-city-play-tier="tier" :aria-label="t('City builder play mode')" role="region">
+    <CityPlotHighlight v-if="plotHighlight" :points="plotHighlight" :width="viewport.width" :height="viewport.height" />
     <div class="city-play-bar" data-city-play-bar>
       <span v-for="stat in stats" :key="stat.id" class="city-play-stat" :data-city-play-stat="stat.id">
         <span class="city-play-stat-label">{{ statLabels[stat.id] }}</span>

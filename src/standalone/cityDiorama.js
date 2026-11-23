@@ -14,6 +14,7 @@ import {
 } from '../data/cityDioramaMesh.js';
 import { plotFromId } from '../data/cityPlot.js';
 import { cityLocation } from '../data/cityLocations.js';
+import { paintWaterMaterial } from './cityWaterMaterial.js';
 
 // FORK-ONLY experiment (exp/city-look-diorama, city dream loop v3 arm 2):
 // ?look=diorama. Inside a disc around the capture district the Google
@@ -449,7 +450,7 @@ async function paintGround(fixture, built, o, R) {
   }
   g.globalAlpha = 1;
   // exp/city-loc-green: water from the fixture raster (sea rebuilt from the coastline, lakes,
-  // rivers): a pale shore halo, then soft-edged turquoise, then a deeper middle
+  // rivers): a pale shore halo, then painted wavelets, then a soft depth tint
   const wf = waterField(fixture);
   if (wf) {
     // cells at least `depth` cells from the shore (negative: grown onto the shore), as merged row runs
@@ -480,10 +481,10 @@ async function paintGround(fixture, built, o, R) {
     g.drawImage(layer('#d8e6b8', -1), 0, 0);
     g.globalAlpha = 1;
     g.filter = `blur(${(1.2 * s).toFixed(1)}px)`;
-    g.drawImage(layer('#4cc3c0', 0), 0, 0);
+    g.drawImage(paintWaterMaterial(layer('#fff', 0), s), 0, 0);
     g.filter = `blur(${(10 * s).toFixed(1)}px)`;
-    g.globalAlpha = 0.55;
-    g.drawImage(layer('#2f9fb0', 6), 0, 0);
+    g.globalAlpha = 0.22;
+    g.drawImage(layer('#477883', 6), 0, 0);
     g.restore();
   }
   // streets

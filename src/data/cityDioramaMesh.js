@@ -249,16 +249,22 @@ export const roadWidth = (t) => ROAD_WIDTH[t] ?? 0;
 // ---------- mesh builder (non-indexed, flat normals)
 export class Soup {
   constructor() { this.p = []; this.n = []; this.c = []; }
-  tri(a, b, c, col) {
+  tri(a, b, c, col, colB = col, colC = col) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const L = Math.hypot(nx, ny, nz) || 1;
     nx /= L; ny /= L; nz /= L;
     this.p.push(...a, ...b, ...c);
-    for (let i = 0; i < 3; i++) { this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2], 1); }
+    for (const rgb of [col, colB, colC]) {
+      this.n.push(nx, ny, nz);
+      this.c.push(rgb[0], rgb[1], rgb[2], 1);
+    }
   }
-  quad(a, b, c, d, col) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
+  quad(a, b, c, d, col, colB = col, colC = col, colD = col) {
+    this.tri(a, b, c, col, colB, colC);
+    this.tri(a, c, d, col, colC, colD);
+  }
   get triangles() { return this.p.length / 9; }
 }
 
@@ -319,7 +325,9 @@ function house(s, rect, z0, wallH, o, r, sat) {
   const wallHex = kit.walls[Math.floor(r() * kit.walls.length)];
   const roofHex = kit.roofs[Math.floor(r() * kit.roofs.length)];
   const wall = linear(wallHex, 0.05, r, sat);
-  const roof = linear(roofHex, 0.07, r, sat);
+  const roof = linear(roofHex, 0.07, r, sat * 0.72);
+  const eaveColour = roof.map((channel) => channel * 0.70);
+  const ridgeColour = roof.map((channel) => Math.min(1, channel * 1.27));
   const plinth = linear(PALETTE.plinth, 0.05, r, sat);
   const corners = [P(-A, -B), P(A, -B), P(A, B), P(-A, B)];
   const zt = z0 + wallH;
@@ -334,12 +342,12 @@ function house(s, rect, z0, wallH, o, r, sat) {
   const r0 = E(-ridgeA, 0, zt + rh);
   const r1 = E(ridgeA, 0, zt + rh);
   const q = [E(-A - e, -B - e, zt - 0.15), E(A + e, -B - e, zt - 0.15), E(A + e, B + e, zt - 0.15), E(-A - e, B + e, zt - 0.15)];
-  // the two long roof planes
-  s.quad(q[0], q[1], r1, r0, roof);
-  s.quad(q[2], q[3], r0, r1, roof);
+  // Interpolate the roof albedo from the darker eaves to the ridge.
+  s.quad(q[0], q[1], r1, r0, eaveColour, eaveColour, ridgeColour, ridgeColour);
+  s.quad(q[2], q[3], r0, r1, eaveColour, eaveColour, ridgeColour, ridgeColour);
   if (hip) {
-    s.tri(q[1], q[2], r1, roof);
-    s.tri(q[3], q[0], r0, roof);
+    s.tri(q[1], q[2], r1, eaveColour, eaveColour, ridgeColour);
+    s.tri(q[3], q[0], r0, eaveColour, eaveColour, ridgeColour);
   } else {
     // gable ends: wall coloured triangles above the walls, roof caps under the eaves
     const g0 = [E(-A, -B, zt), E(-A, B, zt), E(-A, 0, zt + rh - (e * rh) / (B + e))];

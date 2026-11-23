@@ -14,6 +14,7 @@ import {
 } from '../data/cityDioramaMesh.js';
 import { plotFromId } from '../data/cityPlot.js';
 import { cityLocation } from '../data/cityLocations.js';
+import { grassMaterial } from './cityGroundMaterial.js';
 
 // FORK-ONLY experiment (exp/city-look-diorama, city dream loop v3 arm 2):
 // ?look=diorama. Inside a disc around the capture district the Google
@@ -402,9 +403,10 @@ async function paintGround(fixture, built, o, R) {
     if (close) g.closePath();
   };
   // base grass with painted noise
-  g.fillStyle = '#6aa53d';
+  const grass = grassMaterial(g, TEX, s, prng(41));
+  g.fillStyle = grass;
   g.fillRect(0, 0, TEX, TEX);
-  const greens = ['#78b446', '#5d9937', '#86bf4e', '#9cc659', '#4f8c34', '#70ab40'];
+  const greens = ['#839c61', '#788e57', '#8fa56a', '#9bac77', '#748750', '#849960'];
   for (let i = 0; i < 9000; i++) {
     g.globalAlpha = 0.08 + r() * 0.12;
     g.fillStyle = greens[Math.floor(r() * greens.length)];
@@ -422,7 +424,7 @@ async function paintGround(fixture, built, o, R) {
       g.fill();
       continue;
     }
-    g.fillStyle = '#7dbd47';
+    g.fillStyle = grass;
     path(a.p, true);
     g.fill();
   }

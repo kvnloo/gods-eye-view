@@ -14,6 +14,7 @@ import {
 } from '../data/cityDioramaMesh.js';
 import { plotFromId } from '../data/cityPlot.js';
 import { cityLocation } from '../data/cityLocations.js';
+import { cityWaterAlbedo } from './cityWaterAlbedo.js';
 
 // FORK-ONLY experiment (exp/city-look-diorama, city dream loop v3 arm 2):
 // ?look=diorama. Inside a disc around the capture district the Google
@@ -417,7 +418,7 @@ async function paintGround(fixture, built, o, R) {
   // parks: lusher, with flower beds
   for (const a of fixture.areas ?? []) {
     if (a.k === 'water') {
-      g.fillStyle = '#3fb7b0';
+      g.fillStyle = cityWaterAlbedo(g, s);
       path(a.p, true);
       g.fill();
       continue;
@@ -449,14 +450,14 @@ async function paintGround(fixture, built, o, R) {
   }
   g.globalAlpha = 1;
   // exp/city-loc-green: water from the fixture raster (sea rebuilt from the coastline, lakes,
-  // rivers): a pale shore halo, then soft-edged turquoise, then a deeper middle
+  // rivers): a pale shore halo, then painted ripples, then a deeper middle
   const wf = waterField(fixture);
   if (wf) {
     // cells at least `depth` cells from the shore (negative: grown onto the shore), as merged row runs
     const layer = (color, depth) => {
       const m = new OffscreenCanvas(TEX, TEX);
       const q = m.getContext('2d');
-      q.fillStyle = color;
+      q.fillStyle = depth === 0 ? cityWaterAlbedo(q, s) : color;
       const grow = Math.max(0, -depth) * wf.cell * s;
       for (let row = 0; row < wf.n; row++) {
         const yTop = wf.half - row * wf.cell;
@@ -480,10 +481,10 @@ async function paintGround(fixture, built, o, R) {
     g.drawImage(layer('#d8e6b8', -1), 0, 0);
     g.globalAlpha = 1;
     g.filter = `blur(${(1.2 * s).toFixed(1)}px)`;
-    g.drawImage(layer('#4cc3c0', 0), 0, 0);
+    g.drawImage(layer(null, 0), 0, 0);
     g.filter = `blur(${(10 * s).toFixed(1)}px)`;
-    g.globalAlpha = 0.55;
-    g.drawImage(layer('#2f9fb0', 6), 0, 0);
+    g.globalAlpha = 0.22;
+    g.drawImage(layer('#4f7d91', 6), 0, 0);
     g.restore();
   }
   // streets

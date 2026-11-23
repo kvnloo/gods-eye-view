@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium';
 import {
   DIORAMA_DEFAULTS,
+  TREE_SURFACE_ALPHA,
   buildDiorama,
   dioramaOptions,
   groundSampler,
@@ -14,6 +15,7 @@ import {
 } from '../data/cityDioramaMesh.js';
 import { plotFromId } from '../data/cityPlot.js';
 import { cityLocation } from '../data/cityLocations.js';
+import { CITY_SCENE_GRADE_GLSL } from './citySceneGrade.js';
 
 // FORK-ONLY experiment (exp/city-look-diorama, city dream loop v3 arm 2):
 // ?look=diorama. Inside a disc around the capture district the Google
@@ -41,6 +43,7 @@ const TEX = 2048;
 const CUT_SIDES = 72;
 
 const LIGHT_FS = /* glsl */ `
+${CITY_SCENE_GRADE_GLSL}
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec3 p = fsInput.attributes.positionMC;
   bool isGround = fsInput.attributes.color_0.a < 0.75;
@@ -57,7 +60,10 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   float hemi = dot(n, U) * 0.5 + 0.5;
   vec3 amb = mix(u_groundAmb, u_skyAmb, hemi) * u_ambient;
   vec3 c = material.diffuse * (amb + u_keyColor * key * u_key);
-  material.diffuse = c;
+  // Both instanced and merged trees carry this tag in the opaque COLOR_0 stream.
+  bool isTree = abs(fsInput.attributes.color_0.a - ${TREE_SURFACE_ALPHA}) < 0.01;
+  if (isTree) material.alpha = 1.0;
+  material.diffuse = isTree ? c : gradeCitySurface(c);
 }
 `;
 

@@ -216,7 +216,7 @@ export function inPolygon([x, y], ps) {
   return inside;
 }
 
-function segDist([px, py], [ax, ay], [bx, by]) {
+export function segDist([px, py], [ax, ay], [bx, by]) {
   const dx = bx - ax;
   const dy = by - ay;
   const L = dx * dx + dy * dy || 1;
@@ -384,7 +384,7 @@ function pine(s, x, y, z, k, r, sat, pick) {
     const rr = rad * (1 - i * (tiers === 2 ? 0.38 : 0.26));
     cone(s, x, y, z0, h * (tiers === 2 ? 0.6 - i * 0.12 : 0.5 - i * 0.08), rr, pick?.lod ? 6 : 7, col, rot + i);
   }
-  return { r: rad, h };
+  return { r: rad, h, crownRadius: rad };
 }
 
 function broadleaf(s, x, y, z, k, r, o, sat, pick) {
@@ -402,7 +402,7 @@ function broadleaf(s, x, y, z, k, r, o, sat, pick) {
     const t = r() * 6.28;
     blob(s, x + Math.cos(t) * rad * 0.6, y + Math.sin(t) * rad * 0.6, z + h + rad * 0.35, rad * 0.62, rad * 0.55, i ? col : col2, r);
   }
-  return { r: rad * 1.25, h: h + rad * 1.5 };
+  return { r: rad * 1.25, h: h + rad * 1.5, crownRadius: rad * 1.22 };
 }
 
 // ---------- water (fixture@2, exp/city-loc-green): a run-length raster of water bodies
@@ -684,8 +684,9 @@ export function buildDiorama(fixture, ground, o = DIORAMA_DEFAULTS, waterLevels 
       trees.push({ x, y, r: p.r * k, h: p.h * k });
       return;
     }
+    const start = s.p.length / 3;
     const t = kind === 'pine' ? pine(s, x, y, z, k, r, sat) : broadleaf(s, x, y, z, k, r, o, sat);
-    trees.push({ x, y, r: t.r, h: t.h });
+    trees.push({ x, y, z, ...t, start, end: s.p.length / 3 });
   };
   const inGreen = (x, y) => green.some((g) => inPolygon([x, y], g.p));
   // 1 mapped street trees

@@ -14,6 +14,7 @@ import {
 } from '../data/cityDioramaMesh.js';
 import { plotFromId } from '../data/cityPlot.js';
 import { cityLocation } from '../data/cityLocations.js';
+import { trimPlotTrees } from './cityPlotTrees.js';
 
 // FORK-ONLY experiment (exp/city-look-diorama, city dream loop v3 arm 2):
 // ?look=diorama. Inside a disc around the capture district the Google
@@ -712,9 +713,12 @@ export async function mountCityDiorama({ viewer, win = globalThis.window, search
     },
     fragmentShaderText: LIGHT_FS,
   });
-  const model = await Cesium.Model.fromGltfAsync({
-    gltf: bytes,
-    modelMatrix: enu,
+  const loadModel = (gltf, modelMatrix = enu, revision = 0) => Cesium.Model.fromGltfAsync({
+    gltf,
+    // Cesium keys in-memory glTF resources by URL. Each revision has its own buffers.
+    basePath: new URL(`./gev-diorama-${t0}-${revision}.glb`, globalThis.location.href).href,
+    modelMatrix,
+    incrementallyLoadTextures: false,
     upAxis: Cesium.Axis.Z,
     forwardAxis: Cesium.Axis.X,
     customShader: shader,
@@ -722,7 +726,53 @@ export async function mountCityDiorama({ viewer, win = globalThis.window, search
     backFaceCulling: true,
     allowPicking: true,
   });
+  const fullModel = await loadModel(bytes);
+  let model = fullModel;
   scene.primitives.add(model);
+  let pendingModel;
+  let selectionRevision = 0;
+
+  function syncPlotTrees(corners) {
+    const revision = ++selectionRevision;
+    if (pendingModel) {
+      scene.primitives.remove(pendingModel);
+      pendingModel = null;
+    }
+    const trimmed = corners && trimPlotTrees(built, corners);
+    if (!trimmed) {
+      if (model !== fullModel) {
+        fullModel.show = model.show;
+        scene.primitives.remove(model);
+        model = fullModel;
+      }
+      state.trimmedTrees = 0;
+      scene.requestRender();
+      return;
+    }
+    const { objects, protos, count } = trimmed;
+    loadModel(glb({ ground: gm, objects, png, protos }), model.modelMatrix, revision).then((replacement) => {
+      if (revision !== selectionRevision) {
+        replacement.destroy();
+        return;
+      }
+      replacement.show = false;
+      replacement.modelMatrix = model.modelMatrix;
+      pendingModel = scene.primitives.add(replacement);
+      replacement.readyEvent.addEventListener(() => {
+        replacement.show = model.show;
+        replacement.modelMatrix = model.modelMatrix;
+        if (model === fullModel) fullModel.show = false;
+        else scene.primitives.remove(model);
+        model = replacement;
+        pendingModel = null;
+        state.trimmedTrees = count;
+        scene.requestRender();
+      });
+      scene.requestRender();
+    }).catch((error) => {
+      if (revision === selectionRevision) console.warn('Unable to trim selected plot trees', error);
+    });
+  }
 
   // the cut: a disc on every shown photoreal tileset, kept as tilesets come and go
   const disc = Array.from({ length: CUT_SIDES }, (_, i) => {
@@ -772,12 +822,18 @@ export async function mountCityDiorama({ viewer, win = globalThis.window, search
   const local = ([lo, la]) => [(lo - lon) * kx, (la - lat) * M];
   const at = (x, y, up) => Cesium.Cartesian3.fromDegrees(lon + x / kx, lat + y / M, h0 + gz(x, y) + up);
   let markKey = '';
+  let selectedPlotId = null;
   function syncMark() {
     let snap = null;
     try {
       snap = win?.__gevCityPlay?.snapshot?.() ?? null;
     } catch {
       snap = null;
+    }
+    const plotId = snap?.active ? snap.plot?.id ?? null : null;
+    if (plotId !== selectedPlotId) {
+      selectedPlotId = plotId;
+      syncPlotTrees(plotId && plotFromId(plotId)?.corners.map(local));
     }
     const ids = snap?.district?.length ? snap.district.map((d) => d?.id ?? d) : snap?.plot?.id ? [snap.plot.id] : [];
     const key = ids.join(',');
@@ -828,6 +884,7 @@ export async function mountCityDiorama({ viewer, win = globalThis.window, search
     liftNow = lift;
     Cesium.Matrix4.multiply(enu, Cesium.Matrix4.fromTranslation(new Cesium.Cartesian3(0, 0, lift), liftM), liftM);
     model.modelMatrix = liftM;
+    if (model !== fullModel) fullModel.modelMatrix = liftM;
     state.lift = lift;
     scene.requestRender();
   }
@@ -892,7 +949,7 @@ export async function mountCityDiorama({ viewer, win = globalThis.window, search
   scene.requestRender();
   const api = {
     state,
-    model,
+    get model() { return model; },
     stage,
     // exp/city-loop-v3: the concept drape (src/standalone/cityConceptDrape.js)
     // cannot classify onto the cut photoreal tiles inside the disc, so it lies
@@ -925,7 +982,10 @@ export async function mountCityDiorama({ viewer, win = globalThis.window, search
       }
       cuts.clear();
       viewer.dataSources.remove(marks, true);
-      scene.primitives.remove(model);
+      selectionRevision++;
+      if (pendingModel) scene.primitives.remove(pendingModel);
+      if (model !== fullModel) scene.primitives.remove(model);
+      scene.primitives.remove(fullModel);
       scene.postProcessStages.remove(stage);
       viewer.creditDisplay?.removeStaticCredit?.(credit);
       for (const c of terrainCredits) viewer.creditDisplay?.removeStaticCredit?.(c);

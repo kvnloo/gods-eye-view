@@ -14,6 +14,7 @@ import {
 } from '../data/cityDioramaMesh.js';
 import { plotFromId } from '../data/cityPlot.js';
 import { cityLocation } from '../data/cityLocations.js';
+import { paintWaterFoam } from './cityWaterFoam.js';
 
 // FORK-ONLY experiment (exp/city-look-diorama, city dream loop v3 arm 2):
 // ?look=diorama. Inside a disc around the capture district the Google
@@ -480,11 +481,13 @@ async function paintGround(fixture, built, o, R) {
     g.drawImage(layer('#d8e6b8', -1), 0, 0);
     g.globalAlpha = 1;
     g.filter = `blur(${(1.2 * s).toFixed(1)}px)`;
-    g.drawImage(layer('#4cc3c0', 0), 0, 0);
+    const waterMask = layer('#4cc3c0', 0);
+    g.drawImage(waterMask, 0, 0);
     g.filter = `blur(${(10 * s).toFixed(1)}px)`;
     g.globalAlpha = 0.55;
     g.drawImage(layer('#2f9fb0', 6), 0, 0);
     g.restore();
+    paintWaterFoam(g, wf, X, Y, s, waterMask);
   }
   // streets
   const cob = o.roads === 'dirt'

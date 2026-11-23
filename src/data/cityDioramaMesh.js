@@ -8,6 +8,8 @@
 // discs, shadow polygons). Deterministic: one seeded PRNG, no Math.random.
 // No Cesium import, so it runs (and is tested) in node.
 
+import { addShoreRocks } from './cityShoreRocks.js';
+
 export const DIORAMA_DEFAULTS = Object.freeze({
   // Defaults = the loop's best (rounds 1-6, loop-v3/arm-diorama/REPORT.md); every knob stays a ?dio= override.
   radius: 720, // the photoreal tiles are cut inside this disc (r5: 430 -> 720)
@@ -734,6 +736,10 @@ export function buildDiorama(fixture, ground, o = DIORAMA_DEFAULTS, waterLevels 
       plant(x, y, r() < 0.75 ? 'pine' : 'leaf');
     }
   }
+  addShoreRocks({
+    water, radius: R, heightAt: gz, free, random: prng(20261123),
+    makeSoup: () => new Soup(), color: linear(PALETTE.rock), protos,
+  });
   const instTris = [...protos.values()].reduce((a, p) => a + p.soup.triangles * p.instances.length, 0);
   return {
     soup: s,

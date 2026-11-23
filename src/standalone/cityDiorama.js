@@ -1,4 +1,5 @@
 import * as Cesium from 'cesium';
+import { CITY_SCENE_GRADE_GLSL } from './citySceneGrade.js';
 import {
   DIORAMA_DEFAULTS,
   buildDiorama,
@@ -116,6 +117,8 @@ vec3 softened(vec2 uv, float k) {
   return s / 9.0;
 }
 
+${CITY_SCENE_GRADE_GLSL}
+
 void main() {
   vec2 uv = v_textureCoordinates;
   vec4 src = texture(colorTexture, uv);
@@ -143,7 +146,10 @@ void main() {
   if (lens > 0.001) src.rgb = mix(src.rgb, softened(uv, 1.0 + 3.0 * lens), clamp(lens * 1.4, 0.0, 1.0));
   // a mist bank hugging the cut: the sliced photoreal walls fade into haze
   float m = dist >= 0.0 ? mist * exp(-pow(max(dist - cutR + 8.0, 0.0) / max(mistW, 1.0), 2.0)) * step(cutR - 8.0, dist) : 0.0;
-  if (t <= 0.001 && m <= 0.001 && (bank <= 0.001 || dist < 0.0)) { out_FragColor = src; return; }
+  if (t <= 0.001 && m <= 0.001 && (bank <= 0.001 || dist < 0.0)) {
+    out_FragColor = vec4(gradeCityScene(src.rgb), src.a);
+    return;
+  }
   vec3 b = softened(uv, 1.0 + 2.5 * t);
   float l = dot(b, vec3(0.299, 0.587, 0.114));
   // warm = 0: grey haze (desaturate + fog). warm = 1: the context takes the
@@ -186,7 +192,7 @@ void main() {
     vec3 cloud = mix(vec3(0.74, 0.80, 0.88), vec3(1.0, 0.98, 0.94), smoothstep(0.35, 0.8, n2 * 0.6 + puff * 0.5));
     outc = mix(outc, cloud, clamp(dens * bank, 0.0, 1.0));
   }
-  out_FragColor = vec4(outc, src.a);
+  out_FragColor = vec4(gradeCityScene(outc), src.a);
 }
 `;
 

@@ -370,6 +370,9 @@ function wallHeight(b, o, r) {
 }
 
 // ---------- trees
+// COLOR_0 alpha carries a surface class in the opaque diorama model.
+export const TREE_SURFACE_ALPHA = 0.875;
+
 function pine(s, x, y, z, k, r, sat, pick) {
   const h = (7 + r() * 5) * k;
   const rad = (2.2 + r() * 0.9) * k;
@@ -568,6 +571,7 @@ export function buildDiorama(fixture, ground, o = DIORAMA_DEFAULTS) {
       const dims = kind === 'pine'
         ? pine(ps, 0, 0, 0, 1, pr, sat, { col: Number(col), lod: o.lod })
         : broadleaf(ps, 0, 0, 0, 1, pr, o, sat, { col: Number(col), autumn: autumn === '1', lod: o.lod });
+      for (let i = 3; i < ps.c.length; i += 4) ps.c[i] = TREE_SURFACE_ALPHA;
       protos.set(key, { soup: ps, ...dims, instances: [] });
     }
     return protos.get(key);
@@ -584,7 +588,9 @@ export function buildDiorama(fixture, ground, o = DIORAMA_DEFAULTS) {
       trees.push({ x, y, r: p.r * k, h: p.h * k });
       return;
     }
+    const firstColor = s.c.length;
     const t = kind === 'pine' ? pine(s, x, y, z, k, r, sat) : broadleaf(s, x, y, z, k, r, o, sat);
+    for (let i = firstColor + 3; i < s.c.length; i += 4) s.c[i] = TREE_SURFACE_ALPHA;
     trees.push({ x, y, r: t.r, h: t.h });
   };
   const inGreen = (x, y) => green.some((g) => inPolygon([x, y], g.p));

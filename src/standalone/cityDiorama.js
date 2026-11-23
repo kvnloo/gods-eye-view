@@ -14,6 +14,7 @@ import {
 } from '../data/cityDioramaMesh.js';
 import { plotFromId } from '../data/cityPlot.js';
 import { cityLocation } from '../data/cityLocations.js';
+import { DIORAMA_FILL_GLSL, dioramaOcclusion } from './cityDioramaLighting.js';
 
 // FORK-ONLY experiment (exp/city-look-diorama, city dream loop v3 arm 2):
 // ?look=diorama. Inside a disc around the capture district the Google
@@ -41,6 +42,7 @@ const TEX = 2048;
 const CUT_SIDES = 72;
 
 const LIGHT_FS = /* glsl */ `
+${DIORAMA_FILL_GLSL}
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec3 p = fsInput.attributes.positionMC;
   bool isGround = fsInput.attributes.color_0.a < 0.75;
@@ -55,7 +57,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   // soft wrapped key, two-step toon edge kept gentle
   float key = smoothstep(-0.05, 0.6, ndl);
   float hemi = dot(n, U) * 0.5 + 0.5;
-  vec3 amb = mix(u_groundAmb, u_skyAmb, hemi) * u_ambient;
+  vec3 amb = dioramaFill(p.xy, hemi, isGround);
   vec3 c = material.diffuse * (amb + u_keyColor * key * u_key);
   material.diffuse = c;
 }
@@ -703,8 +705,13 @@ export async function mountCityDiorama({ viewer, win = globalThis.window, search
       u_keyWC: { type: Cesium.UniformType.VEC3, value: keyWC },
       u_upWC: { type: Cesium.UniformType.VEC3, value: upWC },
       u_keyColor: { type: Cesium.UniformType.VEC3, value: lin('#fff1d6') },
-      u_skyAmb: { type: Cesium.UniformType.VEC3, value: lin('#d9ecff') },
+      u_skyAmb: { type: Cesium.UniformType.VEC3, value: lin('#ebf2ff') },
       u_groundAmb: { type: Cesium.UniformType.VEC3, value: lin('#9d9478') },
+      u_occlusion: {
+        type: Cesium.UniformType.SAMPLER_2D,
+        value: new Cesium.TextureUniform(dioramaOcclusion(built, Rg)),
+      },
+      u_occlusionScale: { type: Cesium.UniformType.FLOAT, value: 1 / (2 * Rg) },
       u_ambient: { type: Cesium.UniformType.FLOAT, value: o.ambient },
       u_key: { type: Cesium.UniformType.FLOAT, value: o.key },
       u_hole: { type: Cesium.UniformType.VEC4, value: new Cesium.Cartesian4(1e9, 1e9, -1e9, -1e9) },

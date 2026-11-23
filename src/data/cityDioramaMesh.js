@@ -8,6 +8,8 @@
 // discs, shadow polygons). Deterministic: one seeded PRNG, no Math.random.
 // No Cesium import, so it runs (and is tested) in node.
 
+import { appendClusteredCanopy } from './cityCanopyGeometry.js';
+
 export const DIORAMA_DEFAULTS = Object.freeze({
   // Defaults = the loop's best (rounds 1-6, loop-v3/arm-diorama/REPORT.md); every knob stays a ?dio= override.
   radius: 720, // the photoreal tiles are cut inside this disc (r5: 430 -> 720)
@@ -45,7 +47,7 @@ export const DIORAMA_DEFAULTS = Object.freeze({
   mistW: 70, // its width, metres
   warm: 1, // (r7) 1: the photoreal context takes a warm palette pull instead of grey haze
   fx: 'r700', // r520 | r700 (wider OSM fixture; needed for radius > 500)
-  lod: 1, // (r6) 1: lighter tree prototypes (2-tier pines, 1-2 crown blobs) for software renderers
+  lod: 1, // (r6) 1: lighter tree prototypes (2-tier pines, 4 crown lobes) for software renderers
   instanced: 1, // trees as EXT_mesh_gpu_instancing prototypes (0: merged into one mesh)
   street: 0.8, // (r2) probability of a street tree every 9 m along each side of wide streets
   // exp/city-loop-v3 seam trials (D1, after 4 blend trials): new mechanism classes
@@ -396,8 +398,12 @@ function broadleaf(s, x, y, z, k, r, o, sat, pick) {
   const col2 = col.map((c) => c * 0.8);
   const trunk = linear(PALETTE.trunk, 0.05, r, sat);
   prism(s, ring(x, y, 0.3 * k, 5, r() * 6), z - 0.3, z + h, trunk, false);
+  if (pick) {
+    appendClusteredCanopy(s, ICO, x, y, z + h, rad, col, r, pick.lod);
+    return { r: rad * 1.25, h: h + rad * 1.5 };
+  }
   blob(s, x, y, z + h + rad * 0.6, rad, rad * 0.85, col, r);
-  const n = pick?.lod ? Math.floor(r() * 2) : 1 + Math.floor(r() * 2);
+  const n = 1 + Math.floor(r() * 2);
   for (let i = 0; i < n; i++) {
     const t = r() * 6.28;
     blob(s, x + Math.cos(t) * rad * 0.6, y + Math.sin(t) * rad * 0.6, z + h + rad * 0.35, rad * 0.62, rad * 0.55, i ? col : col2, r);

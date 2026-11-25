@@ -248,7 +248,8 @@ export async function installNearField(viewer, { win = globalThis.window } = {})
         u_nfIsTree: { type: Cesium.UniformType.FLOAT, value: isTree ? 1 : 0 },
         ...lightUniforms(),
         ...(paint && { u_nfPaint: { type: Cesium.UniformType.VEC4,
-          value: new Cesium.Cartesian4(paint.meadow, paint.patina, paint.darkLift, paint.shadeCool) } }),
+          value: new Cesium.Cartesian4(paint.meadow, paint.patina, paint.darkLift, paint.shadeCool) },
+          u_nfWall: { type: Cesium.UniformType.VEC2, value: new Cesium.Cartesian2(paint.wallShade, paint.wallWarm) } }),
       },
       fragmentShaderText: world ? (ground ? GROUND_FS : isTree ? WORLD_TREE_FS : WORLD_MODEL_FS) : water ? WATER_FS : MODEL_FS,
     });

@@ -146,6 +146,15 @@ vec3 painted(vec3 c, vec3 wc, float up) {
   c *= mix(vec3(1.0), vec3(0.96, 1.0, 1.035) * (0.93 + 0.16 * paintNoise(p * 0.22)), grey * u_nfPaint.y);
   return c + vec3(0.88, 0.94, 1.07) * u_nfPaint.z * (1.0 - smoothstep(0.0, 0.18, dot(c, luma)));
 }
+// Wall response (pack look.wallShade/wallWarm): vertical faces turned from the sun darken, lit ones
+// warm up, so near facades read as lit/shaded planes instead of one flat value. 0 = off.
+vec3 wallLight(vec3 col, vec3 n, vec3 upEC) {
+  float vert = 1.0 - smoothstep(0.25, 0.6, abs(dot(n, upEC)));
+  float lit = smoothstep(-0.05, 0.55, dot(n, czm_lightDirectionEC));
+  vec3 shade = (1.0 - u_nfWall.x) * mix(vec3(1.0), u_nfShadow, 0.5 * min(1.0, u_nfWall.x * 4.0));
+  vec3 sun = vec3(1.0) + u_nfWall.y * (u_nfWarm / max(1e-3, dot(u_nfWarm, vec3(1.0 / 3.0))) - vec3(1.0));
+  return col * mix(vec3(1.0), mix(shade, sun, lit), vert);
+}
 vec3 daylight(vec3 c, vec3 n, vec3 upEC) {
   float key = smoothstep(-0.12, 0.92, dot(n, czm_lightDirectionEC));
   float sky = dot(n, upEC) * 0.5 + 0.5;
@@ -154,7 +163,7 @@ vec3 daylight(vec3 c, vec3 n, vec3 upEC) {
 }
 `;
 
-const worldFragment = (albedo, normal) => /* glsl */ `
+const worldFragment = (albedo, normal, walls = false) => /* glsl */ `
 ${IGN}
 ${WORLD_LOOK}
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
@@ -167,7 +176,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec3 upEC = normalize(vec3(u_nfEyeToLocal[0].z, u_nfEyeToLocal[1].z, u_nfEyeToLocal[2].z));
   vec3 n = ${normal};
   vec3 c = painted(${albedo}, fsInput.attributes.positionWC, dot(n, upEC));
-  material.diffuse = daylight(c, n, upEC);
+  material.diffuse = ${walls ? 'wallLight(daylight(c, n, upEC), n, upEC)' : 'daylight(c, n, upEC)'};
   material.alpha = 1.0;
 }
 `;
@@ -176,7 +185,7 @@ export const GROUND_FS = worldFragment(
   'material.diffuse',
   'normalize(mix(normalize(cross(dFdx(pEC), dFdy(pEC))), upEC, smoothstep(0.15, 0.9, fsInput.attributes.texCoord_1.x)))',
 );
-export const WORLD_MODEL_FS = worldFragment('fsInput.attributes.color_0.rgb', 'normalize(fsInput.attributes.normalEC)');
+export const WORLD_MODEL_FS = worldFragment('fsInput.attributes.color_0.rgb', 'normalize(fsInput.attributes.normalEC)', true);
 export const WORLD_TREE_FS = worldFragment(
   'fsInput.attributes.color_0.rgb * (0.90 + 0.20 * float(fsInput.featureIds.instanceFeatureId_0) / 255.0)',
   'normalize(fsInput.attributes.normalEC)',

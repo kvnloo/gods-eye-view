@@ -26,7 +26,7 @@ const defaults = {
     grade: { temperature: 0.45, saturation: 0.99, contrast: 1.05 },
     lut: { lutStrength: 0.30 },
   },
-  look: { meadow: 1, patina: 0.85, darkLift: 0.028, shadeCool: 0.85 },
+  look: { meadow: 1, patina: 0.85, darkLift: 0.028, shadeCool: 0.85, wallShade: 0, wallWarm: 0 },
 };
 
 const colour = (v) => typeof v === 'string' && /^#[\da-f]{6}$/i.test(v);

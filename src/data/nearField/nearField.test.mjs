@@ -144,6 +144,8 @@ test('loop 3 trial flags: radius scale, edge share and theme colours; absent = f
   assert.deepEqual(themeKitColours({}), {});
   // the overrides are accepted by the kit merge (same keys and hex form)
   assert.deepEqual(kitOf('norse', c).roofs, c.roofs);
+  assert.deepEqual(kitOf('norse', c).towerRoofs, c.roofs);
+  assert.deepEqual(kitOf('norse', c).towerWalls, c.walls);
 });
 
 test('raster: scanline fill + RLE round trip through the diorama water field', () => {

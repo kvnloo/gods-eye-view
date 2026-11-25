@@ -75,6 +75,9 @@ export function themeKitColours(tile = {}) {
   const out = {};
   if (roofs.length) out.roofs = roofs.flatMap((c) => [hex(c), hex(c, 0.9), hex(c, 1.08)]);
   if (ok(tile.wall)) out.walls = [hex(tile.wall), hex(tile.wall, 0.92), hex(tile.wall, 0.84)];
+  // large blocks and towers use their own kit lists (most of a dense city at these heights): dress them too
+  if (out.roofs) out.towerRoofs = [...out.roofs];
+  if (out.walls) out.towerWalls = [...out.walls];
   return out;
 }
 

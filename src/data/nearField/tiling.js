@@ -38,10 +38,44 @@ export function nearFieldRequest(search = '') {
   const q = new URLSearchParams(search ?? '');
   const on = q.get('nearField');
   if (on !== '1' && on !== 'true') return null;
-  return {
+  const out = {
     kit: q.get('nearFieldKit') || null,
     debug: q.get('nearFieldDebug') === '1',
   };
+  // GEV-I1 loop 3 trial flags (absent = the frozen BUBBLE policy and the kit's own colours)
+  const num = (k, lo, hi) => {
+    const v = Number(q.get(k));
+    return q.has(k) && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
+  };
+  const scale = num('nearFieldScale', 0.25, 2);
+  const edge = num('nearFieldEdge', 0.05, 0.9);
+  if (scale != null) out.scale = scale;
+  if (edge != null) out.edge = edge;
+  if (q.get('nearFieldColours') === 'theme') out.themeColours = true;
+  return out;
+}
+
+/** The bubble policy for a request: BUBBLE, with the radius scaled and the edge share replaced when asked. */
+export function bubblePolicy(request, base = BUBBLE) {
+  const s = request?.scale ?? 1;
+  const edge = request?.edge ?? base.edge;
+  if (s === 1 && edge === base.edge) return base;
+  return Object.freeze({ ...base, perHeight: base.perHeight * s, min: base.min * s, max: base.max * s, edge });
+}
+
+/**
+ * Kit colour overrides from a theme's tile palette (sRGB 0..1 triples), so bubble buildings wear the same roof and
+ * wall colours the theme paints on the map around them. Missing colours are skipped; returns {} when none apply.
+ */
+export function themeKitColours(tile = {}) {
+  const hex = (c, k = 1) =>
+    '#' + c.map((v) => Math.round(Math.min(1, Math.max(0, v * k)) * 255).toString(16).padStart(2, '0')).join('');
+  const ok = (c) => Array.isArray(c) && c.length === 3 && c.every((v) => Number.isFinite(v));
+  const roofs = ['roofA', 'roofB', 'roofC'].map((k) => tile[k]).filter(ok);
+  const out = {};
+  if (roofs.length) out.roofs = roofs.flatMap((c) => [hex(c), hex(c, 0.9), hex(c, 1.08)]);
+  if (ok(tile.wall)) out.walls = [hex(tile.wall), hex(tile.wall, 0.92), hex(tile.wall, 0.84)];
+  return out;
 }
 
 /** z/x/y of the tile holding a point. */

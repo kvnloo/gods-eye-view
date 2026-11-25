@@ -23,8 +23,8 @@ import { HOST_KEY, tileShaderHost } from '../themes/tileShaderHost.js';
 import { loadPreset, normalizeNearField, presetRequest } from '../themes/presets.js';
 import { MODEL_FS, TILE_GLSL, WATER_FS } from './shaders.js';
 import {
-  BUBBLE,
   bubbleCentre,
+  bubblePolicy,
   bubbleRadius,
   cellsInBubble,
   createLru,
@@ -32,6 +32,7 @@ import {
   nearFieldRequest,
   tileCentre,
   tileKey,
+  themeKitColours,
   tileSizeM,
   toLocal,
 } from '../../../data/nearField/tiling.js';
@@ -65,11 +66,14 @@ export async function installNearField(viewer, { win = globalThis.window } = {})
     try {
       const { preset } = await loadPreset(themeReq.value);
       look = preset.nearField ?? look;
+      // loop 3 trial (&nearFieldColours=theme): bubble roofs/walls in the theme's own tile palette
+      if (request.themeColours) look = { ...look, colours: { ...(look.colours ?? {}), ...themeKitColours(preset.uniforms?.tile) } };
     } catch {
       /* keep the neutral kit */
     }
   }
   if (request.kit) look = { ...look, kit: request.kit };
+  const BUBBLE = bubblePolicy(request); // the frozen policy unless &nearFieldScale / &nearFieldEdge are set
 
   // ---- terrain for ground heights: Cesium World Terrain (ion) or the globe's own provider
   let terrain = null;
@@ -181,6 +185,8 @@ export async function installNearField(viewer, { win = globalThis.window } = {})
     eyeHeight: 0,
     terrain: terrainSource,
     kit: look.kit,
+    colours: look.colours ?? {},
+    policy: BUBBLE,
     needed: [],
     pending: new Set(),
     errors: [],
@@ -403,7 +409,7 @@ export async function installNearField(viewer, { win = globalThis.window } = {})
     const g = groundBelow(lat, lon);
     state.lastGround = g;
     state.eyeHeight = carto.height - g;
-    const { radius, fade } = state.enabled ? bubbleRadius(state.eyeHeight) : { radius: 0, fade: 0 };
+    const { radius, fade } = state.enabled ? bubbleRadius(state.eyeHeight, BUBBLE) : { radius: 0, fade: 0 };
     state.radius = radius;
     state.fade = fade;
     needed.clear();
@@ -412,7 +418,7 @@ export async function installNearField(viewer, { win = globalThis.window } = {})
       state.centre = null;
       return;
     }
-    const centre = bubbleCentre({ lat, lon, heading: camera.heading, pitch: camera.pitch, eyeHeight: state.eyeHeight }, radius);
+    const centre = bubbleCentre({ lat, lon, heading: camera.heading, pitch: camera.pitch, eyeHeight: state.eyeHeight }, radius, BUBBLE);
     state.centre = centre;
     const list = cellsInBubble(centre, radius + BUBBLE.margin);
     state.needed = list.map((c) => c.key);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   BUBBLE,
   bubbleCentre,
+  bubblePolicy,
   bubbleRadius,
   cellsInBubble,
   createLru,
@@ -12,6 +13,7 @@ import {
   tileBounds,
   tileCentre,
   tileOf,
+  themeKitColours,
   tileSizeM,
   toLocal,
 } from './tiling.js';
@@ -120,6 +122,28 @@ test('flags: off by default, on with nearField=1', () => {
   assert.equal(nearFieldRequest('?theme=wintercats'), null);
   assert.equal(nearFieldRequest('?nearField=0'), null);
   assert.deepEqual(nearFieldRequest('?nearField=1&nearFieldKit=norse'), { kit: 'norse', debug: false });
+});
+
+test('loop 3 trial flags: radius scale, edge share and theme colours; absent = frozen policy', () => {
+  assert.equal(bubblePolicy(nearFieldRequest('?nearField=1')), BUBBLE);
+  const r = nearFieldRequest('?nearField=1&nearFieldScale=0.5&nearFieldEdge=0.6&nearFieldColours=theme');
+  assert.deepEqual(r, { kit: null, debug: false, scale: 0.5, edge: 0.6, themeColours: true });
+  const p = bubblePolicy(r);
+  assert.equal(p.min, BUBBLE.min * 0.5);
+  assert.equal(p.max, BUBBLE.max * 0.5);
+  assert.equal(p.edge, 0.6);
+  assert.equal(p.offAbove, BUBBLE.offAbove);
+  assert.equal(bubbleRadius(100, p).radius, BUBBLE.min * 0.5);
+  assert.equal(bubbleRadius(300, p).radius, 300 * BUBBLE.perHeight * 0.5);
+  // out of range or junk is ignored
+  assert.deepEqual(nearFieldRequest('?nearField=1&nearFieldScale=9&nearFieldEdge=x'), { kit: null, debug: false });
+  const c = themeKitColours({ roofA: [1, 0, 0], roofB: [0, 0.5, 0], wall: [0.5, 0.5, 0.5], junk: 1 });
+  assert.deepEqual(c.roofs.slice(0, 3), ['#ff0000', '#e60000', '#ff0000']);
+  assert.equal(c.roofs.length, 6);
+  assert.deepEqual(c.walls, ['#808080', '#757575', '#6b6b6b']);
+  assert.deepEqual(themeKitColours({}), {});
+  // the overrides are accepted by the kit merge (same keys and hex form)
+  assert.deepEqual(kitOf('norse', c).roofs, c.roofs);
 });
 
 test('raster: scanline fill + RLE round trip through the diorama water field', () => {

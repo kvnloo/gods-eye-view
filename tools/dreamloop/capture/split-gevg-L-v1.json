@@ -1,0 +1,40 @@
+{
+  "schema": "gev-dreamloop/split-1",
+  "version": "gevg-L-v1",
+  "fixed": "2026-11-24, before any app score on views1000 views",
+  "source": {
+    "path": "/Users/kvn/workspace/sandbox/tek/work/gev-factory/apploop/split.json",
+    "sha256": "fcddfe5c52694f1b2e908977caa6e96d1e49820e45161f0b059ff67ba2ce40aa",
+    "quote": "If the owner clears it, held-out = L03, L08 (fixed here, before any app score on views1000).",
+    "rule": "GEV-G prereg (gevg/PREREG.md) fixes held-out = location index 3 (H3 kaivopuisto) and 8 (H8 pasila) of 10; apploop/split.json carries the same indices onto the views1000 L-ids. TRAIN = the other 8 views1000 locations."
+  },
+  "views": "/Users/kvn/workspace/sandbox/tek/work/gev-factory/views1000/views.json",
+  "panels": {
+    "train": [
+      "L00",
+      "L01",
+      "L02",
+      "L04",
+      "L05",
+      "L06",
+      "L07",
+      "L09"
+    ],
+    "heldout": [
+      "L03",
+      "L08"
+    ]
+  },
+  "names": {
+    "L00": "sausalito",
+    "L01": "sf-downtown",
+    "L02": "paris",
+    "L03": "tokyo",
+    "L04": "yosemite",
+    "L05": "moab",
+    "L06": "waikiki",
+    "L07": "prague",
+    "L08": "val-dorcia",
+    "L09": "bergen"
+  }
+}

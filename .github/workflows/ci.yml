@@ -79,13 +79,24 @@ jobs:
         run: npm run i18n
 
       - name: Typecheck renderer declarations
-        run: npx --no-install tsc --noEmit --strict --module NodeNext --target es2022 $(git ls-files 'src/render/**/*.d.ts')
+        run: npx --no-install tsc --noEmit --strict --module ESNext --moduleResolution Bundler --target es2022 $(git ls-files 'src/render/**/*.d.ts')
 
       - name: Run unit tests
         run: npm test
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Enforce production asset budget (Node 24)
+        if: matrix.node == '24.22.2'
+        run: node scripts/factory-bundle-budget.mjs
+
+      - name: Check shared-file budget and build each feature commit (Node 24)
+        if: github.event_name == 'pull_request' && github.base_ref == 'nightly' && matrix.node == '24.22.2'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/factory-modularity.sh "$BASE_SHA" "$HEAD_SHA"
 
       - name: Run performance microbenchmarks (Node 24)
         if: matrix.node == '24.22.2'
@@ -119,6 +130,11 @@ jobs:
           MAPILLARY_CLIENT_TOKEN: 'MLY|0|qa-fixture'
         run: npm run build
 
+      - name: Production globe smoke and screenshot
+        run: |
+          mkdir -p qa-artifacts
+          node scripts/factory-globe-smoke.mjs qa-artifacts/factory-globe.png
+
       - name: Start the preview server
         env:
           MAPILLARY_CLIENT_TOKEN: 'MLY|0|qa-fixture'
@@ -149,7 +165,7 @@ jobs:
         run: cat preview.log
 
       - name: Upload gate evidence
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: browser-gate-evidence

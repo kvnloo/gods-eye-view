@@ -1,0 +1,9 @@
+# GEV-F1 handoff
+
+Kevin (attended operator) owns the already-approved `main` cutover. The `tek` worker assigned to Kanban task `t_5002875b` resumes CI and promotion work after the cutover and runner blockers clear. Keep this checkout for the pinned `upstream/main` ref and attended cutover instructions; do not repeat the PR migration.
+
+- `ci/factory-foundation` is already pushed at `4d80e68f465b954f201f8d1f9f12aa354e56f557`, confirmed against `refs/heads/ci/factory-foundation`; the checkout was clean before this note. PR: https://github.com/kvnloo/gods-eye-view/pull/334
+- The migration ledger and exact attended command are in `/Users/kvn/workspace/sandbox/tek/work/gev-factory/BRANCH-MIGRATION.md` and `REPORT.md` in the same directory.
+- GitHub refused hosted CI with HTTP 422 (Actions disabled). Local translation and workflow safeguard checks passed; full build, unit tests and browser boot remain unverified. Do not turn on promotion until the exact branch head passes full CI.
+
+Local note only. Do not commit or push this file.

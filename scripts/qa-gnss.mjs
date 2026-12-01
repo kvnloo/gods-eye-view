@@ -51,6 +51,7 @@ import puppeteer from 'puppeteer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { layersSheetClickSelector } from '../src/testSupport/qaGnssViewport.mjs';
 import {
   accumulateGnssObservations,
   binGnssCells,
@@ -175,14 +176,35 @@ async function enableAndSettle(page, { refresh = false } = {}) {
 
 /** Open the Data Layers panel and bring the GNSS row into view. */
 async function showLayerRow(page) {
-  await page.evaluate((id) => {
+  const sheet = await page.evaluate(() => ({
+    mobile: document.body.classList.contains('mobile-shell'),
+    currentSheet: document.body.getAttribute('data-mobile-sheet'),
+  }));
+  const selector = layersSheetClickSelector(sheet);
+  if (selector) {
+    await page.waitForSelector(selector, {
+      visible: true,
+      timeout: TIMEOUT_MS,
+    });
+    await page.click(selector);
+    await page.waitForFunction(
+      () => document.body.getAttribute('data-mobile-sheet') === 'layers',
+      { timeout: TIMEOUT_MS },
+    );
+  }
+  await page.evaluate(() => {
     const panel = document.getElementById('data-panel');
     if (panel.classList.contains('collapsed'))
       panel.querySelector('[data-collapse-target="data-panel"]').click();
-    document
-      .querySelector(`[data-layer-id="${id}"]`)
-      ?.scrollIntoView({ block: 'center' });
-  }, LAYER_ID);
+  });
+  const rowSelector = `[data-layer-id="${LAYER_ID}"]`;
+  await page.waitForSelector(rowSelector, {
+    visible: true,
+    timeout: TIMEOUT_MS,
+  });
+  await page.evaluate((rowSelector) => {
+    document.querySelector(rowSelector).scrollIntoView({ block: 'center' });
+  }, rowSelector);
   await sleep(800);
 }
 

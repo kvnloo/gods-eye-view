@@ -212,6 +212,23 @@ If staging already equals the SHA, the result is a no-op with exit 0.
   direct merge into staging would need a green `gev-ci/full` on the PR head
   (ruleset 28125551), and `ci.yml`'s fork branch policy refuses PRs into staging.
 
+## Where GitHub loads each workflow from
+
+GitHub reads a workflow file from a different commit for each trigger. A
+workflow that exists only on `nightly` never runs on a schedule and cannot be
+dispatched.
+
+| Workflow | Trigger | File is read from |
+|---|---|---|
+| `ci.yml`, `factory-modularity.yml` | `pull_request` into nightly | the PR's merge commit (base plus head) |
+| `ci.yml` | `push` to nightly or staging | the pushed commit |
+| `factory-ci-sha.yml` | `workflow_call` from `ci.yml` | the caller's commit |
+| `factory-nightly-integrate.yml`, `factory-soak-observe.yml`, `factory-main-sync.yml` | `schedule` | the default branch, `staging` |
+| any of them | `workflow_dispatch` | the chosen `--ref`, but the file must also exist on `staging`, or the API answers 404 |
+
+`factory-main-sync.yml` also needs its `upstream-sync` environment, which only
+admits jobs running on `staging`.
+
 ## Bootstrap order (schedules fire only from `staging`)
 
 1. Merge into nightly: #343 (factory CI: `factory-ci-sha.yml`, the Boat runner),

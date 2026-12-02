@@ -1,5 +1,7 @@
 node_modules
 dist
+# Generated local PyPSA model replays, never raw inputs.
+/public/pypsa/
 # Credential files. `.env` alone is not enough: Vite's loadEnv (see
 # server/standalone/vite.config.js) and scripts/setup-doctor.mjs both read the
 # full dotenv ladder — .env, .env.local, .env.<mode> and .env.<mode>.local —
@@ -30,3 +32,6 @@ pinokio/.installed
 
 # Transient: a release interrupted mid-assembly (npm run changelog recovers it)
 changelog.d/.assembling/
+
+# Generated research pack, kept local
+/public/kardashev/replay.json

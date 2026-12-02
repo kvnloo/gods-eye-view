@@ -191,6 +191,14 @@ export const DATA_CREDITS = [
     html: 'Earthquakes: Data courtesy of the U.S. Geological Survey',
   },
   {
+    key: 'pypsa',
+    html:
+      'Local <a href="https://pypsa.org/" target="_blank" rel="noopener">PyPSA</a> simulations · ' +
+      '<a href="https://pypsa-eur.readthedocs.io/en/latest/licenses/" target="_blank" rel="noopener">PyPSA-Eur</a> / ' +
+      '<a href="https://www.dlr.de/en/ve/research-and-transfer/projects/project-scigrid" target="_blank" rel="noopener">SciGRID-DE</a> · ' +
+      'OSM-derived grids © OpenStreetMap contributors (ODbL)',
+  },
+  {
     key: 'openseamap',
     html:
       'Sea marks overlay: ' +

@@ -535,6 +535,8 @@ export function createLocalGeoJsonLayer(
     source = 'Local JSONL',
     osmDerived = false,
     labels = true,
+    lineContexts = false,
+    surfaceTiles = false, // Polygon lenses stay on the globe instead of growing label stems.
     labelMax = DEFAULT_LABEL_MAX,
     labelGridPx = DEFAULT_LABEL_GRID_PX,
     loadFeatures = null,
@@ -748,6 +750,8 @@ export function createLocalGeoJsonLayer(
     const parts = localGeojsonParts(features);
     const sets = {};
     const built = { sets, parts: new Map(), records: [], count: parts.length };
+    // Lines can carry a selectable context without a point marker or LOD stem.
+    built.contexts = lineContexts ? [] : built.records;
     const prefix = `${setPrefix}:${++builds}`;
     try {
       sets.fills = draw.shapes({ id: `${prefix}:fills`, show: false });
@@ -777,6 +781,26 @@ export function createLocalGeoJsonLayer(
             ({ lon, lat }) => fromDegrees(lon, lat, 0),
           );
           part.flyTo = lonLatOf(part.coordinates[0]);
+          if (lineContexts) {
+            const { lon, lat } = part.flyTo;
+            built.contexts.push({
+              carrier,
+              part,
+              lon,
+              lat,
+              context: {
+                id: `${id}:${part.id}`,
+                layerId: id,
+                layerName: name,
+                source,
+                label: featureLabelFromProperties(properties, id),
+                properties,
+                longitude: lon,
+                latitude: lat,
+                targetPosition: positions[0],
+              },
+            });
+          }
           const stroke = strokeOf(style, rgba);
           lines.push({
             id: part.id,
@@ -843,6 +867,7 @@ export function createLocalGeoJsonLayer(
         const priority = labelPriorityFromProperties(properties, id);
         const record = {
           id: recordId,
+          surfaceTile: surfaceTiles && part.kind === 'polygon',
           part,
           carrier,
           lon,
@@ -888,6 +913,7 @@ export function createLocalGeoJsonLayer(
           enumerable: true,
         });
         built.records.push(record);
+        if (lineContexts) built.contexts.push(record);
         if (part.kind === 'polygon') fills.push(fillItem(record));
         else pins.push(pinItem(record));
       }
@@ -1085,7 +1111,7 @@ export function createLocalGeoJsonLayer(
               if (_destroyed) return;
               const built = buildDrawn(viewer, features);
               try {
-                registerContexts(built.records);
+                registerContexts(built.contexts);
               } catch (error) {
                 disposeSets(built.sets);
                 throw error;
@@ -1396,14 +1422,14 @@ export function createLocalGeoJsonLayer(
         await pinMaker.load(markerSymbols(features));
         if (!current()) return;
         built = buildDrawn(viewer, features);
-        registerContexts(built.records);
+        registerContexts(built.contexts);
       } catch (error) {
         // `buildDrawn` let go of its own sets on a throw; a build whose
         // contexts failed goes here, and the current records keep theirs.
         if (built) {
           disposeSets(built.sets);
           try {
-            registerContexts(outgoing.records);
+            registerContexts(outgoing.contexts);
           } catch {
             /* the store is gone with them */
           }
@@ -1432,12 +1458,12 @@ export function createLocalGeoJsonLayer(
       // without one has an id by position, which names another feature
       // once the set changes), else by place and label.
       const match = selectedHere
-        ? (built.records.find(
+        ? (built.contexts.find(
             (record) =>
               given(record.part.feature.id) &&
               record.context.id === selectedHere.id,
           ) ??
-          built.records.find(
+          built.contexts.find(
             (record) =>
               Math.abs(record.lon - selectedHere.longitude) < 1e-6 &&
               Math.abs(record.lat - selectedHere.latitude) < 1e-6 &&
@@ -1465,7 +1491,7 @@ export function createLocalGeoJsonLayer(
         clearSelectedEntityContextForLayer(id, { evicted: true });
       // Records the new set no longer has go with the old sets.
       removeEntityContextsForLayer(id, {
-        retainIds: new Set(built.records.map((record) => record.context.id)),
+        retainIds: new Set(built.contexts.map((record) => record.context.id)),
       });
       for (const set of Object.values(built.sets)) set.show = true;
       disposeSets(outgoing.sets);
@@ -1729,7 +1755,7 @@ function updateLocalStemGeometry(sizing, record, now, knownDistance = null) {
   // minimum made a marker hundreds of metres tall beside a nearby building.
   const effectiveDistance = Math.max(away, 1);
   const fov = wideFov(sizing.pose);
-  const targetPx = 65;
+  const targetPx = record.surfaceTile ? 0 : 65;
   const fovFactor = 2 * Math.tan(fov / 2) * (targetPx / sizing.canvasHeight);
   const tipHeight = record.groundHeight + effectiveDistance * fovFactor;
   fromDegreesInto(record.lon, record.lat, tipHeight, record.nextTip);

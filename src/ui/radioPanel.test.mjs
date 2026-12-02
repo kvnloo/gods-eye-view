@@ -222,6 +222,12 @@ test('a toggle that ends mid-transition does not leave Enable marked idle', asyn
   assert.equal(enable.getAttribute('aria-disabled'), 'true');
 });
 
+// Wait for LocalSdrControls to publish on the next frame and Vue to render it.
+async function frame() {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await nextTick();
+}
+
 function sdrReceiver() {
   const listeners = new Set();
   let state = {
@@ -257,7 +263,6 @@ test('the RTL-SDR card renders what LocalSdrControls presents', async (t) => {
   const receiver = sdrReceiver();
   const controls = new LocalSdrControls({ document, receiver, store: owner.store });
   t.after(() => controls.destroy());
-  const frame = () => new Promise((resolve) => setTimeout(resolve, 40));
   await nextTick();
   assert.equal($('sdr-connection-state').getAttribute('class'), null);
   assert.equal($('sdr-connect-btn').textContent, 'CONNECT');
@@ -333,7 +338,6 @@ test('focused RTL-SDR fields keep what the person typed or picked', async (t) =>
     },
   });
   t.after(() => controls.destroy());
-  const frame = () => new Promise((resolve) => setTimeout(resolve, 40));
   receiver.emit({ connected: true, status: 'streaming' });
   await frame();
   const frequency = $('sdr-frequency-input');

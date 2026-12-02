@@ -42,6 +42,8 @@ import { createOsmOverlayLayers } from '../data/osmOverlays.js';
 import { createApplicationStreetLevel } from './layers/streetLevel.js';
 import { createInfrastructureLayers } from '../data/infrastructure.js';
 import { localGeoJsonServices } from './localGeojsonServices.js';
+import { createPypsaLayers } from './pypsaLayers.js';
+import { createTwinLayers } from './twinLayers.js';
 import { createBhoteKoshiEventLayer } from '../data/bhoteKoshiEvent.js';
 import { createBhoteKoshiLocatorLayer } from '../data/bhoteKoshiLocator.js';
 
@@ -127,6 +129,10 @@ export function createApplicationCatalog({
     const satellites = createApplicationSatellites({
       source: sources.satellites,
     });
+    const replay = [
+      ...createPypsaLayers({ services: localGeoJsonServices, signal }),
+      ...createTwinLayers({ services: localGeoJsonServices }),
+    ];
     const catalog = createLayerCatalog(
       [
         createBhoteKoshiEventLayer(),
@@ -215,6 +221,7 @@ export function createApplicationCatalog({
         createApplicationCyclones({ feed: sources.cyclones }),
         ...createOsmOverlayLayers(),
         ...createInfrastructureLayers(localGeoJsonServices),
+        ...replay,
         createApplicationCables({ source: sources.cables }),
         createApplicationRail({
           surface,
@@ -232,7 +239,10 @@ export function createApplicationCatalog({
           feed: sources.firms,
         }),
       ],
-      metadata,
+      [
+        ...metadata,
+        ...replay.map(({ id }) => ({ id, disposition: 'local-only' })),
+      ],
     );
     return Object.freeze({
       ...catalog,

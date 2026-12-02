@@ -212,20 +212,39 @@ If staging already equals the SHA, the result is a no-op with exit 0.
   direct merge into staging would need a green `gev-ci/full` on the PR head
   (ruleset 28125551), and `ci.yml`'s fork branch policy refuses PRs into staging.
 
+## Where GitHub loads each workflow from
+
+GitHub reads a workflow file from a different commit for each trigger. A
+workflow that exists only on `nightly` never runs on a schedule and cannot be
+dispatched.
+
+| Workflow | Trigger | File is read from |
+|---|---|---|
+| `ci.yml`, `factory-modularity.yml` | `pull_request` into nightly | the PR's merge commit (base plus head) |
+| `ci.yml` | `push` to nightly or staging | the pushed commit |
+| `factory-ci-sha.yml` | `workflow_call` from `ci.yml` | the caller's commit |
+| `factory-nightly-integrate.yml`, `factory-soak-observe.yml`, `factory-main-sync.yml` | `schedule` | the default branch, `staging` |
+| any of them | `workflow_dispatch` | the chosen `--ref`, but the file must also exist on `staging`, or the API answers 404 |
+
+`factory-main-sync.yml` also needs its `upstream-sync` environment, which only
+admits jobs running on `staging`.
+
 ## Bootstrap order (schedules fire only from `staging`)
 
 1. Merge into nightly: #343 (factory CI: `factory-ci-sha.yml`, the Boat runner),
    #341 (main sync), #342 (modularity) and this card's PR. Use the label and the
    host runner below, or the PR UI with a green `gev-ci/full` on the head.
-2. Run `soak_observe.py` hourly from a host: GitHub Actions is paused on this
-   fork, so the hourly observation workflow cannot run yet.
+2. Run `soak_observe.py` hourly from a host. Actions runs PR and push
+   workflows on this fork again since 2026-12-01, but the hourly observation
+   workflow is a `schedule`, so it only fires once it is on `staging`.
 3. After at least 24 h of green soak, promote that nightly SHA. Its tree then
    contains all four PRs. That puts `factory-main-sync.yml` (#341, as t_4f3cfa1b
    asked), `factory-ci-sha.yml` and these three workflows on the default branch.
-   From then on `schedule` and dispatch work, once Actions is re-enabled.
+   From then on `schedule` and dispatch work.
 
-Host runner, until Actions runs. Use a clean, trusted checkout of `staging`, with
-Kevin's `gh` login (it has the `repo` and `workflow` scopes) and `boat` signed in:
+Host runner, until the schedules run from `staging`. Use a clean, trusted
+checkout of `staging`, with Kevin's `gh` login (it has the `repo` and
+`workflow` scopes) and `boat` signed in:
 
 ```sh
 python3 scripts/factory/soak_observe.py                                  # hourly

@@ -18,6 +18,7 @@ import {
   BASEMAP_REPO,
   SLIDER_STEPS,
   bordersFromGeoJson,
+  outlinesOf,
   eventsAt,
   formatYear,
   routeProgress,
@@ -31,6 +32,7 @@ const START_YEAR = 1500;
 const PLAY_STEP = 2; // slider steps per animation frame
 const SET = {
   borders: 'human-history:borders',
+  outlines: 'human-history:outlines',
   routes: 'human-history:routes',
   events: 'human-history:events',
 };
@@ -80,6 +82,7 @@ export function mountHumanHistoryAtlas({ viewer, document: doc = document }) {
   let disposed = false;
 
   const borders = draw.shapes({ id: SET.borders, clampTo: 'both' });
+  const outlineSet = draw.lines({ id: SET.outlines, clampTo: 'both' });
   const routeSet = draw.lines({ id: SET.routes, clampTo: 'both' });
   const eventSet = draw.points({
     id: SET.events,
@@ -182,7 +185,20 @@ export function mountHumanHistoryAtlas({ viewer, document: doc = document }) {
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           return response.json();
         })
-        .then((collection) => bordersFromGeoJson(collection, snapshotYear));
+        .then((collection) => {
+          const shapes = bordersFromGeoJson(collection, snapshotYear);
+          const outlines = outlinesOf(shapes).map((outline) => ({
+            id: outline.id,
+            positions: outline.path.map(({ lon, lat }) =>
+              fromDegrees(lon, lat),
+            ),
+            widthPx: 1.5,
+            mode: 'draped',
+            style: { kind: 'solid', color: outline.color },
+            meta: outline.meta,
+          }));
+          return { shapes, outlines };
+        });
       promise.catch(() => snapshots.delete(snapshotYear));
       snapshots.set(snapshotYear, promise);
       while (snapshots.size > 4)
@@ -199,9 +215,10 @@ export function mountHumanHistoryAtlas({ viewer, document: doc = document }) {
     const when = formatYear(snapshotYear);
     status.textContent = t('Loading borders for {year}…', { year: when });
     try {
-      const shapes = await loadSnapshot(snapshotYear);
+      const { shapes, outlines } = await loadSnapshot(snapshotYear);
       if (request !== bordersRequest || disposed) return;
       borders.set(shapes);
+      outlineSet.set(outlines);
       status.textContent = t('Borders as of {year}', { year: when });
     } catch (error) {
       if (request !== bordersRequest || disposed) return;
@@ -230,8 +247,11 @@ export function mountHumanHistoryAtlas({ viewer, document: doc = document }) {
   let year = START_YEAR;
 
   function render() {
+    // What sat under the cursor belonged to the previous year.
+    tooltip.hidden = true;
     yearReadout.textContent = formatYear(year);
     borders.setOptions({ show: layers.borders });
+    outlineSet.setOptions({ show: layers.borders });
     showBorders(year);
 
     routeSet.set(
@@ -428,6 +448,7 @@ export function mountHumanHistoryAtlas({ viewer, document: doc = document }) {
     offClick();
     offMove();
     borders.dispose();
+    outlineSet.dispose();
     routeSet.dispose();
     eventSet.dispose();
     snapshots.clear();

@@ -145,6 +145,23 @@ export function hsla(h, s, l, a) {
 }
 
 /**
+ * The outer ring of each border shape as a closed line, a shade darker than
+ * its fill. Large ground fills fade out up close; the edge keeps the border
+ * readable at every zoom.
+ */
+export function outlinesOf(shapes) {
+  return shapes.map((shape) => {
+    const [red, green, blue] = shape.fill;
+    return {
+      id: shape.id,
+      path: shape.geometry.rings[0],
+      color: [red * 0.7, green * 0.7, blue * 0.7, 0.9],
+      meta: shape.meta,
+    };
+  });
+}
+
+/**
  * A basemap FeatureCollection as render-contract shape items: one per
  * polygon, filled by polity, carrying what a click card shows in `meta`.
  */

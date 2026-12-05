@@ -7,6 +7,7 @@ import {
   SLIDER_STEPS,
   SNAPSHOT_YEARS,
   bordersFromGeoJson,
+  outlinesOf,
   eventsAt,
   formatYear,
   hueFor,
@@ -133,6 +134,20 @@ test('a basemap snapshot becomes one shape per polygon, colored by polity', () =
   });
   assert.deepEqual(shapes[0].fill, shapes[2].fill, 'colony wears its ruler');
   for (const channel of shapes[0].fill) assert.ok(channel >= 0 && channel <= 1);
+
+  const outlines = outlinesOf(shapes);
+  assert.equal(outlines.length, shapes.length);
+  assert.deepEqual(outlines[0].path, shapes[0].geometry.rings[0]);
+  assert.deepEqual(
+    outlines[0].meta,
+    shapes[0].meta,
+    'an edge picks as its polity',
+  );
+  assert.ok(outlines[0].color[0] < shapes[0].fill[0], 'edge darker than fill');
+  assert.ok(
+    outlines[0].color[3] > shapes[0].fill[3],
+    'edge more opaque than fill',
+  );
 });
 
 test('an empire colors its colonies by the ruling polity', () => {

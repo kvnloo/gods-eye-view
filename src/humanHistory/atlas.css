@@ -1,0 +1,131 @@
+.gev-history {
+  position: fixed;
+  left: 50%;
+  /* Clear the command dock (about 96px) and anything pinned above it. */
+  bottom: calc(112px + var(--dock-pinned-stack-height, 0px));
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: min(640px, calc(100vw - 32px));
+  max-height: 40vh;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 10px;
+  background: rgb(8 12 18 / 86%);
+  backdrop-filter: blur(8px);
+  color: #e8eef6;
+  font:
+    12px/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  transform: translateX(-50%);
+}
+
+.gev-history-header,
+.gev-history-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.gev-history-header strong {
+  letter-spacing: 0.12em;
+}
+
+.gev-history-year {
+  margin-left: auto;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.gev-history button {
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 6%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gev-history-close,
+.gev-history-play {
+  min-width: 32px;
+  height: 28px;
+}
+
+.gev-history-controls input[type='range'] {
+  flex: 1;
+  accent-color: #4fd8ff;
+}
+
+.gev-history-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.gev-history-toggles label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.gev-history-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.gev-history-status,
+.gev-history-credits {
+  margin: 0;
+  color: #9aa7b8;
+}
+
+.gev-history-credits a,
+.gev-history-card a {
+  color: #4fd8ff;
+}
+
+.gev-history-nearby {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gev-history-nearby button {
+  padding: 2px 8px;
+}
+
+.gev-history-card {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-left: 3px solid #4fd8ff;
+  background: rgb(255 255 255 / 5%);
+}
+
+.gev-history-card[hidden],
+.gev-history-tooltip[hidden] {
+  display: none;
+}
+
+.gev-history-tooltip {
+  position: fixed;
+  z-index: 41;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgb(8 12 18 / 90%);
+  color: #e8eef6;
+  font:
+    12px ui-monospace,
+    monospace;
+  pointer-events: none;
+}

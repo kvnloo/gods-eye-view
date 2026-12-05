@@ -1581,5 +1581,11 @@
   "src/ui/layerFinder.test.mjs",
   "src/data/wikidataCities.js",
   "src/data/wikidataCities.test.mjs",
-  "scripts/build-wikidata-cities.mjs"
+  "scripts/build-wikidata-cities.mjs",
+  "src/humanHistory/model.js",
+  "src/humanHistory/model.test.mjs",
+  "src/humanHistory/layer.js",
+  "src/humanHistory/atlas.css",
+  "src/humanHistory/routes.json",
+  "scripts/build-human-history-events.mjs"
 ]

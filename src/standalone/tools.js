@@ -3,7 +3,7 @@ import { createApplicationTools } from '../app/tools.js';
 import { startStandaloneChrome } from './startupChrome.js';
 import { loadToolCatalog } from './toolCatalog.js';
 export function createStandaloneTools(options) {
-  return createApplicationTools({
+  const tools = createApplicationTools({
     startChrome: startStandaloneChrome,
     sceneDataPacks: {
       sources: {
@@ -24,4 +24,26 @@ export function createStandaloneTools(options) {
       ...options?.voice,
     },
   });
+  mountHumanHistoryWhenAsked(options);
+  return tools;
+}
+
+/**
+ * `?history=1` opens the human history atlas. It loads on demand so the
+ * default bundle does not carry it; an embedded globe never gets it.
+ */
+function mountHumanHistoryWhenAsked({ scene, defer }) {
+  const params = new URLSearchParams(globalThis.location?.search ?? '');
+  if (params.get('history') !== '1' || params.get('embed') === '1') return;
+  let dispose = null;
+  let ended = false;
+  defer(() => {
+    ended = true;
+    dispose?.();
+  });
+  import('../humanHistory/layer.js')
+    .then(({ mountHumanHistoryAtlas }) => {
+      if (!ended) dispose = mountHumanHistoryAtlas({ viewer: scene.viewer });
+    })
+    .catch((error) => console.error('Human history atlas failed:', error));
 }

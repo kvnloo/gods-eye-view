@@ -1,0 +1,263 @@
+{
+  "note": "Generalized routes for orientation, not tracks. Dates are scholarly consensus ranges rounded to the nearest era; each route cites the overview it was drawn from. Longitudes may exceed 180 so Pacific crossings stay continuous.",
+  "routes": [
+    {
+      "id": "out-of-africa",
+      "kind": "people",
+      "name": "Out of Africa (southern dispersal)",
+      "start": -70000,
+      "end": -50000,
+      "path": [
+        [38, 8],
+        [43.4, 12.6],
+        [52, 18],
+        [66, 25],
+        [78, 18],
+        [98, 12],
+        [110, 0],
+        [125, -9],
+        [133, -24]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Recent_African_origin_of_modern_humans"
+    },
+    {
+      "id": "into-europe",
+      "kind": "people",
+      "name": "Modern humans reach Europe",
+      "start": -50000,
+      "end": -40000,
+      "path": [
+        [35, 32],
+        [34, 38],
+        [26, 42],
+        [20, 45],
+        [11, 48],
+        [2, 46]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Early_European_modern_humans"
+    },
+    {
+      "id": "into-east-asia",
+      "kind": "people",
+      "name": "Modern humans reach East Asia and Siberia",
+      "start": -50000,
+      "end": -30000,
+      "path": [
+        [98, 12],
+        [104, 24],
+        [112, 33],
+        [118, 42],
+        [128, 52],
+        [150, 62]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Early_human_migrations"
+    },
+    {
+      "id": "peopling-americas",
+      "kind": "people",
+      "name": "Peopling of the Americas",
+      "start": -20000,
+      "end": -12500,
+      "path": [
+        [170, 66],
+        [188, 65],
+        [210, 61],
+        [235, 50],
+        [240, 35],
+        [260, 20],
+        [280, 9],
+        [283, -10],
+        [286.8, -41.5]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Settlement_of_the_Americas"
+    },
+    {
+      "id": "neolithic-europe",
+      "kind": "people",
+      "name": "Farming spreads from Anatolia into Europe",
+      "start": -7000,
+      "end": -4000,
+      "path": [
+        [32, 38],
+        [23, 40],
+        [19, 46],
+        [10, 50],
+        [3, 50],
+        [-1, 52]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Neolithic_Europe"
+    },
+    {
+      "id": "yamnaya-west",
+      "kind": "people",
+      "name": "Steppe herders (Yamnaya) move into Europe",
+      "start": -3300,
+      "end": -2500,
+      "path": [
+        [42, 48],
+        [30, 47],
+        [22, 48],
+        [14, 51],
+        [6, 52]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Yamnaya_culture"
+    },
+    {
+      "id": "indo-aryan",
+      "kind": "people",
+      "name": "Indo-Aryan migration into South Asia",
+      "start": -2000,
+      "end": -1500,
+      "path": [
+        [60, 51],
+        [64, 43],
+        [67, 37],
+        [71, 34],
+        [75, 31]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Indo-Aryan_migrations"
+    },
+    {
+      "id": "bantu",
+      "kind": "people",
+      "name": "Bantu expansion",
+      "start": -3000,
+      "end": 500,
+      "path": [
+        [11, 6],
+        [16, 0],
+        [24, -2],
+        [32, -2],
+        [30, -12],
+        [29, -26]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Bantu_expansion"
+    },
+    {
+      "id": "austronesian-east",
+      "kind": "people",
+      "name": "Austronesian and Polynesian voyaging",
+      "start": -3000,
+      "end": 1250,
+      "path": [
+        [121, 23.7],
+        [122, 13],
+        [128, 2],
+        [150, -4],
+        [167, -15],
+        [178, -18],
+        [188, -13.8],
+        [210.5, -17.6],
+        [250.6, -27.1]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Austronesian_expansion"
+    },
+    {
+      "id": "austronesian-west",
+      "kind": "people",
+      "name": "Austronesians settle Madagascar",
+      "start": 1,
+      "end": 600,
+      "path": [
+        [114, 1],
+        [100, -4],
+        [75, -8],
+        [47, -19]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Settlement_of_Madagascar"
+    },
+    {
+      "id": "atlantic-slave-trade",
+      "kind": "people",
+      "name": "Atlantic slave trade (forced migration)",
+      "start": 1520,
+      "end": 1867,
+      "path": [
+        [2.4, 6.3],
+        [-15, 4],
+        [-30, -2],
+        [-38.5, -13]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Atlantic_slave_trade"
+    },
+    {
+      "id": "european-emigration",
+      "kind": "people",
+      "name": "European mass emigration to the Americas",
+      "start": 1820,
+      "end": 1914,
+      "path": [
+        [-3, 53.4],
+        [-25, 50],
+        [-50, 45],
+        [-74, 40.7]
+      ],
+      "source": "https://en.wikipedia.org/wiki/European_emigration"
+    },
+    {
+      "id": "buddhism",
+      "kind": "religion",
+      "name": "Buddhism travels the Silk Road to East Asia",
+      "start": -500,
+      "end": 552,
+      "path": [
+        [85, 24.7],
+        [72.8, 33.7],
+        [76, 39.5],
+        [94.7, 40.1],
+        [112.4, 34.6],
+        [127, 37.5],
+        [135.8, 34.7]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Silk_Road_transmission_of_Buddhism"
+    },
+    {
+      "id": "christianity",
+      "kind": "religion",
+      "name": "Early Christianity spreads across the Roman Empire",
+      "start": 30,
+      "end": 400,
+      "path": [
+        [35.2, 31.8],
+        [36.2, 36.2],
+        [27.3, 37.9],
+        [22.9, 37.9],
+        [12.5, 41.9],
+        [2, 46],
+        [-4, 40]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Spread_of_Christianity"
+    },
+    {
+      "id": "islam-west",
+      "kind": "religion",
+      "name": "Early Islamic expansion west",
+      "start": 610,
+      "end": 711,
+      "path": [
+        [39.8, 21.4],
+        [39.6, 24.5],
+        [36.3, 33.5],
+        [31.2, 30],
+        [10.1, 35.7],
+        [-4.8, 37.9]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Spread_of_Islam"
+    },
+    {
+      "id": "islam-east",
+      "kind": "religion",
+      "name": "Early Islamic expansion east",
+      "start": 622,
+      "end": 712,
+      "path": [
+        [39.6, 24.5],
+        [44.6, 33.1],
+        [51.4, 35.7],
+        [61.8, 37.6],
+        [67, 39.7]
+      ],
+      "source": "https://en.wikipedia.org/wiki/Spread_of_Islam"
+    }
+  ]
+}

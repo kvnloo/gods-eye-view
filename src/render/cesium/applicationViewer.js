@@ -1,6 +1,6 @@
 import * as Cesium from 'cesium';
 import { applyModelAtmosphereWorkaround } from '../../app/atmosphereCompat.js';
-import { IDLE_FRAME_RATE } from '../../renderGovernor.js';
+import { frameRateCap } from '../../renderGovernor.js';
 import { preloadImageryAhead } from './imageryLookAhead.js';
 import { StarrySky } from './starrySky.js';
 
@@ -46,6 +46,55 @@ export function limitZoomOut(viewer) {
   });
 }
 
+/**
+ * Make `camera.rotate` skip a turn about a zero (or NaN) axis. With the
+ * pointer on the centre of a whole-globe view, Cesium's wheel zoom
+ * (`ScreenSpaceCameraController` `handleZoom`) can ask for one: a debug
+ * build of Cesium throws from `Scene.initializeFrame`, stopping the render
+ * loop, and a production build writes NaN into the camera's pose. The zoom
+ * still goes on in the wheel's direction after the skipped turn.
+ * @param {Cesium.Camera} camera
+ */
+export function guardDegenerateRotation(camera) {
+  const rotate = camera.rotate;
+  camera.rotate = function (axis, angle) {
+    if (!(Cesium.Cartesian3.magnitudeSquared(axis) > 0)) return;
+    return rotate.call(this, axis, angle);
+  };
+}
+
+/**
+ * Give each frame's uniforms the canvas's viewport before it draws. Cesium
+ * works out the frame's geometric tolerance (`czm_geometricToleranceOverMeter`)
+ * from the viewport of the last draw, before it sets the frame's own. After a
+ * ray pick (`sampleHeight`, `clampToHeight`, `pickFromRay`, drawn into 1×1
+ * pixel) that is ~1000 times too large: ground primitives' shadow volumes
+ * sink tens of kilometres, past the far plane, and a drawn area's fill
+ * vanishes for that frame (CesiumGS/cesium#12017). The reset runs once every
+ * preRender listener has, so a pick made in one is covered too.
+ * @param {Cesium.Scene} scene
+ * @returns {() => void} Stop.
+ */
+export function resetViewportBeforeRender(scene) {
+  const event = scene.preRender;
+  const raise = event.raiseEvent;
+  const full = new Cesium.BoundingRectangle();
+  function raiseThenReset(...args) {
+    const result = raise.apply(this, args);
+    const { context } = scene;
+    if (context?.uniformState) {
+      full.width = context.drawingBufferWidth;
+      full.height = context.drawingBufferHeight;
+      context.uniformState.viewport = full;
+    }
+    return result;
+  }
+  event.raiseEvent = raiseThenReset;
+  return () => {
+    if (event.raiseEvent === raiseThenReset) event.raiseEvent = raise;
+  };
+}
+
 // Dev convenience: expose the app's Cesium instance for console/preview probing
 // (single shared module instance — avoids dual-Cesium state bugs when testing).
 if (typeof window !== 'undefined' && !window.__CESIUM__)
@@ -79,9 +128,16 @@ export function applicationViewerOptions(
     // which would also stop CesiumWidget from creating the Sun and Moon.
     skyBox: new StarrySky(),
     creditContainer,
+    creditViewport: creditContainer,
     // Cesium's 1 is no multisampling.
     msaaSamples: msaa || 1,
-    contextOptions: { webgl: { preserveDrawingBuffer: true } },
+    // The globe is 3D-only; skips 2D/Columbus polyline & geometry duplication.
+    scene3DOnly: true,
+    // Cesium renders into its own MSAA FBO (`msaaSamples`) and blits to the
+    // default canvas backbuffer, so canvas-level antialias is redundant.
+    contextOptions: {
+      webgl: { preserveDrawingBuffer: true, antialias: false },
+    },
     showRenderLoopErrors,
   };
 }
@@ -107,9 +163,9 @@ export function createApplicationViewer({
   );
   try {
     // Until the render governor takes over (src/renderGovernor.js, installed
-    // by src/app/scene.js), tick at the idle rate so the startup load does
-    // not compete with drawing at 240 fps.
-    viewer.targetFrameRate = IDLE_FRAME_RATE;
+    // by src/app/scene.js), tick at its cap (the Display panel's Frame rate;
+    // undefined, the display's rate, when unlimited).
+    viewer.targetFrameRate = frameRateCap() || undefined;
     // No double-click follow or zoom: the Viewer's own (it tracked or
     // zoomed to the entity picked) is off. Following is a layer's click.
     viewer.screenSpaceEventHandler.removeInputAction(
@@ -121,6 +177,10 @@ export function createApplicationViewer({
     if (globalThis.matchMedia?.('(pointer: coarse)').matches)
       viewer.scene.screenSpaceCameraController.zoomFactor *= 3;
     limitZoomOut(viewer);
+    // Cesium's wheel zoom can ask for a turn about a zero axis.
+    guardDegenerateRotation(viewer.camera);
+    // A height probe leaves its 1×1 viewport for the next frame's uniforms.
+    resetViewportBeforeRender(viewer.scene);
     // A narrow view carried along an orbit outruns the imagery under it.
     preloadImageryAhead(viewer);
     // Before any tile builds a draw command: Cesium's per-vertex model

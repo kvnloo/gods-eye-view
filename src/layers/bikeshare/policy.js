@@ -15,6 +15,22 @@ const ACTIVATION_ALTITUDE_M = 50000;
 
 export const ACTIVATION_ENTER_ALTITUDE_M = ACTIVATION_ALTITUDE_M - 2000;
 
+/**
+ * Where a covered city's marker flies to: straight down from this height,
+ * well inside the activation band, with the city's stations in view.
+ */
+export const COVERAGE_FLY_HEIGHT_M = 20000;
+
+/** A covered city's marker: the stations' green, larger, ringed in white. */
+export const COVERAGE_PIXEL_SIZE = 11;
+export const COVERAGE_OUTLINE_WIDTH = 2;
+
+/**
+ * A marker's height: above the highest covered city's ground, so terrain
+ * never hides it, while the globe itself hides the markers behind it.
+ */
+export const COVERAGE_HEIGHT_M = 5000;
+
 /** Hysteresis exit threshold — layer deactivates when camera rises above this. */
 
 export const ACTIVATION_EXIT_ALTITUDE_M = ACTIVATION_ALTITUDE_M + 2000;
@@ -119,13 +135,13 @@ export const POINT_SCALE_BY_DISTANCE = Object.freeze({
   farValue: 0.4,
 });
 
-/** Station dots fade out with distance. */
+/** Station dots fade out smoothly to zero by 50 km so they emerge seamlessly into G5/G6. */
 
 export const POINT_FADE_BY_DISTANCE = Object.freeze({
   near: 200,
   nearValue: 1.0,
-  far: 180000,
-  farValue: 0.15,
+  far: 50000,
+  farValue: 0.0,
 });
 
 /** Station dots draw over the ground within this many metres of the eye. */

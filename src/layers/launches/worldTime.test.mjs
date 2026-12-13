@@ -3,8 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bindFakeDraw } from '../../testSupport/fakeDrawPort.mjs';
+import { fromDegrees } from '../../geo/ellipsoid.js';
 import { worldClock } from '../../time/worldClock.js';
 import { createState } from './state.js';
+import { createPaths } from './paths.js';
 import { createRendering } from './rendering.js';
 import { createSelection } from './selection.js';
 
@@ -13,15 +15,7 @@ const LAUNCH_MS = Date.UTC(2026, 9, 20, 12);
 
 function scene(t) {
   t.after(() => worldClock.goLive());
-  const state = createState({
-    services: {
-      overlays: {
-        setOverlayEntries: noop,
-        setOverlaySourceVisible: noop,
-        clearOverlaySource: noop,
-      },
-    },
-  });
+  const state = createState();
   const launch = {
     id: 'ceres-1',
     name: 'Ceres-1',
@@ -36,10 +30,14 @@ function scene(t) {
     ],
   };
   const viewer = { scene: {} };
+  const flights = [];
   const { draw, unbind } = bindFakeDraw(viewer, {
     camera: {
       pose: () => ({ position: { x: 2e7, y: 0, z: 0 } }),
       on: () => () => {},
+      flyTo: (...args) => flights.push(args),
+      lookAt: noop,
+      release: noop,
     },
   });
   t.after(unbind);
@@ -49,7 +47,7 @@ function scene(t) {
   const parts = {
     model: { missionMarkerColor: () => [1, 1, 1, 1] },
     policyHelpers: { launchStatusAllowsOrbit: () => false },
-    paths: { surfaceSafePath: (positions) => positions },
+    paths: createPaths(),
     panel: { updateMissionTelemetry: noop },
     overlays: {
       missionHoverReticleImage: () => ({}),
@@ -69,6 +67,7 @@ function scene(t) {
   };
   parts.selection = createSelection({ state, services, parts });
   const rendering = createRendering({ state, services, parts });
+  parts.rendering = rendering;
   rendering.attach(viewer);
   rendering.showMissions(true);
   rendering.addLaunchEntity(launch, null);
@@ -88,8 +87,16 @@ function scene(t) {
       path: item(`rocket-trajectory:${launch.id}:0`).show,
     };
   };
-  return { state, rendering, launch, syncs, shown, draw };
+  return { state, rendering, launch, syncs, shown, draw, parts, flights, item };
 }
+
+test('two supplied fixes in one stage draw a trajectory with both endpoints', (t) => {
+  const { launch, item } = scene(t);
+  const path = item(`rocket-trajectory:${launch.id}:0`);
+  assert.ok(path.positions.length > 2, 'the stage is interpolated');
+  assert.deepEqual(path.positions[0], fromDegrees(0, 0, 0));
+  assert.deepEqual(path.positions.at(-1), fromDegrees(1, 1, 0));
+});
 
 test('live shows every launch in the window, lifted off or not', (t) => {
   const { state, launch, shown } = scene(t);
@@ -126,4 +133,22 @@ test('the live orbit rings turn at the frame time, not the wall clock', (t) => {
     record.spec.id.endsWith(':orbits'),
   );
   assert.deepEqual(orbits.spec.motionClock, { kind: 'scene' });
+});
+
+test('in the cockpit a chosen mission is not flown to', (t) => {
+  const { launch, parts, flights } = scene(t);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      body: { classList: { contains: (name) => name === 'cockpit-mode' } },
+    },
+  });
+  try {
+    parts.selection.focusMission(launch);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else delete globalThis.document;
+  }
+  assert.deepEqual(flights, [], 'the cockpit keeps the camera');
 });

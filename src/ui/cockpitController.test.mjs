@@ -444,10 +444,10 @@ test('Cockpit places the eye at its aircraft as the Cesium maths did', async () 
       latitude: 30.19,
       longitude: -97.67,
       onGround: false,
-      stale: true,
+      stale: false,
     };
     const { owner, views } = cockpitOver({ info, target });
-    // Held on the target while the feed is stale.
+    // The first update stands the anchor on the target.
     owner.update();
     let expected = cesiumCockpitEye(Cesium, {
       target,
@@ -456,13 +456,12 @@ test('Cockpit places the eye at its aircraft as the Cesium maths did', async () 
       dtSec: 0,
       liftM: 0,
     });
-    near(views[0].destination, expected.eye, 1e-6, 'stale eye');
+    near(views[0].destination, expected.eye, 1e-6, 'first eye');
     near(views[0].orientation.direction, expected.forward, 1e-12, 'direction');
     near(views[0].orientation.up, expected.up, 1e-12, 'up');
 
     // Live: the anchor coasts 80 ms along the heading and is pulled toward
     // where the layer now shows the aircraft.
-    info.stale = false;
     const anchor = Cesium.Cartesian3.clone(expected.anchor);
     const moved = Cesium.Cartesian3.fromDegrees(-97.6698, 30.1901, 1210);
     owner.trackedFollow.position = () => moved;
@@ -488,6 +487,78 @@ test('Cockpit places the eye at its aircraft as the Cesium maths did', async () 
     owner.update();
     assert.equal(owner.active, false);
     assert.equal(views.length, 2);
+    owner.dispose();
+  } finally {
+    performance.now = realNow;
+    env.restore();
+  }
+});
+
+test('the Cockpit camera stays with its aircraft on a slow page and after a stall', async () => {
+  const Cesium = await import('cesium');
+  const env = environment();
+  const realNow = performance.now;
+  try {
+    const speed = 120;
+    const start = Cesium.Cartesian3.fromDegrees(-97.67, 30.19, 1200);
+    const enu = Cesium.Transforms.eastNorthUpToFixedFrame(start);
+    const along = (meters) =>
+      Cesium.Matrix4.multiplyByPoint(
+        enu,
+        new Cesium.Cartesian3(meters, 0, 0),
+        new Cesium.Cartesian3(),
+      );
+    const info = {
+      icao24: 'abc123',
+      layerId: 'flights',
+      track: 90,
+      velocityMps: speed,
+      latitude: 30.19,
+      longitude: -97.67,
+      onGround: false,
+      stale: false,
+    };
+    const { owner } = cockpitOver({ info, target: start });
+    owner.update();
+    const startMs = owner.lastFrameMs;
+    let now = startMs;
+    performance.now = () => now;
+    const behind = () =>
+      Cesium.Cartesian3.distance(
+        owner.cockpitAnchor,
+        along((speed * (now - startMs)) / 1000),
+      );
+    owner.trackedFollow.position = () =>
+      along((speed * (now - startMs)) / 1000);
+    // Six frames a second for a minute.
+    for (let i = 0; i < 360; i++) {
+      now += 1000 / 6;
+      owner.update();
+    }
+    assert.ok(behind() < 10, `${behind()} m behind`);
+    // Every rendered frame moves it, however soon after the last.
+    const before = Cesium.Cartesian3.clone(owner.cockpitAnchor);
+    now += 16;
+    owner.update();
+    assert.ok(Cesium.Cartesian3.distance(before, owner.cockpitAnchor) > 1);
+    // A late fix moves the target; no frame's length reads as a stall and
+    // jumps to it (31.251 ms and back rounds below itself).
+    const onTime = owner.trackedFollow.position;
+    owner.trackedFollow.position = () =>
+      along((speed * (now - startMs)) / 1000 + 500);
+    for (const at of [1000, 1031.251]) {
+      owner.lastFrameMs = at - 16;
+      now = at;
+      if (at === 1031.251) owner.lastFrameMs = 1000;
+      const from = Cesium.Cartesian3.clone(owner.cockpitAnchor);
+      owner.update();
+      assert.ok(Cesium.Cartesian3.distance(from, owner.cockpitAnchor) < 10);
+    }
+    owner.trackedFollow.position = onTime;
+    // A hidden tab draws nothing for a minute.
+    now += 60_000;
+    owner.update();
+    assert.ok(behind() < 1e-6, `${behind()} m behind`);
     owner.dispose();
   } finally {
     performance.now = realNow;

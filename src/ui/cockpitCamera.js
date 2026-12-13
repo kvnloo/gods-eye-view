@@ -45,7 +45,6 @@ import {
   COCKPIT_UP_OFFSET_M,
   COCKPIT_MIN_GROUND_CLEARANCE_M,
   COCKPIT_VIEW_PITCH_DEG,
-  COCKPIT_CAMERA_UPDATE_MS,
   COCKPIT_HUD_UPDATE_MS,
   COCKPIT_GROUND_PROBE_MS,
   COCKPIT_GROUND_WAIT_TIMEOUT_MS,
@@ -114,19 +113,16 @@ export function update() {
     this.exit({ restoreTracking: false });
     return;
   }
-  if (
-    !cockpitUiUpdateDue(
-      nowMs,
-      this.lastCameraUpdateMs,
-      COCKPIT_CAMERA_UPDATE_MS,
-    )
-  )
-    return;
-  this.lastCameraUpdateMs = nowMs;
 
   const target = trackedPositionNow(this.viewer, this.trackedFollow);
   if (!target) return;
-  const dtSec = Math.min(0.1, Math.max(0, (nowMs - this.lastFrameMs) / 1000));
+  // The target moves in real time, so the anchor must too, however slowly the
+  // page draws: a step shorter than the time passed leaves the camera behind
+  // its own aircraft. After a stall longer than a late frame (a hidden tab)
+  // it stands on the target again rather than chase it.
+  const elapsedSec = (nowMs - this.lastFrameMs) / 1000;
+  const dtSec = cockpitSubjectStepSec(nowMs - this.lastFrameMs, 0);
+  if (elapsedSec > dtSec) this.cockpitAnchorValid = false;
   this.lastFrameMs = nowMs;
   if (Number.isFinite(info.track)) {
     this.heading = slewHeading(
@@ -258,15 +254,6 @@ function updateVessel(nowMs) {
     this.exit({ restoreTracking: false });
     return;
   }
-  if (
-    !cockpitUiUpdateDue(
-      nowMs,
-      this.lastCameraUpdateMs,
-      COCKPIT_CAMERA_UPDATE_MS,
-    )
-  )
-    return;
-  this.lastCameraUpdateMs = nowMs;
 
   const fix = deadReckonVesselFix(
     {
@@ -288,9 +275,8 @@ function updateVessel(nowMs) {
     // Read the water where the ship is now, not at its last report.
     vesselSurfaceM.call(this, info, nowMs, fix),
   );
-  // The target advances in wall-clock time, so the anchor must too: the
-  // aircraft path's 0.1 s step cap would leave a slow-frame or hitching bridge
-  // falling ever further behind its own ship.
+  // The target advances in wall-clock time, so the anchor must too, for as
+  // long as the fix is projected.
   const dtSec = Math.min(
     VESSEL_DEAD_RECKON_MAX_S,
     Math.max(0, (nowMs - this.lastFrameMs) / 1000),
@@ -336,7 +322,7 @@ function updateVessel(nowMs) {
  * gives none) and slew toward its heading. A frame that is null, malformed or
  * for another subject ends the view, as an aircraft tracked meanwhile does.
  * The update runs on the provider's `cameraIntervalMs` (0: every frame), and
- * its rates advance by the time that interval spans (cockpitSubjectStepSec).
+ * its rates advance by the time since the last update (cockpitSubjectStepSec).
  */
 function updateSubject(nowMs) {
   const provider = this.subjectProvider;
@@ -344,7 +330,7 @@ function updateSubject(nowMs) {
     this.exit({ restoreTracking: false });
     return;
   }
-  const intervalMs = provider.cameraIntervalMs ?? COCKPIT_CAMERA_UPDATE_MS;
+  const intervalMs = provider.cameraIntervalMs ?? 0;
   if (!cockpitUiUpdateDue(nowMs, this.lastCameraUpdateMs, intervalMs)) return;
   this.lastCameraUpdateMs = nowMs;
   const frame = cockpitSubjectFrame(
@@ -357,6 +343,7 @@ function updateSubject(nowMs) {
   }
   this.lastSubjectFrame = frame;
   let heightM = frame.heightM;
+  let held = false;
   if (heightM === null) {
     this.services.warmGroundFloor?.([
       { lat: frame.latitude, lon: frame.longitude },
@@ -366,8 +353,10 @@ function updateSubject(nowMs) {
       frame.longitude,
     );
     // A frame with no height stands on the shared floor; while that is cold
-    // it keeps the height it last stood at.
-    heightM = Number.isFinite(floorM) ? floorM : this.subjectHeightM;
+    // the eye keeps the last height it stood at (a frame's or the floor's),
+    // at first the entry frame's.
+    held = !Number.isFinite(floorM);
+    heightM = held ? this.subjectHeightM : floorM;
   }
   if (!Number.isFinite(heightM)) {
     // Nothing to stand on yet, from the first frame: the camera stays where
@@ -399,6 +388,21 @@ function updateSubject(nowMs) {
   }
   this.surfaceWaitStartedMs = 0;
   this.surfaceAcquiring = false;
+  if (!held) {
+    // The first height to replace the entry frame's is the anchor's at once
+    // (an inertial anchor would close on it only at the horizontal
+    // correction's rate); where the anchor stands, it stays.
+    if (
+      this.subjectHeightFromEntry &&
+      this.cockpitAnchorValid &&
+      heightM !== this.subjectHeightM
+    ) {
+      const anchor = toCartographicRadians(this.cockpitAnchor);
+      if (anchor)
+        this.cockpitAnchor = fromRadians(anchor.lon, anchor.lat, heightM);
+    }
+    this.subjectHeightFromEntry = false;
+  }
   this.subjectHeightM = heightM;
   const target = fromDegrees(frame.longitude, frame.latitude, heightM);
   const dtSec = cockpitSubjectStepSec(nowMs - this.lastFrameMs, intervalMs);
@@ -411,7 +415,9 @@ function updateSubject(nowMs) {
         : slewHeading(
             this.heading ?? frame.headingDeg,
             frame.headingDeg,
-            rate * dtSec,
+            // At most half a turn, which reaches any heading: a huge rate times
+            // the step must not overflow to Infinity and stop the turn.
+            Math.min(rate * dtSec, 180),
           );
   }
   let look = null;
@@ -459,8 +465,10 @@ function updateSubject(nowMs) {
  *   Aircraft pass none and look along the heading at the profile pitch.
  */
 function placeCamera(target, info, nowMs, dtSec, profile, look = null) {
-  if (!this.cockpitAnchorValid) {
-    this.cockpitAnchor = clone(target);
+  // The update that first sets the anchor stands it on the target: the time
+  // before it (an entry, a floor wait) moved nothing, so it has no step.
+  const anchoring = !this.cockpitAnchorValid;
+  if (anchoring) {
     this.cockpitAnchorValid = true;
     this.subjectLiftM = null;
   }
@@ -485,7 +493,7 @@ function placeCamera(target, info, nowMs, dtSec, profile, look = null) {
     : 0;
 
   const groundClamp = info.groundClamp !== false;
-  if (info.stale || info.anchor === 'exact') {
+  if (anchoring || info.stale || info.anchor === 'exact') {
     // A feed backoff has no authoritative velocity epoch to advance from.
     // Hold the cockpit on the exact layer-rendered position so the camera
     // cannot coast away while the icon correctly remains fixed.
@@ -503,13 +511,10 @@ function placeCamera(target, info, nowMs, dtSec, profile, look = null) {
     );
     const correction = sub(target, this.cockpitAnchor);
     const correctionDistanceM = magnitude(correction);
-    // An application subject's step is already bounded by its own update
-    // interval (cockpitSubjectStepSec); the built-in views keep the 0.1 s.
     const correctionStepM = cockpitAnchorCorrectionStep(
       correctionDistanceM,
       speedMps,
       dtSec,
-      info.generic === true ? dtSec : undefined,
     );
     if (correctionStepM > 0 && correctionDistanceM > 0) {
       this.cockpitAnchor = add(

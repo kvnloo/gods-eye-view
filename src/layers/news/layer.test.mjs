@@ -5,7 +5,21 @@ import { fromDegrees } from '../../geo/ellipsoid.js';
 import { bindFakeDraw } from '../../testSupport/fakeDrawPort.mjs';
 import { fakeCameraPort } from '../../testSupport/fakeCameraPort.mjs';
 import { NEWS_KEY_PROVIDERS, createNewsLayer } from './index.js';
+import {
+  findPickOwner,
+  registerPickOwner,
+  setClickCardHitTest,
+  unregisterPickOwner,
+} from '../../data/pickRegistry.js';
+// Registers the shared `gev-trail:` no-op owner, as the app does.
+import '../../data/trailRenderer.js';
 import { getSelectedEntityContext } from '../../data/contextStore.js';
+import { formatFact, layerRecords } from '../../data/entityContext.js';
+import {
+  MISSION_LABEL,
+  fakeInputUnderLabel,
+} from '../../input/testDoubles.mjs';
+import { NEWS_OVERLAY_SOURCE_ID } from './model.js';
 
 const NOW = Date.parse('2026-10-28T10:00:00Z');
 const hotspotsPayload = {
@@ -51,6 +65,9 @@ function fixture(
     now = () => NOW,
     quality,
     pictureCards,
+    showReportList,
+    underLabel = false,
+    hitTestOverlay = () => null,
   } = {},
 ) {
   const calls = { feed: [], hotspots: 0, outline: 0 };
@@ -137,11 +154,23 @@ function fixture(
     for (const fn of [...clickHandlers])
       fn({ screenPosition: { x: 10, y: 10 }, topHit });
   };
+  // Or the scene's own dispatcher, with a Space Missions label that may be
+  // painted over the map (`fake.label.over`).
+  let fake = null;
+  if (underLabel) {
+    viewer.scene = { canvas: {}, pick: () => null };
+    fake = fakeInputUnderLabel(viewer);
+  }
+  // The card on top at a click, as the host answers the pick registry: a
+  // mission label painted over the map comes first.
+  setClickCardHitTest((x, y) =>
+    fake?.label.over ? MISSION_LABEL : hitTestOverlay(x, y),
+  );
   const layer = createNewsLayer({
+    showReportList,
     source,
     overlayHost,
-    inputFor: () => input,
-    hitTestOverlay: () => null,
+    inputFor: () => fake?.input ?? input,
     now,
     matchMedia: () => ({ matches: reduced }),
     getViewCentre: () => centre(),
@@ -158,6 +187,8 @@ function fixture(
   layer.attachShellServices({ runNavigation: (navigate) => navigate() });
   t.after(() => {
     layer.destroy();
+    fake?.destroy();
+    setClickCardHitTest(null);
     unbind();
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;
@@ -172,6 +203,7 @@ function fixture(
     items,
     click,
     clickHandlers,
+    fake,
   };
 }
 
@@ -232,6 +264,145 @@ test('the feed shows the last 24 h at significant and above, beacons when zoomed
   assert.equal(view.inView.active, false);
 });
 
+test('headlines stay out of the analyst records, also while reports are on the map', async (t) => {
+  const { layer } = fixture(t);
+  layer.enable();
+  await layer.update();
+  await settle();
+  assert.ok(layer.getStats().count > 0, 'reports are on the map');
+  const manager = { layers: new Map([['news', { module: layer }]]) };
+  assert.deepEqual(
+    layerRecords(manager, 'news', 1, { requirePosition: false }),
+    [],
+  );
+});
+
+// A news server that lists an Iran–Hormuz hotspot and filters by hotspot.
+const withHormuz = () => ({
+  getHotspots: async () => ({
+    ...hotspotsPayload,
+    hotspots: [
+      ...hotspotsPayload.hotspots,
+      {
+        id: 'iran-hormuz',
+        name: 'Iran–Hormuz',
+        bbox: [48, 23, 60, 30],
+        focus: { lat: 26.6, lon: 56.3 },
+        last24h: 1,
+        parties: ['IR'],
+      },
+    ],
+  }),
+  getFeed: async (query) => ({
+    reports: [
+      report('gulf', {
+        severity: 3,
+        hotspotId: 'iran-hormuz',
+        hotspotIds: ['iran-hormuz'],
+      }),
+      report('front', { severity: 3 }),
+    ].filter(
+      (item) =>
+        !query.hotspot ||
+        query.hotspot === 'all' ||
+        item.hotspotIds.includes(query.hotspot),
+    ),
+    nextBefore: null,
+  }),
+});
+
+test('opening the Hormuz feed after the list is read resets the other filters without flying', async (t) => {
+  const { layer, flights } = fixture(t, { source: withHormuz() });
+  layer.enable();
+  assert.equal(layer.openHotspot('iran-hormuz'), false);
+  await layer.update();
+  await settle();
+  assert.equal(layer.hasHotspot('iran-hormuz'), true);
+  layer.setParams({ filters: { minSeverity: 3, category: 'strike' } });
+  assert.equal(layer.openHotspot('iran-hormuz'), true);
+  await settle();
+  const { filters } = layer.getRowControls().feed;
+  assert.equal(filters.hotspot, 'iran-hormuz');
+  assert.equal(filters.category, 'all');
+  assert.equal(filters.minSeverity, 2);
+  assert.deepEqual(flights, []);
+});
+
+test('a failed hotspot read answers that the list lacks the Hormuz hotspot until a read passes', async (t) => {
+  const hormuz = withHormuz();
+  let failure = Object.assign(
+    new Error('News feed not configured on this server'),
+    { unavailable: true },
+  );
+  const { layer } = fixture(t, {
+    source: {
+      ...hormuz,
+      getHotspots: async (...args) => {
+        if (failure) throw failure;
+        return hormuz.getHotspots(...args);
+      },
+    },
+  });
+  layer.enable();
+  assert.equal(layer.hasHotspot('iran-hormuz'), null);
+  await layer.update();
+  await settle();
+  // No routes: no retries, so the row must not wait for a list.
+  assert.equal(layer.hasHotspot('iran-hormuz'), false);
+  assert.equal(layer.openHotspot('iran-hormuz'), false);
+  await layer.update();
+  assert.equal(layer.hasHotspot('iran-hormuz'), false);
+  // Off, no list was ever read.
+  layer.disable();
+  assert.equal(layer.hasHotspot('iran-hormuz'), null);
+  failure = new Error('Failed to fetch');
+  layer.enable();
+  assert.equal(layer.hasHotspot('iran-hormuz'), null);
+  await layer.update();
+  await settle();
+  assert.equal(layer.hasHotspot('iran-hormuz'), false);
+  failure = null;
+  await layer.update();
+  await settle();
+  assert.equal(layer.hasHotspot('iran-hormuz'), true);
+  assert.equal(layer.openHotspot('iran-hormuz'), true);
+});
+
+test('turned off and on again, News reads the hotspot list before the Hormuz row runs', async (t) => {
+  const { layer } = fixture(t, { source: withHormuz() });
+  layer.enable();
+  await layer.update();
+  await settle();
+  assert.equal(layer.hasHotspot('iran-hormuz'), true);
+  layer.disable();
+  // Off: the list read this session answers.
+  assert.equal(layer.hasHotspot('iran-hormuz'), true);
+  layer.enable();
+  assert.equal(layer.hasHotspot('iran-hormuz'), null);
+  assert.equal(layer.openHotspot('iran-hormuz'), false);
+  await layer.update();
+  await settle();
+  assert.equal(layer.hasHotspot('iran-hormuz'), true);
+  assert.equal(layer.openHotspot('iran-hormuz'), true);
+});
+
+test('the News list counts what the map shows, as the layer stats do', async (t) => {
+  const { layer } = fixture(t);
+  layer.enable();
+  await layer.update();
+  await settle();
+  const counts = () => [
+    layer.getStats().count,
+    layer.getRowControls().feed.mapCount,
+  ];
+  assert.deepEqual(counts(), [2, 2]);
+  // The severity floor changes what the map shows, and both counts alike.
+  layer.setParams({ filters: { minSeverity: 3 } });
+  assert.deepEqual(counts(), [1, 1]);
+  layer.setParams({ filters: { minSeverity: 0 } });
+  assert.deepEqual(counts(), [3, 3]);
+});
+
 test('choosing a card selects it and flies straight down from 150 km; reduced motion jumps', async (t) => {
   const { layer, flights, entries } = fixture(t, { reduced: true });
   layer.enable();
@@ -252,6 +423,123 @@ test('choosing a card selects it and flies straight down from 150 km; reduced mo
   assert.equal(layer.getRowControls().feed.selected, null);
 });
 
+test('Prev and Next on the Data Layers row step through the listed reports and open each, only while News is on', async (t) => {
+  const showReportList = t.mock.fn();
+  const { layer, flights } = fixture(t, { reduced: true, showReportList });
+  assert.deepEqual(layer.getRowControls().chips, [], 'off: no steps');
+  layer.enable();
+  await layer.update();
+  await settle();
+  const chip = (id) =>
+    layer.getRowControls().chips.find((one) => one.id === id);
+  assert.ok(chip('previous-report') && chip('next-report'));
+  chip('next-report').onClick();
+  assert.equal(
+    layer.getRowControls().feed.selected.id,
+    'major',
+    'the first listed report',
+  );
+  chip('next-report').onClick();
+  assert.equal(layer.getRowControls().feed.selected.id, 'far');
+  chip('next-report').onClick();
+  assert.equal(
+    layer.getRowControls().feed.selected.id,
+    'major',
+    'round to the first',
+  );
+  chip('previous-report').onClick();
+  assert.equal(layer.getRowControls().feed.selected.id, 'far');
+  assert.equal(flights.length, 4, 'each step flies to its report');
+  assert.equal(showReportList.mock.callCount(), 4);
+});
+
+test('stepping to an unplaced report reveals News without a flight or stale map selection', async (t) => {
+  const showReportList = t.mock.fn();
+  const reports = [report('placed'), report('no-pin', { geo: null, pins: [] })];
+  const { layer, flights } = fixture(t, {
+    showReportList,
+    source: { getFeed: async () => ({ reports, nextBefore: null }) },
+  });
+  layer.enable();
+  await layer.update();
+  await settle();
+  layer.setParams({ listOrder: ['placed', 'no-pin'] });
+  const events = [];
+  window.addEventListener('gev:entity-selected', (e) => events.push(e.detail));
+  const step = () =>
+    layer
+      .getRowControls()
+      .chips.find((chip) => chip.id === 'next-report')
+      .onClick();
+  step();
+  assert.equal(getSelectedEntityContext().id, 'news-report:placed');
+  assert.equal(events.at(-1).fromNewsList, true);
+  step();
+  assert.equal(layer.getRowControls().feed.selected.id, 'no-pin');
+  assert.equal(getSelectedEntityContext(), null);
+  assert.equal(showReportList.mock.callCount(), 2);
+  assert.equal(flights.length, 1);
+  layer.setParams({ reportId: 'placed' });
+  assert.equal(
+    events.at(-1).fromNewsList,
+    undefined,
+    'globe and other selections still announce the card',
+  );
+});
+
+test('Prev and Next follow the order the News list card reports', async (t) => {
+  const { layer } = fixture(t, { reduced: true });
+  layer.enable();
+  await layer.update();
+  await settle();
+  // Ids the list no longer shows are skipped.
+  layer.setParams({ listOrder: ['far', 'gone', 'major'] });
+  const chip = (id) =>
+    layer.getRowControls().chips.find((one) => one.id === id);
+  chip('next-report').onClick();
+  assert.equal(
+    layer.getRowControls().feed.selected.id,
+    'far',
+    'the card’s first',
+  );
+  chip('next-report').onClick();
+  assert.equal(layer.getRowControls().feed.selected.id, 'major');
+  chip('previous-report').onClick();
+  assert.equal(layer.getRowControls().feed.selected.id, 'far');
+});
+
+test('Prev and Next ignore a list order reported before the feed changed', async (t) => {
+  const reports = [report('A')];
+  const { layer } = fixture(t, {
+    reduced: true,
+    source: {
+      getFeed: async () => ({ reports: [...reports], nextBefore: null }),
+    },
+  });
+  layer.enable();
+  await layer.update();
+  await settle();
+  layer.setParams({ listOrder: ['A'] });
+  // A new report arrives while the list's body is not painted, so the card
+  // reports no new order.
+  reports.unshift(report('B'));
+  await layer.update();
+  await settle();
+  assert.deepEqual(
+    layer.getRowControls().feed.items.map((item) => item.id),
+    ['B', 'A'],
+  );
+  layer
+    .getRowControls()
+    .chips.find((one) => one.id === 'next-report')
+    .onClick();
+  assert.equal(
+    layer.getRowControls().feed.selected.id,
+    'B',
+    'the first of the new list, not the old order',
+  );
+});
+
 test('a selected report carries the point voice projects to find what is in view', async (t) => {
   const { layer } = fixture(t);
   layer.enable();
@@ -261,6 +549,30 @@ test('a selected report carries the point voice projects to find what is in view
   assert.equal(record?.id, 'news-report:major');
   assert.ok(record.targetPosition, 'a position voice can project');
   assert.equal(record.targetPosition, record.entity.__localBaseCartesian);
+});
+
+test('a selected report carries the title and severity its map card shows', async (t) => {
+  const { layer } = fixture(t, {
+    source: {
+      getFeed: async () => ({
+        reports: [
+          report('translated', {
+            title: 'Удар по Харкову',
+            titleEn: 'Strike on Kharkiv',
+            severity: 3,
+          }),
+        ],
+        nextBefore: null,
+      }),
+    },
+  });
+  layer.enable();
+  await layer.update();
+  layer.setParams({ reportId: 'translated' });
+  const record = getSelectedEntityContext();
+  assert.equal(record?.label, 'Strike on Kharkiv');
+  assert.equal(record.properties.newsSeverity, 3);
+  assert.equal(formatFact('newsSeverity', 3).value, 'Major');
 });
 
 test('the severity floor changes what is shown, not what is read', async (t) => {
@@ -1285,6 +1597,105 @@ test('a click on a marker selects its report, on a beacon chooses its hotspot, o
   assert.equal(clickHandlers.size, 0);
 });
 
+test("a click on a mission label over a report's card never opens the card, and keeps the report", async (t) => {
+  let activated = 0;
+  const { layer, fake } = fixture(t, {
+    height: 500_000,
+    underLabel: true,
+    // A report's card lies under every click.
+    hitTestOverlay: (_x, _y, { sourceId } = {}) =>
+      !sourceId || sourceId === NEWS_OVERLAY_SOURCE_ID
+        ? {
+            sourceId: NEWS_OVERLAY_SOURCE_ID,
+            entry: { activate: () => activated++ },
+          }
+        : null,
+  });
+  layer.enable();
+  await layer.update();
+  await flush();
+  layer.setParams({ reportId: 'major', pin: 0 });
+  assert.equal(layer.getRowControls().feed.selected.id, 'major');
+
+  fake.label.over = true;
+  fake.click();
+  assert.equal(activated, 0, 'the card beneath the label is not opened');
+  assert.equal(
+    layer.getRowControls().feed.selected.id,
+    'major',
+    'the label on top is its own click: the report stays selected',
+  );
+
+  // Off the label, the same click opens the card.
+  fake.label.over = false;
+  fake.click();
+  assert.equal(activated, 1);
+});
+
+test('a covered news card and pin yield; the top news card acts over a trail or a vessel', async (t) => {
+  let hits = [];
+  const { layer, items, entries, click, flights } = fixture(t, {
+    height: 500_000,
+    hitTestOverlay: (_x, _y, { sourceId } = {}) =>
+      hits.find((hit) => !sourceId || hit.sourceId === sourceId) || null,
+  });
+  layer.enable();
+  await layer.update();
+  await flush();
+  const marker = [...items('points'), ...items('icons')].find((item) =>
+    String(item.id).startsWith('news:report:major~'),
+  );
+  click({ set: 'news:1:points', id: marker.id, surface: false });
+  const card = entries.flat().find((entry) => entry.activate);
+  assert.ok(card, 'an actionable news card was published');
+  let activations = 0;
+  const activate = card.activate;
+  card.activate = () => {
+    activations++;
+    return activate();
+  };
+  hits = [
+    { sourceId: 'earthquakes', entryId: 'quake:cover' },
+    { sourceId: 'news', entry: card },
+  ];
+  const before = layer.getRowControls().feed;
+  const flightCount = flights.length;
+  click(null);
+  assert.equal(activations, 0, 'a covered news card does not activate');
+  assert.equal(layer.getRowControls().feed.selected.id, 'major');
+  assert.deepEqual(layer.getRowControls().feed.filters, before.filters);
+  assert.equal(flights.length, flightCount);
+  // A news pin under another layer's card is that card's click too.
+  layer.setParams({ clear: true });
+  click({ set: 'news:1:points', id: marker.id, surface: false });
+  assert.equal(layer.getRowControls().feed.selected, null, 'covered pin');
+  hits = [];
+  click({ set: 'news:1:points', id: marker.id, surface: false });
+  assert.equal(layer.getRowControls().feed.selected.id, 'major');
+  hits = [{ sourceId: 'news', entry: card }];
+  click(null);
+  assert.equal(activations, 1, 'the unobscured news card acts once');
+  // A flight trail is registered so every layer reads a click on it as a
+  // no-op (src/data/trailRenderer.js). Under the top news card it must not
+  // make the card dead.
+  assert.equal(findPickOwner('gev-trail:fl-a1b2c3:head'), 'trails');
+  click({
+    set: 'trail:1:lines',
+    id: 'gev-trail:fl-a1b2c3:head',
+    surface: false,
+  });
+  assert.equal(activations, 2, 'the news card acts over a flight trail');
+  // Over a vessel (a layer that acts on its pick) the card on top acts too;
+  // the vessel layer stands aside under it, so one click does one thing.
+  registerPickOwner('test-vessels', (id) => id === '353136000');
+  try {
+    click({ set: 'vessels:1', id: '353136000', surface: false });
+    assert.equal(activations, 3, 'the news card acts over a vessel');
+  } finally {
+    unregisterPickOwner('test-vessels');
+  }
+});
+
 test('zoomed out, a hotspot is one beacon; off, nothing draws; destroyed, the sets go', async (t) => {
   const { layer, items } = fixture(t);
   assert.deepEqual(items('points'), []);
@@ -1300,4 +1711,101 @@ test('zoomed out, a hotspot is one beacon; off, nothing draws; destroyed, the se
   assert.deepEqual(items('points'), []);
   layer.destroy();
   assert.deepEqual(items('points'), []);
+});
+
+const WORLDWIDE_ONLY = {
+  hotspots: [
+    {
+      id: 'worldwide',
+      name: 'Worldwide',
+      bbox: [-180, -90, 180, 90],
+      focus: { lat: 0, lon: 0 },
+      last24h: 2,
+      parties: [],
+    },
+  ],
+  categories: [],
+  lastRunAt: null,
+};
+// A keyed backend lists only `worldwide` and filters the feed by hotspot.
+const keyedLike = (ids) => async (query) => ({
+  reports: ids
+    .map((id) =>
+      report(id, {
+        severity: 3,
+        hotspotId: 'worldwide',
+        hotspotIds: ['worldwide'],
+      }),
+    )
+    .filter(
+      (item) =>
+        !query.hotspot ||
+        query.hotspot === 'all' ||
+        item.hotspotIds.includes(query.hotspot),
+    ),
+  nextBefore: null,
+});
+
+test('a hotspot the news server does not list leaves the feed unfiltered', async (t) => {
+  const { layer } = fixture(t, {
+    source: { getHotspots: async () => WORLDWIDE_ONLY, getFeed: keyedLike(['a', 'b']) },
+  });
+  layer.enable();
+  await layer.update();
+  await settle();
+  const ids = () => layer.getRowControls().feed.items.map((item) => item.id);
+  assert.deepEqual(ids(), ['a', 'b']);
+  assert.equal(layer.hasHotspot('iran-hormuz'), false);
+  assert.equal(layer.openHotspot('iran-hormuz'), false);
+  await layer.update();
+  await settle();
+  assert.equal(layer.getRowControls().feed.filters.hotspot, 'all');
+  assert.deepEqual(ids(), ['a', 'b']);
+});
+
+test('the selected report answers with its publication time and the card\'s other sides', async (t) => {
+  const side = (id, extra = {}) => ({
+    url: `https://example.com/${id}`,
+    title: `Side ${id}`,
+    publisher: `Publisher ${id}`,
+    publishedAt: '2026-10-28T08:00:00.000Z',
+    side: 'RU',
+    ...extra,
+  });
+  const lead = report('lead', {
+    event: {
+      size: 6,
+      severity: 2,
+      status: 'both-sides',
+      lastAt: '2026-10-28T09:30:00.000Z',
+      sides: [
+        side('lead', { url: 'https://example.com/lead' }),
+        side('one', { url: '' }),
+        side('again', { title: 'Side one', url: '' }),
+        side('two'),
+        side('old', { publishedAt: '2026-10-20T08:00:00.000Z' }),
+      ],
+      image: null,
+    },
+  });
+  let at = NOW;
+  const { layer } = fixture(t, {
+    now: () => at,
+    source: { getFeed: async () => ({ reports: [lead], nextBefore: null }) },
+  });
+  layer.enable();
+  await layer.update();
+  await settle();
+  assert.equal(layer.getSelectedFeedCard(), null);
+  layer.setParams({ reportId: 'lead' });
+  const card = layer.getSelectedFeedCard();
+  assert.match(card.published, /^Published .*UTC$/);
+  assert.equal(card.sources, '6 sources');
+  assert.deepEqual(
+    card.grouped.map((entry) => entry.title),
+    ['Side one', 'Side one', 'Side two'],
+  );
+  // The selected report has left the window.
+  at = NOW + 3 * 86_400_000;
+  assert.equal(layer.getSelectedFeedCard(), null);
 });

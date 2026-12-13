@@ -1,16 +1,21 @@
 import { fromDegrees } from '../../geo/ellipsoid.js';
 import { canvasOf, findFrame } from '../../render/rendererOf.js';
-import { recordFix, updatePlayback, attachFloorToPlace } from './movement.js';
+import {
+  recordFix,
+  updatePlayback,
+  attachFloorToPlace,
+} from '../../data/transitMovement.js';
 import { seek, setRate, mergeHistory } from '../../data/contactPlayback.js';
 import { getRegisteredTransitFeed } from '../../data/transitFeeds.js';
+import { transitIconCacheSize } from '../../data/transitIcons.js';
+import { hypot3 } from '../../geo/vector.js';
+
 /**
  * Test seams. Each one reaches into THIS instance's state, so a test that
  * swaps the overlay host or inspects vehicles cannot leak into another layer.
  * @param {object} context
  * @returns {object}
  */
-import { transitIconCacheSize } from '../../data/transitIcons.js';
-
 export function createTesting({ state, parts }) {
   let stopProbe = null;
   /** Stop a running frame probe, resolving it with what it has. */
@@ -95,7 +100,7 @@ export function createTesting({ state, parts }) {
             index = vehicle.qaIndex * 3;
           if (
             count > 1 &&
-            Math.hypot(
+            hypot3(
               p.x - previousPositions[index],
               p.y - previousPositions[index + 1],
               p.z - previousPositions[index + 2],

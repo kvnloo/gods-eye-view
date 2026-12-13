@@ -3,45 +3,30 @@ import * as Cesium from 'cesium';
 import test from 'node:test';
 import { createCesiumDraw } from './draw.js';
 import { drawHitOf } from './drawHit.js';
+import { gpuIconCapabilities } from './gpuIcons.js';
 import { IconSetPrimitive } from './iconSetPrimitive.js';
 import { MAX_ICON_SLOTS } from '../../data/iconAtlas.js';
 import {
   ICON_CULL_LIFT,
+  ICON_GROUND_PLANE,
   ICON_RECEDES,
   ICON_ROTATES,
+  ICON_TINT_TO_MODEL,
+  ICON_UPRIGHT_FALLBACK,
+  ICON_VIEWS,
+  ICON_VIEWS_SECOND,
 } from '../../data/iconSet.js';
+import { AIRCRAFT_VIEWS } from '../../data/aircraftViews.js';
+import { viewLayout } from '../../data/viewSheet.js';
 import {
   iconCourse,
   iconPosition,
   motionPosition,
 } from '../motion/iconMotion.js';
-
-/** A scene with what the draw port touches, and a frame time to set. */
-function fakeScene() {
-  const added = [];
-  return {
-    added,
-    renders: 0,
-    camera: { positionWC: new Cesium.Cartesian3(2e7, 0, 0) },
-    frameState: { time: Cesium.JulianDate.now() },
-    primitives: {
-      add: (primitive) => (added.push(primitive), primitive),
-      remove: (primitive) => {
-        const at = added.indexOf(primitive);
-        if (at >= 0) added.splice(at, 1);
-        return at >= 0;
-      },
-      length: 0,
-    },
-    requestRender() {
-      this.renders += 1;
-    },
-    isDestroyed: () => false,
-  };
-}
+import { fakeDrawScene } from '../../testSupport/fakeDrawScene.mjs';
 
 function drawOver(options = {}) {
-  const scene = fakeScene();
+  const scene = fakeDrawScene();
   const part = createCesiumDraw({
     scene,
     report: (error) => assert.fail(error),
@@ -99,6 +84,57 @@ test('a moving item takes its icon set onto the GPU, in its billboards’ place'
   assert.equal(scene.added.length, 0, 'disposed: gone from the scene');
 });
 
+test('an axis-turned still icon goes onto the GPU, which turns it by its projected axis', () => {
+  const { scene, draw } = drawOver();
+  const set = draw.icons({ id: 'gpu:axis' });
+  set.set([
+    icon('a', {
+      anchor: 'center',
+      rotationMode: 'axis',
+      alignedAxis: { x: 0, y: 0, z: 1 },
+    }),
+  ]);
+  assert.equal(scene.added.length, 1, 'one host');
+  assert.ok(
+    scene.added[0] instanceof IconSetPrimitive,
+    'not a billboard, whose own aligned-axis angle differs',
+  );
+  set.dispose();
+});
+
+test('a KML pin turned by its heading with a hot spot still mounts on WebGL 2, as a billboard', () => {
+  const { scene, draw } = drawOver();
+  const set = draw.icons({ id: 'kml:pins' });
+  // As geoImportPins.js draws a placemark with a 90 degree heading and a
+  // bottom-centre hot spot: the GPU set has no distance-scaled pixel offsets.
+  assert.doesNotThrow(() =>
+    set.set([
+      icon('kml', {
+        anchor: 'bottom',
+        pixelOffset: { x: 0, y: -8 },
+        offsetScalesByDistance: true,
+        rotationMode: 'axis',
+        alignedAxis: { x: 0, y: 0, z: 1 },
+        rotation: -Math.PI / 2,
+      }),
+    ]),
+  );
+  assert.ok(scene.added[0] instanceof Cesium.BillboardCollection);
+  assert.equal(set.size(), 1);
+  // An atlas stem in a set of its own still goes onto the GPU at first draw.
+  const stems = draw.icons({ id: 'alpr:stems' });
+  stems.set([
+    icon('stem', {
+      anchor: 'center',
+      rotationMode: 'axis',
+      alignedAxis: { x: 0, y: 0, z: 1 },
+    }),
+  ]);
+  assert.ok(scene.added.at(-1) instanceof IconSetPrimitive);
+  set.dispose();
+  stems.dispose();
+});
+
 test('segments draw where the contract’s motion puts them, on the scene clock', () => {
   const { part, draw } = drawOver();
   const set = draw.icons({ id: 'gpu:motion', motionClock: { kind: 'scene' } });
@@ -148,7 +184,9 @@ test('segments draw where the contract’s motion puts them, on the scene clock'
     }
 });
 
-test('a set’s motion clock is the frame’s scene time, or wall time less its delay', () => {
+test('a set’s motion clock is the frame’s scene time, or wall time less its delay', (t) => {
+  const now = Date.UTC(2024, 5, 1, 12);
+  t.mock.timers.enable({ apis: ['Date'], now });
   const { scene, part, draw } = drawOver();
   const live = draw.icons({
     id: 'gpu:live',
@@ -156,9 +194,10 @@ test('a set’s motion clock is the frame’s scene time, or wall time less its 
   });
   live.set([icon('a', { motion: { kind: 'hold' } })]);
   const host = part.sets.get('gpu:live').host;
-  const lag =
-    Date.now() - Cesium.JulianDate.toDate(host.renderTime({})).getTime();
-  assert.ok(Math.abs(lag - 2000) < 50, `lags ${lag} ms`);
+  assert.equal(
+    Cesium.JulianDate.toDate(host.renderTime({})).getTime(),
+    now - 2000,
+  );
   const sceneSet = draw.icons({
     id: 'gpu:scene',
     motionClock: { kind: 'scene' },
@@ -172,7 +211,9 @@ test('a set’s motion clock is the frame’s scene time, or wall time less its 
   assert.equal(scene.frameState.time instanceof Cesium.JulianDate, true);
 });
 
-test('a live clock’s new delay is read the next frame with nothing restyled', () => {
+test('a live clock’s new delay is read the next frame with nothing restyled', (t) => {
+  const now = Date.UTC(2024, 5, 1, 12);
+  t.mock.timers.enable({ apis: ['Date'], now });
   const { part, draw } = drawOver();
   const live = draw.icons({
     id: 'gpu:delay',
@@ -185,14 +226,16 @@ test('a live clock’s new delay is read the next frame with nothing restyled', 
   record.gpu.restyle = () => ((restyles += 1), restyle());
   live.setOptions({ motionClock: { kind: 'live', delayMs: 5000 } });
   assert.equal(restyles, 0, 'a delay alone restyles nothing');
-  const lag =
-    Date.now() - Cesium.JulianDate.toDate(record.host.renderTime({})).getTime();
-  assert.ok(Math.abs(lag - 5000) < 50, `lags ${lag} ms`);
+  assert.equal(
+    Cesium.JulianDate.toDate(record.host.renderTime({})).getTime(),
+    now - 5000,
+  );
   live.setOptions({ motionClock: { kind: 'scene' } });
   assert.equal(restyles, 1, 'a clock of another kind still restyles');
 });
 
-test('rows moving on a live clock keep frames coming until their segments end', () => {
+test('rows moving on a live clock keep frames coming until their segments end', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2024, 5, 1, 12) });
   const { scene, part, draw } = drawOver();
   const set = draw.icons({ id: 'gpu:animate' });
   const now = Date.now();
@@ -205,6 +248,13 @@ test('rows moving on a live clock keep frames coming until their segments end', 
   const before = scene.renders;
   part.afterRender();
   assert.equal(scene.renders, before + 1, 'still moving: another frame');
+  t.mock.timers.tick(59_999);
+  part.afterRender();
+  assert.equal(scene.renders, before + 2, 'a millisecond before its end');
+  t.mock.timers.tick(1);
+  const ended = scene.renders;
+  part.afterRender();
+  assert.equal(scene.renders, ended, 'its segment over: no frames asked for');
   set.set([icon('a', { motion: { kind: 'hold' } })]);
   const held = scene.renders;
   part.afterRender();
@@ -219,6 +269,41 @@ test('rows moving on a live clock keep frames coming until their segments end', 
   const onScene = scene.renders;
   part.afterRender();
   assert.equal(scene.renders, onScene);
+});
+
+test('a live set whose owner asks for its frames asks for none itself', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2024, 5, 1, 12) });
+  const { scene, part, draw } = drawOver();
+  const set = draw.icons({
+    id: 'gpu:owned',
+    motionClock: { kind: 'live', delayMs: 2000, frames: 'owner' },
+  });
+  const now = Date.now();
+  const to = ecef(Cesium.Cartesian3.fromDegrees(4.2, 51.95, 2));
+  set.set([
+    icon('a', {
+      motion: { kind: 'lerp', from: ecef(AT), to, t0: now, t1: now + 60000 },
+    }),
+  ]);
+  const moving = scene.renders;
+  part.afterRender();
+  assert.equal(scene.renders, moving, 'moving rows ask for no frame');
+  set.setOptions({
+    motionClock: { kind: 'live', delayMs: 3000, frames: 'owner' },
+  });
+  assert.equal(scene.renders, moving, 'a new delay asks for no frame');
+  // A row restyled in place, as the owner does when a frame begins (a
+  // helicopter's rotor), asks for none either: that frame draws it.
+  set.upsert([
+    icon('a', {
+      scale: 2,
+      motion: { kind: 'lerp', from: ecef(AT), to, t0: now, t1: now + 60000 },
+    }),
+  ]);
+  assert.equal(scene.renders, moving, 'a write in place asks for no frame');
+  set.setOptions({ motionClock: { kind: 'live', delayMs: 4000 } });
+  part.afterRender();
+  assert.ok(scene.renders > moving, 'back to the set: frames again');
 });
 
 test('a set that recedes draws on the GPU, every row receding by the set’s parameters, and changes live', () => {
@@ -511,7 +596,8 @@ test('clamped rows stand on the ground sampled under their segment ends, after a
   assert.deepEqual(s.groundHeights(a), [0, 0]);
 });
 
-test('ground samples are budgeted across frames, the drawn surface the fewest', () => {
+test('ground samples are budgeted across frames, the drawn surface the fewest', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2024, 5, 1, 12) });
   const { part, draw, scene } = drawOver();
   let terrain = 0;
   let surface = 0;
@@ -769,7 +855,8 @@ test('re-registering an atlas rewrites the GPU rows drawing from it', () => {
   assert.ok(part.version() > before);
 });
 
-test('held rows still turning keep frames coming until their course settles', () => {
+test('held rows still turning keep frames coming until their course settles', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2024, 5, 1, 12) });
   const { scene, part, draw } = drawOver();
   const set = draw.icons({ id: 'gpu:turning' });
   const now = Date.now();
@@ -806,6 +893,25 @@ test('an icon set refuses, changing nothing, images the shared atlas has no room
   assert.throws(() => set.upsert(many), /no room for/);
   assert.equal(set.size(), 1);
   assert.equal(rows(part, 'gpu:atlas-room').set.count, 1);
+});
+
+test('an axis-turned icon among more images than the atlas holds keeps its set on billboards', () => {
+  const { scene, draw } = drawOver();
+  const set = draw.icons({ id: 'gpu:optional-room' });
+  // The GPU set is only preferred here (one axis-turned icon): its images
+  // would overflow the shared atlas, so the set stays billboards, whole.
+  const many = Array.from({ length: MAX_ICON_SLOTS + 1 }, (_, i) =>
+    icon(`o${i}`, {
+      image: `optional-room-${i}.png`,
+      ...(i === 0
+        ? { rotationMode: 'axis', alignedAxis: { x: 0, y: 0, z: 1 } }
+        : {}),
+    }),
+  );
+  assert.doesNotThrow(() => set.set(many));
+  assert.ok(scene.added[0] instanceof Cesium.BillboardCollection);
+  assert.equal(set.size(), MAX_ICON_SLOTS + 1);
+  set.dispose();
 });
 
 test('focus fades a billboard icon as it fades a GPU one', () => {
@@ -1048,9 +1154,7 @@ test('an SVG takes the atlas at its own size, other images at the item’s', asy
 });
 
 test('an image switch in CSS pixels stands for the aircraft layers’ 76 device pixels', async () => {
-  const { NEAR_IMAGE_DEVICE_PX, nearImageSwitchPx } =
-    await import('../../data/iconAtlas.js');
-  assert.equal(NEAR_IMAGE_DEVICE_PX, 76);
+  const { nearImageSwitchPx } = await import('../../data/iconAtlas.js');
   assert.equal(nearImageSwitchPx(2), 38);
   const display = globalThis.devicePixelRatio;
   globalThis.devicePixelRatio = 2;
@@ -1186,4 +1290,483 @@ test('a live motion clock reads the date the draw port is given', () => {
     distance(part.drawnPosition({ set: 'gpu:dated', id: 'a' }), at(t0 + 7000)) <
       0.1,
   );
+});
+
+/** An item drawn from the aircraft view sheet's subject at `first`. */
+const viewIcon = (id, first = AIRCRAFT_VIEWS.subjects.widebody, extra = {}) =>
+  icon(id, {
+    image: { views: AIRCRAFT_VIEWS.id, first },
+    rotationMode: 'course',
+    course: 30,
+    ...extra,
+  });
+
+test('a view takes its set onto the GPU, its row flagged and drawing its subject’s first cell once the sheet is registered', () => {
+  const { scene, part, draw } = drawOver();
+  draw.views(AIRCRAFT_VIEWS.id, AIRCRAFT_VIEWS.sheet);
+  const set = draw.icons({ id: 'gpu:views' });
+  set.set([viewIcon('a')]);
+  assert.ok(scene.added[0] instanceof IconSetPrimitive, 'a GPU icon set');
+  const { set: s } = rows(part, 'gpu:views');
+  const a = s.row('a');
+  assert.equal(s.flags(a) & ICON_VIEWS, ICON_VIEWS);
+  assert.equal(s.flags(a) & ICON_ROTATES, ICON_ROTATES, 'along its course');
+  const host = part.sets.get('gpu:views').host;
+  assert.equal(s.imageFar(a), AIRCRAFT_VIEWS.subjects.widebody);
+  assert.equal(s.imageNear(a), -1, 'no fallback given');
+  assert.equal(s.imageSwitch(a), 0, 'one image at any size');
+  const sheet = host._views(0);
+  assert.equal(sheet.image, AIRCRAFT_VIEWS.sheet.image);
+  assert.deepEqual(
+    sheet.layout.firsts,
+    viewLayout(AIRCRAFT_VIEWS.sheet).firsts,
+  );
+  assert.equal(sheet.layout.frames, AIRCRAFT_VIEWS.frames);
+  // Registered again: a new sheet the host reads afresh.
+  draw.views(AIRCRAFT_VIEWS.id, AIRCRAFT_VIEWS.sheet);
+  assert.notEqual(host._views(0), sheet);
+  // A row added once it is registered draws at once.
+  const rotorFrame2 =
+    AIRCRAFT_VIEWS.subjects.helicopter + 2 * AIRCRAFT_VIEWS.frames;
+  set.upsert([viewIcon('b', rotorFrame2)]);
+  assert.equal(s.imageFar(s.row('b')), rotorFrame2);
+  set.dispose();
+});
+
+test('a row switching between a view and a flat image changes its flag and its image', () => {
+  const { part, draw } = drawOver();
+  draw.views(AIRCRAFT_VIEWS.id, AIRCRAFT_VIEWS.sheet);
+  const set = draw.icons({ id: 'gpu:view-flat' });
+  set.set([viewIcon('a')]);
+  const { set: s } = rows(part, 'gpu:view-flat');
+  const a = s.row('a');
+  assert.equal(s.flags(a) & ICON_VIEWS, ICON_VIEWS);
+  set.upsert([
+    icon('a', {
+      rotationMode: 'course',
+      course: 30,
+      imageLod: { near: 'ship-large.png', switchPx: 60 },
+    }),
+  ]);
+  assert.equal(s.row('a'), a, 'the same row');
+  assert.equal(s.flags(a) & ICON_VIEWS, 0, 'flat');
+  assert.ok(s.imageFar(a) >= 0, 'an atlas slot');
+  assert.notEqual(s.imageNear(a), s.imageFar(a));
+  assert.equal(s.imageSwitch(a), 60);
+  set.upsert([viewIcon('a', AIRCRAFT_VIEWS.subjects.glider)]);
+  assert.equal(s.flags(a) & ICON_VIEWS, ICON_VIEWS, 'a view again');
+  assert.equal(s.imageFar(a), AIRCRAFT_VIEWS.subjects.glider);
+  assert.equal(s.imageNear(a), -1, 'no fallback given');
+  assert.equal(s.imageSwitch(a), 0);
+  set.dispose();
+});
+
+test('a view’s fallback is the atlas image its row draws until the sheet is', () => {
+  const { part, draw } = drawOver();
+  draw.views(AIRCRAFT_VIEWS.id, AIRCRAFT_VIEWS.sheet);
+  const set = draw.icons({ id: 'gpu:view-fallback' });
+  const view = (first) => ({
+    views: AIRCRAFT_VIEWS.id,
+    first,
+    fallback: 'glyph.png',
+  });
+  set.set([{ ...viewIcon('a'), image: view(AIRCRAFT_VIEWS.subjects.light) }]);
+  const { set: s } = rows(part, 'gpu:view-fallback');
+  const a = s.row('a');
+  assert.equal(s.flags(a) & ICON_VIEWS, ICON_VIEWS);
+  const slot = s.imageNear(a);
+  assert.ok(slot >= 0, 'the fallback has an atlas slot');
+  assert.equal(s.imageSwitch(a), 0);
+  assert.equal(s.imageFar(a), AIRCRAFT_VIEWS.subjects.light);
+  assert.equal(s.imageNear(a), slot, 'kept for a sheet that fails to load');
+  // A view cannot be what a view falls back to.
+  assert.throws(
+    () =>
+      set.upsert([
+        {
+          ...viewIcon('b'),
+          image: {
+            views: AIRCRAFT_VIEWS.id,
+            first: 0,
+            fallback: {
+              views: AIRCRAFT_VIEWS.id,
+              first: AIRCRAFT_VIEWS.subjects.widebody,
+            },
+          },
+        },
+      ]),
+    /views as fallbacks/,
+  );
+  assert.equal(s.row('b'), -1, 'refused, changing nothing');
+  set.dispose();
+});
+
+test('a GPU icon set refuses, changing nothing, views it cannot draw', () => {
+  const { part, draw } = drawOver();
+  draw.views(AIRCRAFT_VIEWS.id, AIRCRAFT_VIEWS.sheet);
+  draw.views('other-views', AIRCRAFT_VIEWS.sheet);
+  const set = draw.icons({ id: 'gpu:view-refuse' });
+  set.set([viewIcon('a')]);
+  const refused = [
+    [viewIcon('b', 1.5), /first cell is a whole number/],
+    [viewIcon('b', -1), /first cell is a whole number/],
+    [
+      viewIcon('b', String(AIRCRAFT_VIEWS.frames)),
+      /first cell is a whole number/,
+    ],
+    // The last block that fits ends at the sheet's last cell; one cell on
+    // runs past.
+    [
+      viewIcon(
+        'b',
+        AIRCRAFT_VIEWS.sheet.columns * AIRCRAFT_VIEWS.sheet.rows -
+          AIRCRAFT_VIEWS.frames +
+          1,
+      ),
+      /run past its sheet/,
+    ],
+    [viewIcon('b', 0, { rotationMode: 'screen' }), /views but along a course/],
+    [viewIcon('b', 0, { rotationMode: undefined }), /views but along a course/],
+    [
+      viewIcon('b', 0, { imageLod: { near: 'ship.png', switchPx: 30 } }),
+      /imageLod for a view/,
+    ],
+    [
+      icon('b', {
+        motion: { kind: 'hold' },
+        imageLod: {
+          near: { views: AIRCRAFT_VIEWS.id, first: 0 },
+          switchPx: 30,
+        },
+      }),
+      /views as near images/,
+    ],
+  ];
+  for (const [item, pattern] of refused)
+    assert.throws(() => set.upsert([item]), pattern, JSON.stringify(item));
+  // A second sheet is taken; a third in the same write is not.
+  draw.views('third-views', AIRCRAFT_VIEWS.sheet);
+  assert.throws(
+    () =>
+      set.upsert([
+        icon('b', {
+          image: { views: 'other-views', first: 0 },
+          rotationMode: 'course',
+        }),
+        icon('c', {
+          image: { views: 'third-views', first: 0 },
+          rotationMode: 'course',
+        }),
+      ]),
+    /views from more than 2 sheets/,
+  );
+  assert.equal(set.size(), 1);
+  assert.equal(rows(part, 'gpu:view-refuse').set.count, 1);
+
+  // Two sheets in one write to a fresh set.
+  const fresh = draw.icons({ id: 'gpu:view-two' });
+  assert.throws(
+    () =>
+      fresh.set([viewIcon('a', 0, { image: { views: 'missing', first: 0 } })]),
+    /call views\(\) first/,
+  );
+  assert.throws(
+    () => fresh.set([viewIcon('a', 0, { rotationMode: 'screen' })]),
+    /views but along a course/,
+  );
+  assert.equal(fresh.size(), 0);
+  assert.throws(
+    () =>
+      fresh.set([
+        viewIcon('a'),
+        icon('b', {
+          image: { views: 'other-views', first: 0 },
+          rotationMode: 'course',
+        }),
+        icon('c', {
+          image: { views: 'third-views', first: 0 },
+          rotationMode: 'course',
+        }),
+      ]),
+    /views from more than 2 sheets/,
+  );
+  assert.equal(fresh.size(), 0);
+});
+
+test('a set draws from two sheets, each row on its own, and a third is refused', () => {
+  const { part, draw } = drawOver();
+  draw.views(AIRCRAFT_VIEWS.id, AIRCRAFT_VIEWS.sheet);
+  const colourSheet = {
+    image: '/sprites/two-sheets-colour.webp',
+    cellPx: 16,
+    columns: 4,
+    rows: 2,
+    ringStepDeg: 60,
+    rings: [1, 2, 1],
+    fill: 0.9,
+    colour: true,
+  };
+  draw.views('own-views', colourSheet);
+  draw.views('third-views', AIRCRAFT_VIEWS.sheet);
+  const set = draw.icons({ id: 'gpu:two-sheets' });
+  set.set([
+    viewIcon('a'),
+    icon('b', {
+      image: {
+        views: 'own-views',
+        first: 4,
+        fallback: 'own.png',
+        upright: true,
+      },
+      rotationMode: 'course',
+    }),
+  ]);
+  const { set: s } = rows(part, 'gpu:two-sheets');
+  const host = part.sets.get('gpu:two-sheets').host;
+  const a = s.row('a');
+  const b = s.row('b');
+  assert.equal(s.flags(a) & ICON_VIEWS_SECOND, 0, 'the first sheet');
+  assert.equal(s.flags(a) & ICON_UPRIGHT_FALLBACK, 0);
+  assert.equal(s.flags(b) & ICON_VIEWS, ICON_VIEWS);
+  assert.equal(s.flags(b) & ICON_VIEWS_SECOND, ICON_VIEWS_SECOND, 'the second');
+  assert.equal(s.flags(b) & ICON_UPRIGHT_FALLBACK, ICON_UPRIGHT_FALLBACK);
+  assert.equal(s.imageFar(b), 4);
+  assert.equal(host._views(0).image, AIRCRAFT_VIEWS.sheet.image);
+  assert.equal(host._views(1).image, colourSheet.image);
+  assert.equal(host._views(1).colour, true);
+  assert.equal(host._views(2), null);
+  assert.equal(host.viewsState(1), 'loading');
+  // Each sheet loads on its own: in Node neither can, and both fail.
+  host._syncViews({});
+  assert.equal(host.viewsState(0), 'failed');
+  assert.equal(host.viewsState(1), 'failed');
+  assert.equal(host._viewsColour.y, 1, 'the second sheet is in colour');
+  assert.equal(host._viewsColour.x, 0);
+  assert.throws(
+    () =>
+      set.upsert([
+        icon('c', {
+          image: { views: 'third-views', first: 0 },
+          rotationMode: 'course',
+        }),
+      ]),
+    /views from more than 2 sheets/,
+  );
+  assert.equal(set.size(), 2);
+  set.dispose();
+});
+
+test('without viewSheets the draw port has no views(), and refuses a view', () => {
+  const { part, draw } = drawOver({
+    capabilities: new Set(['motionSegments', 'columns']),
+  });
+  assert.equal('views' in draw, false);
+  const set = draw.icons({ id: 'gpu:no-views' });
+  set.set([icon('a', { motion: { kind: 'hold' } })]);
+  assert.throws(() => set.upsert([viewIcon('b')]), /no view sheets/);
+  assert.equal(set.size(), 1);
+  assert.equal(rows(part, 'gpu:no-views').set.count, 1);
+  // A set of billboards refuses one too: it cannot take it onto the GPU.
+  const billboards = draw.icons({ id: 'gpu:no-views-billboards' });
+  assert.throws(() => billboards.set([viewIcon('a')]), /no view sheets/);
+  assert.equal(billboards.size(), 0);
+});
+
+test('a view sheet is checked when it is registered', () => {
+  const { draw } = drawOver();
+  assert.throws(
+    () => draw.views('bad', { ...AIRCRAFT_VIEWS.sheet, rings: [2, 3] }),
+    TypeError,
+  );
+  assert.throws(
+    () => draw.views('bad', { ...AIRCRAFT_VIEWS.sheet, image: '' }),
+    TypeError,
+  );
+});
+
+test('view rows load with their sheet: loading until it is ready, failed when it cannot load', () => {
+  const { part, draw } = drawOver();
+  draw.views(AIRCRAFT_VIEWS.id, AIRCRAFT_VIEWS.sheet);
+  const set = draw.icons({ id: 'gpu:view-load' });
+  set.set([viewIcon('a')]);
+  const record = part.sets.get('gpu:view-load');
+  assert.equal(record.host.viewsState(), 'loading', 'registered, not drawn');
+  assert.equal(record.gpu.imageState(), 'loading');
+  // Node has no createImageBitmap: the sheet's texture cannot load on this context.
+  record.host._syncViews({});
+  assert.equal(record.host.viewsState(), 'failed');
+  assert.equal(record.gpu.imageState(), 'failed');
+  // A hidden view row waits on nothing.
+  set.upsert([viewIcon('a', undefined, { show: false })]);
+  assert.equal(record.gpu.imageState(), 'settled');
+  set.dispose();
+});
+
+test('view sheets and iconTrueSize are offered on WebGL 2, not on WebGL 1', () => {
+  // A row that draws views or true-size sprites is on the GPU, where WebGL 1
+  // has no extras: a layer whose icons carry a display range would lose them.
+  const webgl2 = gpuIconCapabilities({ context: { webgl2: true } });
+  assert.ok(webgl2.includes('viewSheets'));
+  assert.ok(webgl2.includes('iconTrueSize'));
+  assert.ok(gpuIconCapabilities().includes('viewSheets'), 'no scene: a test');
+  assert.ok(gpuIconCapabilities().includes('iconTrueSize'), 'no scene: a test');
+  const webgl1 = gpuIconCapabilities({ context: { webgl2: false } });
+  assert.equal(webgl1.includes('viewSheets'), false);
+  assert.equal(webgl1.includes('iconTrueSize'), false);
+  assert.deepEqual(webgl1, ['columns', 'motionSegments', 'courseGlide']);
+});
+
+test('trueSizeM, dissolve, tintToModel and alignGroundPlane write to style4 and lift the set onto the GPU', () => {
+  const { scene, part, draw } = drawOver();
+  const set = draw.icons({ id: 'gpu:true-size' });
+  const startedAtMs = Date.now() - 50;
+  set.set([
+    icon('plane', {
+      trueSizeM: 41.05,
+      tintToModel: true,
+      dissolve: { startedAtMs, durationMs: 180, direction: 'out' },
+    }),
+    icon('ship', {
+      trueSizeM: 334.9,
+      alignGroundPlane: true,
+      dissolve: { startedAtMs, durationMs: 200, direction: 'in' },
+    }),
+  ]);
+  assert.ok(scene.added[0] instanceof IconSetPrimitive, 'lifted onto GPU');
+  const { set: s } = rows(part, 'gpu:true-size');
+  const plane = s.row('plane');
+  assert.ok(Math.abs(s.trueSize(plane) - 41.05) < 1e-4);
+  assert.equal(s.trueSizeFlags(plane), ICON_TINT_TO_MODEL);
+  assert.ok(Math.abs(s.dissolveRate(plane) + 1 / 0.18) < 1e-3);
+  const ship = s.row('ship');
+  assert.ok(Math.abs(s.trueSize(ship) - 334.9) < 1e-3);
+  assert.equal(s.trueSizeFlags(ship), ICON_GROUND_PLANE);
+  assert.ok(Math.abs(s.dissolveRate(ship) - 1 / 0.2) < 1e-3);
+
+  // Clearing dissolve resets rate to 0; dropping flags clears them.
+  set.upsert([icon('plane', { trueSizeM: 41.05 })]);
+  assert.equal(s.dissolveT0(plane), 0);
+  assert.equal(s.dissolveRate(plane), 0);
+  assert.equal(s.trueSizeFlags(plane), 0);
+  set.dispose();
+});
+
+test('a write that only moves, shows or focuses a row writes nothing of its look', () => {
+  const { part, draw } = drawOver();
+  const set = draw.icons({ id: 'gpu:moves', motionClock: { kind: 'scene' } });
+  const look = { rotationMode: 'course', color: [0.2, 0.4, 0.6, 1] };
+  set.set([icon('a', { ...look, motion: { kind: 'hold', courseDeg: 10 } })]);
+  const { set: rowsOf, course, position } = rows(part, 'gpu:moves');
+  const looks = [];
+  for (const name of ['setImage', 'setSize', 'setColor', 'setOffset'])
+    rowsOf[name] = new Proxy(rowsOf[name], {
+      apply: (fn, self, args) => (looks.push(name), fn.apply(self, args)),
+    });
+  // A fresh item, its look's arrays fresh too, as a layer builds each time.
+  const to = ecef(Cesium.Cartesian3.fromDegrees(4.2, 51.95, 2));
+  set.upsert([
+    icon('a', {
+      ...look,
+      color: [...look.color],
+      pos: to,
+      show: false,
+      focus: 0.5,
+      motion: { kind: 'hold', courseDeg: 80 },
+    }),
+  ]);
+  assert.deepEqual(looks, [], 'its look is as written');
+  const row = rowsOf.row('a');
+  assert.ok(distance(position('a', Date.now()), to) < 0.01, 'moved');
+  assert.ok(Math.abs(course('a', Date.now()) - 80) < 0.01, 'turned');
+  assert.equal(rowsOf.shown(row), false, 'hidden');
+  // A look changed is written.
+  set.upsert([icon('a', { ...look, color: [1, 0, 0, 1], pos: to })]);
+  assert.ok(looks.includes('setColor'), 'a new tint is written');
+  assert.equal(rowsOf.shown(row), true);
+});
+
+test('a row takes its item’s look changed in place', () => {
+  const { part, draw } = drawOver();
+  const set = draw.icons({ id: 'gpu:look-in-place' });
+  const item = icon('a', {
+    motion: { kind: 'hold', courseDeg: 0 },
+    pixelOffset: { x: 0, y: 0 },
+  });
+  set.set([item]);
+  const { set: rowsOf } = rows(part, 'gpu:look-in-place');
+  const offsets = [];
+  rowsOf.setOffset = new Proxy(rowsOf.setOffset, {
+    apply: (fn, self, args) => (
+      offsets.push(args.slice(1)),
+      fn.apply(self, args)
+    ),
+  });
+  item.pixelOffset.y = 6;
+  set.upsert([item]);
+  assert.deepEqual(offsets, [[0, 6]], 'the written look is a copy');
+});
+
+test('a row whose look is as written is still refused what it adds that the set cannot draw', () => {
+  const { draw } = drawOver();
+  const set = draw.icons({ id: 'gpu:still-checked' });
+  const item = icon('a', {
+    motion: { kind: 'hold', courseDeg: 0 },
+    pixelOffset: { x: 1, y: 2 },
+  });
+  set.set([item]);
+  assert.throws(
+    () => set.upsert([{ ...item, offsetScalesByDistance: true }]),
+    /pixel offsets scaled by distance/,
+  );
+});
+
+test('a typed-array look changed in place is written', () => {
+  const { part, draw } = drawOver();
+  const set = draw.icons({ id: 'gpu:typed-in-place' });
+  const color = new Float32Array([1, 1, 1, 1]);
+  const item = icon('a', { motion: { kind: 'hold', courseDeg: 0 }, color });
+  set.set([item]);
+  const { set: rowsOf } = rows(part, 'gpu:typed-in-place');
+  const tints = [];
+  rowsOf.setColor = new Proxy(rowsOf.setColor, {
+    apply: (fn, self, args) => (tints.push(args[1]), fn.apply(self, args)),
+  });
+  color[1] = 0;
+  set.upsert([item]);
+  assert.equal(tints.length, 1, 'the written look is a copy');
+  set.upsert([{ ...item, color: new Float32Array(color) }]);
+  assert.equal(tints.length, 1, 'the same values are the same look');
+});
+
+test('a look found as written by a refused write is compared again when next written', () => {
+  const { part, draw } = drawOver();
+  const set = draw.icons({ id: 'gpu:refused-then-changed' });
+  const item = icon('a', {
+    motion: { kind: 'hold', courseDeg: 0 },
+    pixelOffset: { x: 0, y: 0 },
+  });
+  set.set([item]);
+  const { set: rowsOf } = rows(part, 'gpu:refused-then-changed');
+  const offsets = [];
+  rowsOf.setOffset = new Proxy(rowsOf.setOffset, {
+    apply: (fn, self, args) => (
+      offsets.push(args.slice(1)),
+      fn.apply(self, args)
+    ),
+  });
+  // Its look is as written, but the write is refused for another item.
+  assert.throws(() =>
+    set.upsert([
+      item,
+      icon('b', {
+        motion: { kind: 'hold', courseDeg: 0 },
+        pixelOffset: { x: 1, y: 2 },
+        offsetScalesByDistance: true,
+      }),
+    ]),
+  );
+  assert.deepEqual(offsets, [], 'nothing written');
+  item.pixelOffset.y = 6;
+  set.upsert([item]);
+  assert.deepEqual(offsets, [[0, 6]], 'the look changed since is written');
 });

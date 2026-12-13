@@ -15,14 +15,17 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync }
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  allocationTestArgs,
-  buildUnitTestPlan,
-  discoverUnitTestFiles,
-  isCalibratedAllocationRuntime,
-  UNIT_TEST_NODE_FLAGS,
-} from './run-unit-tests.mjs';
-import { discoverPerfTestFiles, perfTestArgs } from './run-perf-tests.mjs';
+import { discoverUnitTestFiles, UNIT_TEST_NODE_FLAGS } from './run-unit-tests.mjs';
+
+/** Wall-clock benchmarks (*.perf.test.mjs). The shared runner no longer owns them, so the gate discovers them itself. */
+export function discoverPerfTestFiles(root) {
+  return discoverUnitTestFiles(root).filter((file) => file.endsWith('.perf.test.mjs'));
+}
+
+/** One serial process so benchmarks do not compete for CPU time. */
+export function perfTestArgs(files) {
+  return [...UNIT_TEST_NODE_FLAGS, '--test', '--test-concurrency=1', '--test-isolation=none', ...files];
+}
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPORTER = path.join(ROOT, 'scripts/factory-ci/test-events.mjs');
@@ -218,16 +221,9 @@ async function unitGate({ log, out, writeBaseline }) {
   } catch {
     return { state: 'error', description: 'origin/main history is missing; fetch full history first' };
   }
-  if (!isCalibratedAllocationRuntime()) {
-    return { state: 'error', description: `Node ${process.versions.node} has no calibrated allocation budgets` };
-  }
   const discovered = discoverUnitTestFiles(ROOT);
-  const plan = buildUnitTestPlan(discovered);
-  // Every process runs even when an earlier one failed, so no suite is silently skipped.
-  const processes = [
-    ['parallel', ['--test', ...plan.parallel]],
-    ...plan.serializedAllocations.map((file) => [file, allocationTestArgs(file)]),
-  ];
+  // The shared runner runs every unit test in one process; the serialized allocation probes are gone upstream.
+  const processes = [['parallel', ['--test', ...discovered]]];
   const tests = new Map();
   const runs = [];
   for (const [index, [label, args]] of processes.entries()) {
@@ -296,7 +292,8 @@ async function unitGate({ log, out, writeBaseline }) {
  */
 async function perfSmokeGate({ log, out }) {
   const files = discoverPerfTestFiles(ROOT);
-  if (!files.length) return { state: 'error', description: 'no *.perf.test.mjs benchmarks found' };
+  // The shared runner dropped its timing benchmarks; with none present there is nothing to gate.
+  if (!files.length) return { state: 'success', description: 'no *.perf.test.mjs benchmarks present; nothing to gate', runs: [] };
   const misses = new Map();
   const runs = [];
   for (let i = 0; i < PERF_SMOKE.runs; i++) {

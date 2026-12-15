@@ -11,6 +11,8 @@ export function startStandaloneChrome(options) {
   return startApplicationChrome({
     initializeSettings: initKeySetup,
     playOpening: streetLevel ? null : playOpeningIntro,
+    // The app is ready when this runs: no artificial extra wait on the cover.
+    minimumDelayMs: 0,
     ...options,
   });
 }

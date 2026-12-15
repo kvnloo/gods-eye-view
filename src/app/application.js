@@ -1,4 +1,7 @@
-import { mountApplicationViews } from '../ui/views/index.js';
+import {
+  mountApplicationViews,
+  whenApplicationViewsReady,
+} from '../ui/views/index.js';
 const START_ORDER = ['scene', 'controls', 'data', 'tools'];
 // Controls cancel restoration while the data manager and viewer still exist.
 const STOP_ORDER = ['tools', 'controls', 'data', 'scene'];
@@ -97,6 +100,10 @@ export function createApplication({
       for (const phase of START_ORDER) {
         // The first phase starts at once; each later one after a yield.
         if (phase !== START_ORDER[0]) await yieldToMain();
+        // Controls wire the views' markup; the lazy views' chunks load
+        // while the scene starts.
+        if (phase === 'controls')
+          await whenApplicationViewsReady(globalThis.document);
         controller.signal.throwIfAborted();
         publish('starting', phase);
         controller.signal.throwIfAborted();

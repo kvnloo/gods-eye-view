@@ -12,6 +12,7 @@ import {
   syncModulatedCommand,
   visitModels,
 } from './screenModulation.js';
+import { listensLast } from './internals.js';
 import { createCyberSonarSampler, cyberSonarSector } from '../../cyberSonar.js';
 
 const sweep = (extra = {}) => ({
@@ -294,6 +295,41 @@ function fixture({ commands = [] } = {}) {
     draw,
   };
 }
+
+test('model shading stays the last preRender listener without re-adding it every frame', (t) => {
+  const f = fixture();
+  f.part.set(sweep());
+  const add = t.mock.method(f.scene.preRender, 'addEventListener');
+  f.draw();
+  const steady = add.mock.callCount();
+  for (let i = 0; i < 5; i++) f.draw();
+  // Still last: no listener churn on a steady frame.
+  assert.equal(add.mock.callCount(), steady);
+  // An owner's listener added later: shading takes the last place back.
+  const order = [];
+  f.scene.preRender.addEventListener(() => order.push('owner'));
+  const before = add.mock.callCount();
+  f.draw();
+  assert.equal(add.mock.callCount(), before + 1);
+  assert.equal([...f.scene.preRender._listeners.keys()].length, 2);
+  assert.equal(order.length, 1);
+  f.draw();
+  assert.equal(add.mock.callCount(), before + 1);
+  f.part.dispose();
+});
+
+test('listensLast reads only Cesium-shaped events', () => {
+  const event = new Cesium.Event();
+  const a = () => {};
+  const b = () => {};
+  event.addEventListener(a);
+  assert.equal(listensLast(event, a), true);
+  event.addEventListener(b);
+  assert.equal(listensLast(event, a), false);
+  assert.equal(listensLast(event, b), true);
+  assert.equal(listensLast({ _listeners: [a] }, a), false);
+  assert.equal(listensLast(null, a), false);
+});
 
 test('setting nothing changes nothing in the scene', () => {
   const f = fixture();

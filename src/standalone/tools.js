@@ -1,7 +1,13 @@
 import { createAssetDirectorySource } from '../director/packs/source.js';
-import { createApplicationTools } from '../app/tools.js';
+import {
+  createApplicationTools,
+  preloadApplicationTools,
+} from '../app/tools.js';
 import { startStandaloneChrome } from './startupChrome.js';
 import { loadToolCatalog, loadWorkflowCatalog } from './toolCatalog.js';
+/** Start the tool modules' chunks loading (see preloadApplicationTools). */
+export const preloadStandaloneTools = preloadApplicationTools;
+
 export function createStandaloneTools(options) {
   return createApplicationTools({
     startChrome: startStandaloneChrome,

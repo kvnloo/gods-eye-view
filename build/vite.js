@@ -296,6 +296,22 @@ export function createBrowserViteConfig({
       // Vite 8's default drops Safari 14 and 15 and Firefox before 114.
       target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
       chunkSizeWarningLimit: 1500,
+      rolldownOptions: {
+        output: {
+          // Vue, Pinia and vue-i18n change only with a dependency bump, so
+          // they keep their own long-cached chunk across app releases. The
+          // panel build replaces this with one file (build/panel.js).
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vue-vendor',
+                test: /[\\/]node_modules[\\/](@vue|vue|pinia|vue-i18n|@intlify)[\\/]/,
+                priority: 20,
+              },
+            ],
+          },
+        },
+      },
       // The places pack's tiles stay files, read only when a lookup touches
       // them; inlined, the small ones would all load with the first lookup.
       assetsInlineLimit: (file) =>

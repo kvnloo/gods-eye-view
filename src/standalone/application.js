@@ -7,7 +7,7 @@ import { createStandaloneScene } from './scene.js';
 import { loadDefaultRenderer } from '../app/scene.js';
 import { createStandaloneControls } from './controls.js';
 import { createStandaloneData } from './data.js';
-import { createStandaloneTools } from './tools.js';
+import { createStandaloneTools, preloadStandaloneTools } from './tools.js';
 import { applyDocumentTranslations, followPageLocale } from '../i18n/page.js';
 import { mountApplicationViews } from '../ui/views/index.js';
 import { createGoogleTokenSource } from '../maps/googleTokens.js';
@@ -43,6 +43,10 @@ export function createStandaloneApplication({
   // A failed load is the scene's to report, when it asks for the renderer.
   const rendererPlugin = renderer ?? loadDefaultRenderer();
   if (!renderer) Promise.resolve(rendererPlugin).catch(() => {});
+  // The tool modules (director, annotations, library, voice...) are chunks
+  // of their own; they stream while the scene, controls and data start. A
+  // failed load is tried again, and reported, when the tools phase asks.
+  preloadStandaloneTools().catch(() => {});
   // The page's locale is started (startPageLocale, awaited by the entry)
   // before this runs, so <html lang>/<html dir> and every catalog lookup
   // agree from the first painted frame. Module scripts execute after

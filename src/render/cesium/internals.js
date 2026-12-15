@@ -80,6 +80,23 @@ export function finishEventRaise(event) {
 }
 
 /**
+ * Whether `listener` is the last one a Cesium Event raises, with nothing
+ * waiting to be added after it. Cesium keeps listeners in an insertion-ordered
+ * Map; an event of any other shape reports false, so the caller re-adds.
+ * Used by `screenModulation.js` to keep model shading the last preRender
+ * listener without re-adding it every frame.
+ * @param {{_listeners?: unknown, _toAdd?: Map<unknown, unknown>}} event
+ * @param {Function} listener
+ */
+export function listensLast(event, listener) {
+  const listeners = event?._listeners;
+  if (!(listeners instanceof Map) || event._toAdd?.size) return false;
+  let last;
+  for (const key of listeners.keys()) last = key;
+  return last === listener;
+}
+
+/**
  * Whether the scene has a render pending that its next tick will draw in
  * request-render mode: a request, or a depth-buffer or HDR change. With
  * `cameraMovedSinceRender` and the time check, this is the test

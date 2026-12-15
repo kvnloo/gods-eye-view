@@ -1150,6 +1150,8 @@ watch([() => dockedViews.view?.key, () => radioUi.value?.selected?.id, () => rad
 // moves the readouts without resizing anything: the body's and the HUD's
 // attributes are watched too.
 let layoutObserver = null;
+/** #intel-hud attributes its stylesheets place the readouts by. */
+const HUD_LAYOUT_ATTRIBUTES = ['class', 'style', 'data-variant', 'data-hud-style'];
 onMounted(() => {
   queueLift();
   globalThis.addEventListener?.('resize', queueLift);
@@ -1168,8 +1170,11 @@ onMounted(() => {
     layoutObserver.observe(globalThis.document.body, { attributes: true, attributeFilter: ['class'] });
     // The World Timeline lifts the voice bar without resizing it, and marks <html>.
     layoutObserver.observe(globalThis.document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    // Only the HUD attributes that can move its readouts: its ticking ones
+    // (the caret blink, the recording dot, replay) re-measured the corner
+    // twice a second, and each pass made the parked globe draw again.
     const hudRoot = globalThis.document.getElementById('intel-hud');
-    if (hudRoot) layoutObserver.observe(hudRoot, { attributes: true });
+    if (hudRoot) layoutObserver.observe(hudRoot, { attributes: true, attributeFilter: HUD_LAYOUT_ATTRIBUTES });
     // The column moves Context without resizing it (its top rises or
     // settles): its own style changes say so, and the dock follows.
     const column = globalThis.document.getElementById('right-context-rail');

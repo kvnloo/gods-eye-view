@@ -84,6 +84,8 @@ async function standaloneStartup(Cesium, credentials, fetchImpl) {
     selectMapStartupRoute,
     // The default renderer's load; the scene below draws with none.
     loadDefaultRenderer: () => null,
+    // The tool modules' chunks; the scene below needs none.
+    preloadStandaloneTools: () => Promise.resolve(),
     // The real scene forwards these credentials to this same loader.
     createStandaloneScene: async (options) => ({
       ...(await loadPhotorealisticTileset(Cesium, options)),

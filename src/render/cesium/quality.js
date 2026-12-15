@@ -412,6 +412,8 @@ export function createCesiumQuality(
 
   const signalListeners = listenerList(report);
   let tickStart = 0;
+  /** When the tick under way started, null when this port cannot tell. */
+  let drawStart = null;
   let requested = false;
   let mode = 'demand';
   const removers = [
@@ -420,6 +422,7 @@ export function createCesiumQuality(
       : [
           scene.preUpdate.addEventListener(() => {
             tickStart = performance.now();
+            drawStart = tickStart;
           }),
         ]),
     scene.preRender.addEventListener(() => {
@@ -432,10 +435,14 @@ export function createCesiumQuality(
     ...(adaptiveRatio
       ? [
           scene.postRender.addEventListener(() => {
-            if (followsAdaptive)
-              adaptiveRatio.frame(
-                tickStarted ? tickStarted() : performance.now(),
-              );
+            if (!followsAdaptive) return;
+            const now = performance.now();
+            const started = tickStarted ? tickStarted() : drawStart;
+            // The draw's own time tells a slow frame from an idle gap.
+            adaptiveRatio.frame(
+              tickStarted ? started : now,
+              started === null ? undefined : now - started,
+            );
           }),
         ]
       : []),

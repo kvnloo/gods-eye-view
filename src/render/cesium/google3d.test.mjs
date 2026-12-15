@@ -12,7 +12,9 @@ import {
   photorealCacheBudget,
   photorealStreamingOptions,
   PHOTOREAL_STREAMING_OPTIONS,
+  TILE_REQUEST_LIMITS,
   TILE_RETRY_MAX_MS,
+  configureTileRequests,
   TILE_RETRY_MS,
   TOKEN_REFRESH_MS,
   TOKEN_REFUSED_MS,
@@ -508,4 +510,61 @@ test('the tiles stop the camera except while an opening plays', async () => {
   assert.equal(other.enableCollision, true);
   other.enableCollision = false;
   assert.equal(other.enableCollision, false);
+});
+
+test('photoreal streaming skips levels toward leaves and culls requests while moving', () => {
+  const opts = PHOTOREAL_STREAMING_OPTIONS;
+  assert.equal(opts.skipLevelOfDetail, true);
+  assert.equal(opts.preferLeaves, true);
+  assert.equal(opts.loadSiblings, false);
+  assert.equal(opts.immediatelyLoadDesiredLevelOfDetail, false);
+  assert.equal(opts.cullRequestsWhileMoving, true);
+  // Cesium prioritizes a quick layer only for a fraction in (0, 0.5].
+  assert.ok(
+    opts.progressiveResolutionHeightFraction > 0 &&
+      opts.progressiveResolutionHeightFraction <= 0.5,
+  );
+  // Every option is one Cesium 3D Tiles reads; none is the memory budget.
+  const tileset = new RealCesium.Cesium3DTileset(opts);
+  for (const [key, value] of Object.entries(opts))
+    assert.equal(tileset[key], value, key);
+  assert.ok(!('cacheBytes' in opts) && !('maximumCacheOverflowBytes' in opts));
+  tileset.destroy();
+});
+
+test('tile requests get at least the HTTP/2 limits, never fewer than Cesium’s', () => {
+  const scheduler = {
+    maximumRequests: 50,
+    maximumRequestsPerServer: 18,
+    requestsByServer: { 'tile.googleapis.com:443': 30 },
+  };
+  assert.equal(configureTileRequests({ RequestScheduler: scheduler }), true);
+  assert.equal(scheduler.maximumRequests, 50, 'Cesium’s 50 stays');
+  assert.deepEqual(scheduler.requestsByServer, {
+    'tile.googleapis.com:443': 30,
+    'assets.cesium.com:443': 18,
+    'services.arcgisonline.com:443': 18,
+  });
+  const lowered = { maximumRequests: 6, maximumRequestsPerServer: 6 };
+  configureTileRequests({ RequestScheduler: lowered });
+  assert.equal(lowered.maximumRequests, TILE_REQUEST_LIMITS.maximumRequests);
+  assert.deepEqual(
+    lowered.requestsByServer,
+    TILE_REQUEST_LIMITS.requestsByServer,
+  );
+  for (const value of Object.values(lowered.requestsByServer))
+    assert.ok(value > 6, 'more than an HTTP/1.1 host’s six');
+});
+
+test('a Cesium without a request scheduler is left alone', async (t) => {
+  assert.equal(configureTileRequests({}), false);
+  assert.equal(configureTileRequests(undefined), false);
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const Cesium = fakeCesium();
+  assert.ok(!('RequestScheduler' in Cesium));
+  const { route } = await loadPhotorealisticTileset(Cesium, {
+    googleApiKey: 'key',
+  });
+  assert.equal(route, 'google-direct');
+  assert.ok(!('RequestScheduler' in Cesium));
 });

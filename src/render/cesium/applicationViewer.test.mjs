@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Cesium from 'cesium';
 import {
+  applyGlobeStreaming,
   createApplicationViewer,
   guardDegenerateRotation,
   limitZoomOut,
@@ -212,4 +213,31 @@ test('the first viewer on a phone caps primitive geometry workers for the page; 
     Cesium.TaskProcessor.prototype.scheduleTask = cesiums;
     globalThis.matchMedia = hadMedia;
   }
+});
+
+test('the viewer draws at the display’s pixel ratio: a 3x phone gets 1170x2532, not 390x844', async () => {
+  const { applicationViewerOptions } = await import('./applicationViewer.js');
+  const options = applicationViewerOptions({});
+  // Cesium: pixelRatio = (useBrowserRecommendedResolution ? 1 : dpr) × scale.
+  const ratio =
+    ((options.useBrowserRecommendedResolution ?? true) ? 1 : 3) *
+    (options.resolutionScale ?? 1);
+  assert.deepEqual([390 * ratio, 844 * ratio], [1170, 2532]);
+});
+
+test('the globe loads ancestors first, never siblings, and caches 200 tiles on desktop and 64 when constrained', () => {
+  const desktop = {};
+  applyGlobeStreaming(desktop, { touchOnly: false, deviceMemory: 16 });
+  assert.deepEqual(desktop, {
+    preloadAncestors: true,
+    preloadSiblings: false,
+    tileCacheSize: 200,
+  });
+  const phone = {};
+  applyGlobeStreaming(phone, { touchOnly: true });
+  assert.equal(phone.tileCacheSize, 64);
+  const small = {};
+  applyGlobeStreaming(small, { deviceMemory: 4 });
+  assert.equal(small.tileCacheSize, 64);
+  assert.doesNotThrow(() => applyGlobeStreaming(undefined));
 });

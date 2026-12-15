@@ -10,7 +10,19 @@ const STOP_ORDER = ['tools', 'controls', 'data', 'scene'];
 function yieldToMain() {
   const scheduler = globalThis.scheduler;
   if (typeof scheduler?.yield === 'function') return scheduler.yield();
-  return new Promise((resolve) => setTimeout(resolve, 0));
+  // A message task, not a timer: it is not clamped, and it still runs when a
+  // caller has taken over setTimeout.
+  const Channel = globalThis.MessageChannel;
+  if (typeof Channel !== 'function')
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  return new Promise((resolve) => {
+    const { port1, port2 } = new Channel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
 }
 
 /**

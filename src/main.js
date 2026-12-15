@@ -1,9 +1,14 @@
 import { createStandaloneApplication } from './standalone/application.js';
 import { startPageLocale } from './i18n/page.js';
+import { startDeferredStyles } from './standalone/deferredStyles.js';
 import { loadDefaultRenderer } from './app/scene.js';
 import { describeError } from './app/errors.js';
 import { t } from './i18n/index.js';
 import { PHOTON_SETTING as photonSetting } from './search/photonSetting.js';
+
+// Critical CSS already painted the cover; the panel styles and the async
+// sheets (Cesium widgets, fonts) load beside the app from here.
+startDeferredStyles(document);
 
 // The renderer's chunk streams while the locale starts; a failed load is the
 // scene's to report, when it asks for the renderer.

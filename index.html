@@ -18,10 +18,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="God's Eye" />
-  <link rel="stylesheet" href="/style.css" />
+  <!-- Cover first paint: the loading screen's backdrop does not wait for the
+       stylesheets (style-src allows inline styles). -->
+  <style>
+    html, body { background: #0a0a0f; margin: 0; }
+    #loading-screen { position: fixed; inset: 0; z-index: 1000; background: #0a0a0f; display: flex; align-items: center; justify-content: center; }
+    #loading-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  </style>
+  <!-- Render-critical styles only; the rest (style.deferred.css) loads from
+       src/main.js once startup begins. style.css is the whole cascade. -->
+  <link rel="stylesheet" href="/style.critical.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <!-- Icon font subset to the glyphs this app renders. Keep `icon_names` in sync
        with the sources: src/materialSymbolsSubset.test.mjs fails when a source
        names a glyph this list is missing, because a missing glyph does not draw

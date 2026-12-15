@@ -48,6 +48,33 @@ export {
   translateKnown,
 } from './index.js';
 
+// Arabic and Hebrew glyphs come from Noto families that only those languages
+// need, so index.html leaves them out and the page adds them for `ar`/`he`.
+const SCRIPT_FONT_HREFS = {
+  ar: 'https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap',
+  he: 'https://fonts.googleapis.com/css2?family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap',
+};
+
+/**
+ * Load the script font a language needs (once), as a stylesheet link.
+ * @param {Document} [doc]
+ * @param {string} locale
+ */
+export function ensureScriptFont(doc, locale) {
+  const href = SCRIPT_FONT_HREFS[locale];
+  if (!href || !doc?.head || !doc.createElement) return;
+  for (const existing of doc.head.querySelectorAll(
+    'link[data-gev-script-font]',
+  )) {
+    if (existing.getAttribute('href') === href) return;
+  }
+  const link = doc.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  link.setAttribute('data-gev-script-font', locale);
+  doc.head.appendChild(link);
+}
+
 /** How long the page waits for its language's catalog before English. */
 export const START_LOCALE_TIMEOUT_MS = 4000;
 
@@ -89,6 +116,7 @@ export async function startPageLocale(
   }
   const locale = getLocale();
   applyDocumentLanguage(doc, locale);
+  ensureScriptFont(doc, locale);
   applyDocumentTranslations(doc);
   doc?.documentElement?.removeAttribute?.('data-locale-pending');
   return locale;
@@ -103,6 +131,7 @@ export async function startPageLocale(
 export function followPageLocale(doc = globalThis.document) {
   return onLocaleChange(() => {
     applyDocumentLanguage(doc, getLocale());
+    ensureScriptFont(doc, getLocale());
     applyDocumentTranslations(doc);
   });
 }

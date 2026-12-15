@@ -88,7 +88,28 @@ function readRouteTable() {
   }
 }
 
+/**
+ * Which server the container runs: the development server (default), or
+ * `GEV_SERVE=dist` for Vite's preview server over a prebuilt `dist/` (run
+ * `npm run build` first): precompressed Brotli, immutable asset caching.
+ */
+export function serveMode(env = process.env) {
+  const mode = String(env.GEV_SERVE ?? '').trim().toLowerCase();
+  if (mode === '' || mode === 'dev') return 'dev';
+  if (mode === 'dist') return 'dist';
+  throw new Error(`GEV_SERVE must be "dist" or unset, not "${env.GEV_SERVE}"`);
+}
+
 async function start() {
+  const mode = serveMode();
+  if (mode === 'dist') {
+    try {
+      statSync(path.join(ROOT, 'dist', 'index.html'));
+    } catch {
+      throw new Error('GEV_SERVE=dist needs a build: run `npm run build` first');
+    }
+  }
+
   let writable = true;
   try {
     accessSync(ROOT, constants.W_OK);
@@ -127,7 +148,25 @@ async function start() {
   }
 
   const port = Number.parseInt(process.env.PORT, 10) || 4173;
-  const { createServer } = await loadViteFromCanonicalRoot(ROOT);
+  const vite = await loadViteFromCanonicalRoot(ROOT);
+  if (mode === 'dist') {
+    // The built application, with the same providers and headers, served from
+    // dist/: Brotli sidecars and immutable /assets (build/delivery.js).
+    const server = await vite.preview({
+      root: ROOT,
+      preview: { host: '0.0.0.0', port, strictPort: true },
+    });
+    server.printUrls();
+    console.log(`[Docker] Serving dist/ at http://localhost:${port}/`);
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      process.once(signal, async () => {
+        await server.close();
+        process.exit(0);
+      });
+    }
+    return;
+  }
+  const { createServer } = vite;
   const server = await createServer({
     root: ROOT,
     server: {

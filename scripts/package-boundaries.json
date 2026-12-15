@@ -628,6 +628,7 @@
     "exports": ["./build/register-vue", "./build/vite"],
     "modules": [
       "build/allowedHosts.js",
+      "build/delivery.js",
       "build/embed-framing.js",
       "build/localeChunks.js",
       "build/panel.js",
@@ -2255,7 +2256,9 @@
       "src/ui/styles/voice-card.css",
       "src/ui/styles/voice-cost.css",
       "src/ui/styles/weather.css",
-      "style.css"
+      "style.critical.css",
+      "style.css",
+      "style.deferred.css"
     ],
     "external": []
   },

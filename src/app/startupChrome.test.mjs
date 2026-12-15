@@ -1,8 +1,15 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { startApplicationChrome } from './startupChrome.js';
+import {
+  BOOT_GATE_IDLE_GRACE_MS,
+  startApplicationChrome,
+} from './startupChrome.js';
+import { holdBootGate, isBootGateOpen, releaseBootGate } from './bootGate.js';
 
-test.afterEach(() => mock.restoreAll());
+test.afterEach(() => {
+  mock.restoreAll();
+  releaseBootGate();
+});
 
 function fixture({
   playOpening,
@@ -299,5 +306,63 @@ test('a skipped opening reveals welcome only once the cover has faded', async ()
   assert.ok(!f.events.includes('welcome'));
   f.fire(900);
   assert.ok(f.events.includes('welcome'));
+  await f.stop();
+});
+
+test('the boot gate opens only after the idle grace once the cover has gone', async () => {
+  holdBootGate();
+  const f = fixture();
+  f.restored();
+  f.fire(1000);
+  await flush();
+  assert.deepEqual(f.events, ['hidden']);
+  assert.equal(isBootGateOpen(), false, 'closed while the cover fades');
+  assert.ok(
+    [...f.timers.values()].some(
+      ({ delay }) => delay === BOOT_GATE_IDLE_GRACE_MS,
+    ),
+    'a grace timer is pending',
+  );
+  f.fire(BOOT_GATE_IDLE_GRACE_MS);
+  assert.equal(isBootGateOpen(), true);
+  await f.stop();
+});
+
+test('shutdown cancels the pending grace and opens the gate', async () => {
+  holdBootGate();
+  const f = fixture();
+  f.restored();
+  f.fire(1000);
+  await flush();
+  await f.stop();
+  assert.equal(isBootGateOpen(), true);
+  assert.equal(
+    [...f.timers.values()].some(
+      ({ delay }) => delay === BOOT_GATE_IDLE_GRACE_MS,
+    ),
+    false,
+  );
+});
+
+test('with an opening, the grace starts only once the opening has hidden the cover', async () => {
+  holdBootGate();
+  const events = [];
+  const opening = openingStub(events);
+  const f = fixture({ playOpening: opening.play });
+  f.restored();
+  f.fire(1000);
+  await flush();
+  assert.equal(opening.calls.length, 1);
+  const graceTimers = () =>
+    [...f.timers.values()].filter(
+      ({ delay }) => delay === BOOT_GATE_IDLE_GRACE_MS,
+    ).length;
+  assert.equal(graceTimers(), 0, 'no grace while the opening holds the cover');
+  opening.land();
+  await flush();
+  assert.equal(graceTimers(), 1);
+  assert.equal(isBootGateOpen(), false);
+  f.fire(BOOT_GATE_IDLE_GRACE_MS);
+  assert.equal(isBootGateOpen(), true);
   await f.stop();
 });

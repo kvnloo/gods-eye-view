@@ -2,6 +2,13 @@ import { initFirstRunExperience } from '../firstRunExperience.js';
 import { releaseBootGate } from './bootGate.js';
 
 /**
+ * How long the page stays quiet after the cover goes before the optional
+ * heavy fetches (the geoid grid and the cities pack, 2.5 MB) may start, so
+ * the first frames and the user's first requests own the network.
+ */
+export const BOOT_GATE_IDLE_GRACE_MS = 1200;
+
+/**
  * Reveal welcome controls only after restoration and the loading transition.
  * `playOpening` plays the opening (src/app/openingIntro.js) on a bare address
  * or a share of only a view.
@@ -21,6 +28,7 @@ export function startApplicationChrome({
   let firstRun;
   let opening = null;
   let revealTimer;
+  let cancelGateRelease = () => {};
   let resolveDelay;
   const minimumDelay = new Promise((resolve) => {
     resolveDelay = resolve;
@@ -76,9 +84,12 @@ export function startApplicationChrome({
         console.error('The opening failed', error);
         opening = null;
       }
-      // The cover is going: optional heavy fetches (the geoid grid and the
-      // cities pack) may start once the first frames have painted.
-      releaseBootGateWhenIdle();
+      // Optional heavy fetches (the geoid grid and the cities pack) wait
+      // until the cover is gone and the page has idled. An opening hides the
+      // cover itself, ~1.5 s in, so its grace starts only then.
+      cancelGateRelease = opening
+        ? releaseBootGateAfterCover(loadingScreen, opening.done)
+        : releaseBootGateWhenIdle();
       const release = () => shareLink?.holdWrites?.(false, 'opening');
       if (opening) {
         // The cover fades long before a played-out opening ends; a skip
@@ -115,6 +126,7 @@ export function startApplicationChrome({
     clearTimeout(delayTimer);
     clearTimeout(revealTimer);
     resolveDelay();
+    cancelGateRelease();
     releaseBootGate();
     loadingScreen.removeEventListener('transitionend', revealFirstRun);
     firstRun?.destroy();
@@ -136,11 +148,77 @@ function sharesOnlyAView(restored) {
   );
 }
 
-/** Open the boot gate after the cover's first frames, in an idle moment. */
+/**
+ * Start {@link releaseBootGateWhenIdle} once the opening has hidden the cover
+ * (seen through its class), or when the opening ends, whichever comes first.
+ * Returns a canceller.
+ */
+function releaseBootGateAfterCover(loadingScreen, done) {
+  let cancelled = false;
+  let cancelRelease = null;
+  let observer = null;
+  const start = () => {
+    if (cancelled || cancelRelease) return;
+    observer?.disconnect();
+    cancelRelease = releaseBootGateWhenIdle();
+  };
+  const Observer = globalThis.MutationObserver;
+  if (typeof Observer === 'function' && loadingScreen?.nodeType === 1) {
+    observer = new Observer(() => {
+      if (loadingScreen.classList.contains('hidden')) start();
+    });
+    observer.observe(loadingScreen, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+  }
+  void Promise.resolve(done).then(start, start);
+  return () => {
+    cancelled = true;
+    observer?.disconnect();
+    cancelRelease?.();
+  };
+}
+
+const GATE_INTERACTION_EVENTS = [
+  'pointerdown',
+  'keydown',
+  'wheel',
+  'touchstart',
+];
+
+/**
+ * Open the boot gate once the cover has been gone for an idle grace, or at
+ * once on the user's first explicit interaction (they may be asking for what
+ * the gated data serves). Returns a canceller for the pending release.
+ */
 function releaseBootGateWhenIdle() {
-  if (typeof globalThis.requestIdleCallback === 'function')
-    globalThis.requestIdleCallback(releaseBootGate, { timeout: 1500 });
-  else if (typeof globalThis.requestAnimationFrame === 'function')
-    globalThis.requestAnimationFrame(() => releaseBootGate());
-  else releaseBootGate();
+  const target = globalThis.document ?? globalThis;
+  let timer;
+  let idleHandle;
+  let done = false;
+  const cleanup = () => {
+    clearTimeout(timer);
+    if (idleHandle !== undefined) globalThis.cancelIdleCallback?.(idleHandle);
+    for (const type of GATE_INTERACTION_EVENTS)
+      target.removeEventListener?.(type, open, { capture: true });
+  };
+  const open = () => {
+    if (done) return;
+    done = true;
+    cleanup();
+    releaseBootGate();
+  };
+  for (const type of GATE_INTERACTION_EVENTS)
+    target.addEventListener?.(type, open, { passive: true, capture: true });
+  timer = setTimeout(() => {
+    if (done) return;
+    if (typeof globalThis.requestIdleCallback === 'function')
+      idleHandle = globalThis.requestIdleCallback(open, { timeout: 1500 });
+    else open();
+  }, BOOT_GATE_IDLE_GRACE_MS);
+  return () => {
+    done = true;
+    cleanup();
+  };
 }

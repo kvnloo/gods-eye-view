@@ -16,6 +16,12 @@ import { createGoogleTokenSource } from '../maps/googleTokens.js';
 let constructed = false;
 
 /**
+ * The latest the boot gate stays shut after ready, should the chrome never
+ * open it: the opening plays ~1.5 s and the idle grace adds ~1.2 s more.
+ */
+const BOOT_GATE_BACKSTOP_MS = 8000;
+
+/**
  * Compose the standalone application once per page, after the page's locale
  * has started (`await startPageLocale(document)`). Reload to start again.
  * `renderer` is the renderer plugin it draws with (default: Cesium).
@@ -109,8 +115,13 @@ export function createStandaloneApplication({
   const offSafety = application.subscribe((state) => {
     if (state.status === 'destroying') releaseBootGate();
     if (state.status !== 'ready' && state.status !== 'failed') return;
-    // The cover hides a moment after ready; the timer only backstops it.
-    setTimeout(releaseBootGate, 2500);
+    // On ready the chrome opens the gate once the opening has played and the
+    // page has idled (src/app/startupChrome.js); this timer only backstops it,
+    // so it must outlast that path or it front-runs the first frames.
+    setTimeout(
+      releaseBootGate,
+      state.status === 'ready' ? BOOT_GATE_BACKSTOP_MS : 0,
+    );
     queueMicrotask(() => offSafety?.());
   });
   return application;

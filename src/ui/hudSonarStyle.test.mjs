@@ -429,10 +429,12 @@ test('the Display panel offers Sonar as an opt-in toggle under the HUD layout', 
 });
 
 test('stylesheets carry no Cyber theme and show the sweep only while Sonar is on', () => {
-  const entry = readFileSync(
-    new URL('../../style.css', import.meta.url),
-    'utf8',
-  );
+  // style.css is a facade over the critical and deferred halves.
+  const entry = ['style.critical.css', 'style.deferred.css']
+    .map((name) =>
+      readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8'),
+    )
+    .join('\n');
   assert.match(entry, /@import '\.\/src\/ui\/styles\/sonar\.css';/);
   assert.doesNotMatch(entry, /cyber\.css/);
   const dir = new URL('./styles/', import.meta.url);

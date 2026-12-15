@@ -38,6 +38,7 @@ import {
   geoidHeight,
 } from './data/geoid.js';
 import { nearestCity } from './data/wikidataCities.js';
+import { isBootGateOpen } from './app/bootGate.js';
 import {
   DEFAULT_HUD_LAYOUT,
   normalizeHudLayout,
@@ -529,6 +530,9 @@ export class IntelHUD {
    */
   _geoidUndulationM(latDeg, lonDeg) {
     if (!this._geoidReady) {
+      // Cold boot: the 2 MB grid waits for the loading cover to go. The 4 Hz
+      // camera update asks again, so the correction arrives once it opens.
+      if (!isBootGateOpen()) return null;
       if (!this._geoidRequested) {
         this._geoidRequested = true;
         ensureGeoidReady()
@@ -706,7 +710,9 @@ export class IntelHUD {
     }
 
     const cellKey = `${Math.round(lat / HUD_WHERE_CELL_DEG)}:${Math.round(lon / HUD_WHERE_CELL_DEG)}`;
-    if (cellKey !== this._whereCellKey) {
+    // Cold boot: the cities pack waits for the loading cover to go. The cell
+    // is left unclaimed, so the next 4 Hz update looks the city up once open.
+    if (cellKey !== this._whereCellKey && isBootGateOpen()) {
       if (
         this._whereCity &&
         (Math.abs(lat - (this._whereCity.lat ?? lat)) > 0.5 ||

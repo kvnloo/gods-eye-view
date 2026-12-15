@@ -1,4 +1,5 @@
 import { initFirstRunExperience } from '../firstRunExperience.js';
+import { releaseBootGate } from './bootGate.js';
 
 /**
  * Reveal welcome controls only after restoration and the loading transition.
@@ -13,6 +14,8 @@ export function startApplicationChrome({
   initializeWelcome = initFirstRunExperience,
   initializeSettings,
   playOpening = null,
+  // How long the cover stays at least; 0 hides it as soon as the app is ready.
+  minimumDelayMs = 1000,
 }) {
   let disposed = false;
   let firstRun;
@@ -22,7 +25,9 @@ export function startApplicationChrome({
   const minimumDelay = new Promise((resolve) => {
     resolveDelay = resolve;
   });
-  const delayTimer = setTimeout(resolveDelay, 1000);
+  const delayTimer =
+    minimumDelayMs > 0 ? setTimeout(resolveDelay, minimumDelayMs) : undefined;
+  if (minimumDelayMs <= 0) resolveDelay();
   // A navigation stamped after this (a search, a posted view, a later link)
   // owns the camera: the opening must not take it back.
   const generationAtStart = styleManager._navigationGeneration;
@@ -71,6 +76,9 @@ export function startApplicationChrome({
         console.error('The opening failed', error);
         opening = null;
       }
+      // The cover is going: optional heavy fetches (the geoid grid and the
+      // cities pack) may start once the first frames have painted.
+      releaseBootGateWhenIdle();
       const release = () => shareLink?.holdWrites?.(false, 'opening');
       if (opening) {
         // The cover fades long before a played-out opening ends; a skip
@@ -107,6 +115,7 @@ export function startApplicationChrome({
     clearTimeout(delayTimer);
     clearTimeout(revealTimer);
     resolveDelay();
+    releaseBootGate();
     loadingScreen.removeEventListener('transitionend', revealFirstRun);
     firstRun?.destroy();
     (await keySetup.catch(() => null))?.destroy();
@@ -125,4 +134,13 @@ function sharesOnlyAView(restored) {
     restored.tracking.reason === 'no-shared-target' &&
     !restored.thing
   );
+}
+
+/** Open the boot gate after the cover's first frames, in an idle moment. */
+function releaseBootGateWhenIdle() {
+  if (typeof globalThis.requestIdleCallback === 'function')
+    globalThis.requestIdleCallback(releaseBootGate, { timeout: 1500 });
+  else if (typeof globalThis.requestAnimationFrame === 'function')
+    globalThis.requestAnimationFrame(() => releaseBootGate());
+  else releaseBootGate();
 }

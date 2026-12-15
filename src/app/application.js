@@ -4,6 +4,16 @@ const START_ORDER = ['scene', 'controls', 'data', 'tools'];
 const STOP_ORDER = ['tools', 'controls', 'data', 'scene'];
 
 /**
+ * Let the browser paint and handle input between start-up phases, so the
+ * phases do not run as one long task.
+ */
+function yieldToMain() {
+  const scheduler = globalThis.scheduler;
+  if (typeof scheduler?.yield === 'function') return scheduler.yield();
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
  * Own application startup and teardown without importing an application entry.
  * Constructors receive earlier components, an AbortSignal and defer(cleanup).
  * Register cleanup immediately after acquiring each resource, before any await.
@@ -73,6 +83,8 @@ export function createApplication({
   async function initialize() {
     try {
       for (const phase of START_ORDER) {
+        // The first phase starts at once; each later one after a yield.
+        if (phase !== START_ORDER[0]) await yieldToMain();
         controller.signal.throwIfAborted();
         publish('starting', phase);
         controller.signal.throwIfAborted();

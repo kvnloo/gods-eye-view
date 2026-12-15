@@ -2,6 +2,7 @@ import { createStandaloneCatalog } from './catalog.js';
 import { createStandalonePlaceSearch } from './placeSearch.js';
 import { CITY_POIS } from '../cityPois.js';
 import { createApplication } from '../app/application.js';
+import { holdBootGate, releaseBootGate } from '../app/bootGate.js';
 import { createStandaloneScene } from './scene.js';
 import { loadDefaultRenderer } from '../app/scene.js';
 import { createStandaloneControls } from './controls.js';
@@ -49,7 +50,11 @@ export function createStandaloneApplication({
   const loaderStatus = loadingScreen.querySelector('.loader-status');
   let placeSearch;
   let catalog;
-  return createApplication({
+  // The geoid grid and the cities pack (2.5 MB) wait for the cover to go
+  // (startupChrome); if the application never gets there, an idle moment
+  // after it settles opens the gate all the same.
+  holdBootGate();
+  const application = createApplication({
     createScene: async (context) => {
       // A language switch applies in place; the page's own markup follows.
       context.defer(followPageLocale(document));
@@ -101,4 +106,12 @@ export function createStandaloneApplication({
     createTools: (context) =>
       createStandaloneTools({ ...context, loadingScreen, placeSearch, voice }),
   });
+  const offSafety = application.subscribe((state) => {
+    if (state.status === 'destroying') releaseBootGate();
+    if (state.status !== 'ready' && state.status !== 'failed') return;
+    // The cover hides a moment after ready; the timer only backstops it.
+    setTimeout(releaseBootGate, 2500);
+    queueMicrotask(() => offSafety?.());
+  });
+  return application;
 }

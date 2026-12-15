@@ -9,6 +9,7 @@ import { storeToRefs } from 'pinia';
 import { contextNeedle, contextSearchText, matchesMissionSearch } from '../../contextSearch.js';
 import { formatNumber, getLocale, t, tn } from '../../../i18n/index.js';
 import { nearestCity } from '../../../data/wikidataCities.js';
+import { isBootGateOpen, whenBootGateOpen } from '../../../app/bootGate.js';
 import { weatherPoint } from '../../viewWeather.js';
 import ViewWeather from './ViewWeather.vue';
 import { composeViewRows, viewMeasure, INSPECTOR_PULSE_MS, aircraftOverheadView, supportsLocalScopes, useEntityCardStore } from '../../stores/entityCard.js';
@@ -109,6 +110,11 @@ watch(
     if (key === placeRequest?.key) return;
     const request = { key };
     placeRequest = request;
+    // Cold boot: the cities pack waits for the loading cover to go.
+    if (!isBootGateOpen()) {
+      await whenBootGateOpen();
+      if (placeRequest !== request) return;
+    }
     const city = await nearestCity(current.center.lat, current.center.lon).catch(() => null);
     if (placeRequest === request) place.value = { key, city };
   },

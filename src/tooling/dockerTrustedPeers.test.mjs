@@ -127,6 +127,7 @@ test('Compose resolves shell and project dotenv policy before the launcher start
         'GEV_KEY_SETUP_TRUSTED_PEERS',
         'GEV_ALLOWED_HOSTS',
         'GEV_TRUSTED_PROXY_IPS',
+        'GEV_SERVE',
       ].includes(key)
     )
       delete baseEnv[key];
@@ -166,7 +167,10 @@ test('Compose resolves shell and project dotenv policy before the launcher start
     GEV_KEY_SETUP_TRUSTED_PEERS: 'none',
     GEV_ALLOWED_HOSTS: 'globe.example.lan',
     GEV_TRUSTED_PROXY_IPS: '127.0.0.1',
+    // Forwarded but unset: the launcher keeps the development server.
+    GEV_SERVE: null,
   });
+  assert.equal(config('', { GEV_SERVE: 'dist' }).GEV_SERVE, 'dist');
   assert.equal(
     config(dotenv, { GEV_KEY_SETUP_TRUSTED_PEERS: '10.9.8.7' })
       .GEV_KEY_SETUP_TRUSTED_PEERS,

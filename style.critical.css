@@ -1,0 +1,16 @@
+/* Render-critical styles: foundation, shared controls and status chrome.
+   Linked from index.html so the first paint does not wait for panel CSS.
+   Order is the head of the original style.css cascade. */
+@import './src/ui/styles/foundation.css';
+@import './src/ui/styles/action-button.css';
+@import './src/ui/styles/close-button.css';
+@import './src/ui/styles/search-field.css';
+@import './src/ui/styles/checkbox.css';
+@import './src/ui/styles/switch.css';
+@import './src/ui/styles/form-field.css';
+@import './src/ui/styles/status-badge.css';
+@import './src/ui/styles/chip.css';
+@import './src/ui/styles/empty-state.css';
+@import './src/ui/styles/slider.css';
+@import './src/ui/styles/controls.css';
+@import './src/ui/styles/status.css';

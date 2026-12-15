@@ -7,6 +7,11 @@ import { embedFramingPlugin } from './embed-framing.js';
 import { panelBuildPlugin } from './panel.js';
 import { photonEndpointSetting } from './photonEndpoint.js';
 import { localeChunksPlugin } from './localeChunks.js';
+import {
+  asyncHeadPlugin,
+  staticDeliveryPlugin,
+  trackCloseBundle,
+} from './delivery.js';
 
 /**
  * The repository root (this file lives at `<root>/build/vite.js`), as a
@@ -189,6 +194,9 @@ export function createBrowserViteConfig({
   command,
 } = {}) {
   const photonSetting = photonEndpointSetting(photonUrl);
+  const cesiumPlugins = [cesium()].flat();
+  // Precompression waits for the copy of Cesium's own files.
+  const cesiumCopied = trackCloseBundle(cesiumPlugins);
   return {
     plugins: [
       // Plugin middleware runs ahead of Vite's own, as the two below need.
@@ -197,12 +205,16 @@ export function createBrowserViteConfig({
       apiResponseHeadersPlugin(),
       // Next, so no provider route answers a Host the server does not allow.
       hostCheckPlugin(),
-      cesium(),
+      ...cesiumPlugins,
       // Application views are Vue single-file components.
       vue(VUE_PLUGIN_OPTIONS),
       ...plugins,
       embedFramingPlugin(),
       panelBuildPlugin(),
+      // Production delivery: a head that does not block on Cesium or the
+      // style sheets, then Brotli/Gzip copies served with immutable caching.
+      asyncHeadPlugin(),
+      staticDeliveryPlugin({ after: cesiumCopied, headers: BROWSER_HEADERS }),
       // Only the startup language's catalog loads with the page.
       localeChunksPlugin(),
     ],

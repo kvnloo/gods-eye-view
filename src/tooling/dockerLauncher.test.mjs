@@ -5,6 +5,7 @@ import {
   defaultGatewayFromRouteTable,
   unwritableRootWarning,
   resolveTrustedPeers,
+  serveMode,
 } from '../../scripts/docker-start.mjs';
 
 // The shape of /proc/net/route inside a bridge-networked container:
@@ -75,6 +76,15 @@ test('the Docker install path keeps its loopback-only, launcher-owned contract',
   assert.match(compose, /^\s+- GEV_KEY_SETUP_TRUSTED_PEERS$/m, 'the operator policy reaches the launcher without a hard-coded address');
   assert.match(compose, /^\s+- GEV_ALLOWED_HOSTS$/m, 'the host allowlist reaches Vite');
   assert.match(compose, /^\s+- GEV_TRUSTED_PROXY_IPS$/m, 'the trusted proxy list reaches Vite');
+  assert.match(compose, /^\s+- GEV_SERVE$/m, 'the serve mode reaches the launcher');
   assert.doesNotMatch(compose, /network_mode/, 'the container keeps its own network namespace');
   assert.match(compose, /^\s+- \.:\/app:z$/m, 'SELinux hosts can read the bind-mounted checkout');
+});
+
+test('GEV_SERVE picks the dev server by default and dist/ only when asked', () => {
+  assert.equal(serveMode({}), 'dev');
+  assert.equal(serveMode({ GEV_SERVE: '' }), 'dev');
+  assert.equal(serveMode({ GEV_SERVE: 'dev' }), 'dev');
+  assert.equal(serveMode({ GEV_SERVE: ' DIST ' }), 'dist');
+  assert.throws(() => serveMode({ GEV_SERVE: 'prod' }), /GEV_SERVE must be "dist" or unset/);
 });

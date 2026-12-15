@@ -11,6 +11,8 @@ services:
       - GEV_KEY_SETUP_TRUSTED_PEERS
       - GEV_ALLOWED_HOSTS
       - GEV_TRUSTED_PROXY_IPS
+      # `dist` serves a prebuilt dist/ (npm run build) instead of the dev server.
+      - GEV_SERVE
     ports:
       # Publish to loopback only. Docker's default ("4173:4173") would bind
       # every host interface, which quietly turns the LAN warning in the README

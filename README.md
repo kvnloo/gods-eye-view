@@ -222,6 +222,19 @@ shell value takes precedence. You can also put
 Unset or blank trusted peers retain automatic gateway discovery; `none` explicitly
 disables it. The startup log confirms that no additional peers are trusted.
 
+By default the container runs the development server. To serve the production
+build instead (Brotli-precompressed, with long-lived caching for hashed assets),
+build once and set `GEV_SERVE=dist`; the providers and keys work the same:
+
+```bash
+npm run build
+GEV_SERVE=dist docker compose up
+```
+
+Rebuild after pulling changes: `dist/` does not hot-reload. Without a build the
+launcher stops and says so. Outside Docker, `npm run build && npm run preview`
+serves the same build.
+
 <details>
 <summary>Running on Linux, a NAS, or behind a reverse proxy</summary>
 

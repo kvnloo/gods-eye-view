@@ -120,6 +120,15 @@ test('constructors are validated before allocating anything', () => {
   assert.throws(() => createApplication({}), /Missing scene constructor/);
 });
 
+test('startup yields between phases without a timer, so mocked timers cannot stall it', async (t) => {
+  // A page or test that takes over setTimeout still starts.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { app } = fixture({ createTools: () => ({ name: 'Tools' }) });
+  const components = await app.start();
+  assert.equal(components.tools.name, 'Tools');
+  await app.destroy();
+});
+
 test('startup shares one promise and teardown keeps data alive for controls', async () => {
   const { app, events } = fixture({
     createTools({ scene, controls, data, defer }) {

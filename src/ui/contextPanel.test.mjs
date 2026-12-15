@@ -236,6 +236,7 @@ function fixture(
     startOpen = true,
     finderControls = true,
     pinia = createPinia(),
+    hud = false,
   } = {},
 ) {
   // Layer cards keep their page and fold per session: start each test fresh.
@@ -246,6 +247,14 @@ function fixture(
   globalThis.fetch =
     fetchImpl || (async () => new Response('', { status: 503 }));
   document.body.replaceChildren();
+  // The page's HUD, already drawn when Context mounts (it loads lazily).
+  if (hud) {
+    const root = document.body.appendChild(document.createElement('div'));
+    root.id = 'intel-hud';
+    root.dataset.hudStyle = 'classic';
+    root.append(document.createElement('div'));
+    root.firstChild.className = 'hud-bottom-right';
+  }
   const host = document.body.appendChild(document.createElement('div'));
   if (finderControls) t.after(useLayerFinderStore(pinia).attachControls());
   const app = createApp(ContextView).use(pinia);
@@ -4484,6 +4493,35 @@ test('on a phone the corner follows the voice bar when the World Timeline lifts 
     corner.style.getPropertyValue('--phone-dock-bottom'),
     bottom(618),
   );
+});
+
+// The HUD's ticking attributes (the caret blink, the recording dot) cannot
+// move its readouts, so they leave the corner alone; a HUD style change
+// still measures it again. A corner re-measured on every blink held a parked
+// globe drawing twice a second (the overlay redraws for any corner change).
+test('the corner ignores the HUD caret blink and follows a HUD style change', async (t) => {
+  const { $ } = fixture(t, [], { hud: true });
+  await nextTick();
+  await turn();
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 450));
+  await settle();
+  const corner = $('.context-corner');
+  const hud = document.getElementById('intel-hud');
+  const writes = [];
+  const observer = new MutationObserver((records) =>
+    writes.push(...records.map((record) => record.attributeName)),
+  );
+  observer.observe(corner, { attributes: true });
+  t.after(() => observer.disconnect());
+  for (const caret of ['off', 'on', 'off', 'on']) {
+    hud.dataset.caret = caret;
+    hud.dataset.recording = caret;
+    await settle();
+  }
+  assert.deepEqual(writes, [], 'the blink never touches the corner');
+  hud.dataset.hudStyle = 'vault';
+  await settle();
+  assert.ok(writes.length > 0, 'a HUD style change measures it again');
 });
 
 // Under an open Context the dock and the mini player stand at the foot of

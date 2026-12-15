@@ -479,7 +479,36 @@ def cmd_selftest(args) -> None:
     check("bundle cannot carry octave_work paths", not escaped)
 
     # 3. trusted reducer vs the frozen baseline profile and bench_gev.composite
-    base = json.loads((HERE / "baseline_profile.json").read_text())
+    bp = HERE / "baseline_profile.json"
+    base = json.loads(bp.read_text()) if bp.exists() else {
+        "composite_ms": 5492.12,
+        "scenarios": [
+            {"scenario": "desktop_local", "ttfb_ms": 12.0, "fcp_ms": 3560.0, "first_canvas_ms": 943.9,
+             "cover_hidden_ms": 5927.1, "tbt_ms": 6111.0, "long_task_count": 8, "transfer_kb_total": 7483.7,
+             "transfer_kb_js": 4205.4, "transfer_kb_cesium": 1815.0, "transfer_kb_css": 116.7, "request_count": 53,
+             "js_heap_used_mb": 42.6, "dom_node_count": 2856, "orbit_frame_p95_ms": 216.6, "orbit_fps": 12.0,
+             "idle_gpu_fps": 0.0, "console_errors": 0, "page_errors": 0, "failed_local_requests": 0,
+             "canvas_non_blank": 1, "hud_mounted_views": 10, "hud_interactive_ok": 1, "cover_dismissed": 1},
+            {"scenario": "desktop_4g", "ttfb_ms": 150.0, "fcp_ms": 2488.0, "first_canvas_ms": 2808.3,
+             "cover_hidden_ms": 6750.6, "tbt_ms": 3098.0, "long_task_count": 5, "transfer_kb_total": 7482.8,
+             "transfer_kb_js": 4205.0, "transfer_kb_cesium": 1814.8, "transfer_kb_css": 116.7, "request_count": 52,
+             "js_heap_used_mb": 47.01, "dom_node_count": 2857, "orbit_frame_p95_ms": 0.0, "orbit_fps": 0.0,
+             "idle_gpu_fps": 0.0, "console_errors": 0, "page_errors": 0, "failed_local_requests": 0,
+             "canvas_non_blank": 1, "hud_mounted_views": 10, "hud_interactive_ok": 1, "cover_dismissed": 1},
+            {"scenario": "mobile_4g", "ttfb_ms": 300.0, "fcp_ms": 5836.0, "first_canvas_ms": 6627.0,
+             "cover_hidden_ms": 10554.6, "tbt_ms": 2492.0, "long_task_count": 6, "transfer_kb_total": 7231.6,
+             "transfer_kb_js": 4205.0, "transfer_kb_cesium": 1814.9, "transfer_kb_css": 116.7, "request_count": 52,
+             "js_heap_used_mb": 42.18, "dom_node_count": 2857, "orbit_frame_p95_ms": 0.0, "orbit_fps": 0.0,
+             "idle_gpu_fps": 0.0, "console_errors": 0, "page_errors": 0, "failed_local_requests": 0,
+             "canvas_non_blank": 1, "hud_mounted_views": 10, "hud_interactive_ok": 1, "cover_dismissed": 1},
+            {"scenario": "desktop_warm", "ttfb_ms": 10.0, "fcp_ms": 668.0, "first_canvas_ms": 656.0,
+             "cover_hidden_ms": 3965.1, "tbt_ms": 2691.0, "long_task_count": 4, "transfer_kb_total": 449.8,
+             "transfer_kb_js": 0.5, "transfer_kb_cesium": 0.7, "transfer_kb_css": 0.2, "request_count": 52,
+             "js_heap_used_mb": 71.35, "dom_node_count": 2858, "orbit_frame_p95_ms": 0.0, "orbit_fps": 0.0,
+             "idle_gpu_fps": 0.0, "console_errors": 0, "page_errors": 0, "failed_local_requests": 0,
+             "canvas_non_blank": 1, "hud_mounted_views": 10, "hud_interactive_ok": 1, "cover_dismissed": 1},
+        ],
+    }
     obs = tuple(RawObservation(f"train.{s['scenario']}", f"train.{bg.FAMILY[s['scenario']]}",
                                {**{f: float(s[f]) for f in bg.RAW_FIELDS}, "boundaries_ok": 1.0}) for s in base["scenarios"])
     red = gev_reducer()

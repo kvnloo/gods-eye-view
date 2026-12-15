@@ -256,3 +256,50 @@ test('missing or wholly unsupported quality is disabled without overwriting a sa
     assert.equal(storage.getItem(key), 'high');
   }
 });
+
+test('Ultra draws at the display’s ratio up to an 8K buffer; an unknown screen keeps the display’s', () => {
+  for (const [browser, pixelRatio, label] of [
+    [{ ...desktop, devicePixelRatio: 2 }, 2, 'no screen size'],
+    [
+      {
+        ...desktop,
+        devicePixelRatio: 2,
+        screen: { width: 1920, height: 1080 },
+      },
+      2,
+      '4K buffer, under 8K',
+    ],
+    [
+      {
+        ...desktop,
+        devicePixelRatio: 3,
+        screen: { width: 3840, height: 2160 },
+      },
+      2,
+      'a 4K-wide page at 3x would pass 8K: capped at 8K',
+    ],
+    [
+      {
+        ...desktop,
+        devicePixelRatio: 4,
+        screen: { width: 7680, height: 4320 },
+      },
+      1,
+      'never under 1',
+    ],
+  ]) {
+    const storage = memoryStorage();
+    storage.setItem(key, 'ultra');
+    const { applied } = fixture(browser, storage);
+    assert.equal(applied.at(-1).pixelRatio, pixelRatio, label);
+    assert.ok(
+      !browser.screen ||
+        browser.screen.width *
+          browser.screen.height *
+          applied.at(-1).pixelRatio ** 2 <=
+          7680 * 4320 ||
+        applied.at(-1).pixelRatio === 1,
+      label,
+    );
+  }
+});

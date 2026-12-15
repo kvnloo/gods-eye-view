@@ -6,7 +6,11 @@
  *
  * Every drawn frame is timed from the one before it. Gaps longer than
  * `GAP_MS` are the idle loop drawing on demand, not load, and start a new
- * run. Once a second (`windowMs`), with at least `MIN_SAMPLES` frames in the
+ * run, unless the frame's own draw (`cpuMs`, the tick start to the end of
+ * the draw) ran over `budgetMs × SLOW`: a slow GPU or a heavy scene drawing
+ * every tick at over 100 ms a frame is load, so that interval is a frame
+ * time (the slowest kind) and the run goes on. An idle draw is quick; only
+ * the wall gap before it is long. Without `cpuMs`, a long gap is idle. Once a second (`windowMs`), with at least `MIN_SAMPLES` frames in the
  * window, the median frame time decides:
  *
  * - over `budgetMs × SLOW` (one missed vsync in five at 60 Hz): one step
@@ -134,8 +138,12 @@ export function createAdaptiveRatio({
     ratio: () => ladder[index],
     /** The latest decided window's median frame time, ms (null before). */
     medianMs: () => lastMedian,
-    /** A frame was drawn at `t` ms (performance.now()). */
-    frame(t) {
+    /**
+     * A frame was drawn at `t` ms (performance.now()). `cpuMs` is how long
+     * that frame's own draw took, when known: a long gap before a frame
+     * that drew slowly is load, not idleness.
+     */
+    frame(t, cpuMs) {
       const d = display();
       if (d !== shownDisplay) {
         // Moved to another screen: start again at its ratio.
@@ -147,7 +155,12 @@ export function createAdaptiveRatio({
         return;
       }
       firstFrame ??= t;
-      if (last === null || t - last > GAP_MS) {
+      const activeSlow =
+        last !== null &&
+        t - last > GAP_MS &&
+        Number.isFinite(cpuMs) &&
+        cpuMs > budgetMs * SLOW;
+      if (last === null || (t - last > GAP_MS && !activeSlow)) {
         // Idle: the view settled, so it is drawn at the display's ratio.
         if (last !== null) snapUp(t, lastMedian ?? 0);
         last = t;

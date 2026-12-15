@@ -120,3 +120,37 @@ test('a window needs enough frames to decide', () => {
   }
   assert.equal(ratio.ratio(), 3);
 });
+
+test('a slow active draw over 100 ms steps down; a long gap before a quick draw is idle headroom', () => {
+  const display = 3;
+  const changes = [];
+  const ratio = createAdaptiveRatio({
+    display: () => display,
+    onChange: (r) => changes.push(r),
+    warmupMs: 0,
+  });
+  let t = 0;
+  // 150 ms a frame, each draw itself slow: load, not idleness.
+  for (let i = 0; i < 30; i++) ratio.frame((t += 150), 140);
+  assert.equal(ratio.ratio(), 2, 'a slow GPU drawing every tick steps down');
+  for (let i = 0; i < 30; i++) ratio.frame((t += 150), 140);
+  assert.equal(ratio.ratio(), 1.5, 'and keeps stepping while it stays slow');
+  // Without the draw time, the same long intervals read as idle gaps.
+  const blind = createAdaptiveRatio({
+    display: () => display,
+    onChange: (r) => changes.push(r),
+    warmupMs: 0,
+  });
+  for (let i = 0; i < 60; i++) blind.frame((t += 150));
+  assert.equal(blind.ratio(), 3, 'no cpuMs: a long gap is still idle');
+  // A parked view: long wall gap, quick draw, past the hold → native again.
+  t += 4000;
+  ratio.frame(t, 4);
+  assert.equal(ratio.ratio(), 3, 'a genuine idle gap is headroom: back up');
+  // One quick draw after a short hold does not count while inside the hold.
+  for (let i = 0; i < 30; i++) ratio.frame((t += 150), 140);
+  assert.equal(ratio.ratio(), 2);
+  t += 500;
+  ratio.frame(t, 4);
+  assert.equal(ratio.ratio(), 2, 'idle inside the hold changes nothing');
+});

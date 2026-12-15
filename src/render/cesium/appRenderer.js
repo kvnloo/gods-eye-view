@@ -123,6 +123,7 @@ export function createCesiumRendererPlugin({
         ports = createCesiumPorts(viewer, {
           capabilities: caps,
           credentials: { googleApiKey, googleTokens, worldDataToken },
+          adaptiveResolution: true,
           ...(cameraController ? { cameraController } : {}),
           ...(clock ? { now, date: () => clock.date() } : {}),
         });

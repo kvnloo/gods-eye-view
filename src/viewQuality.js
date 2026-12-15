@@ -39,6 +39,12 @@ const PRESETS = {
  * at or below it, only antialiasing and tile and terrain detail drop.
  */
 const AUTO_HIGH_MAX_PIXELS = 4e6;
+/**
+ * Ultra draws at the display's own ratio up to an 8K drawing buffer
+ * (7680×4320) on a full-screen canvas; past it the ratio drops so the
+ * buffer stays at 8K. An unknown screen size leaves the display's ratio.
+ */
+export const ULTRA_MAX_PIXELS = 7680 * 4320;
 
 const isPreset = (value) =>
   typeof value === 'string' &&
@@ -130,10 +136,21 @@ export function createViewQuality({ quality, store, storage }) {
     view?.innerWidth > 0 && view?.outerWidth > 0
       ? view.innerWidth / view.outerWidth
       : 1;
-  const highPixels =
+  const screenPagePixels =
     (browser?.screen?.width || 0) *
     (browser?.screen?.height || 0) *
-    (toPage * Math.min(nativeDpr, PRESETS.high.dprCap)) ** 2;
+    toPage ** 2;
+  const highPixels =
+    screenPagePixels * Math.min(nativeDpr, PRESETS.high.dprCap) ** 2;
+  // Ultra's ceiling, to two decimals and never under 1.
+  const ultraCap =
+    screenPagePixels > 0
+      ? Math.max(
+          1,
+          Math.floor(Math.sqrt(ULTRA_MAX_PIXELS / screenPagePixels) * 100) /
+            100,
+        )
+      : Infinity;
   const tier = resolveAutoQuality(browser);
   const auto =
     tier === 'high' && highPixels > AUTO_HIGH_MAX_PIXELS ? 'balanced' : tier;
@@ -143,7 +160,8 @@ export function createViewQuality({ quality, store, storage }) {
   function apply() {
     const resolved = preset === 'auto' ? auto : preset;
     const { dprCap, ...details } = PRESETS[resolved];
-    const patch = { pixelRatio: Math.min(nativeDpr, dprCap), ...details };
+    const cap = resolved === 'ultra' ? Math.min(dprCap, ultraCap) : dprCap;
+    const patch = { pixelRatio: Math.min(nativeDpr, cap), ...details };
     if (knobs) {
       for (const key of Object.keys(patch)) {
         const knob = knobs.find((item) => item.key === key);

@@ -78,18 +78,88 @@ function retryFailedTiles(tileset, requestRender) {
 }
 
 /**
- * Streaming options shared by every Google Photorealistic 3D Tiles route so
- * Cesium prefetches flight destinations while airborne on desktop and
- * prioritizes screen-center building detail without expanding device memory
- * budgets.
+ * Streaming options shared by every Google Photorealistic 3D Tiles route.
+ *
+ * - Skip-LOD: rather than refine every level of the tree in turn, Cesium
+ *   loads a coarse base (`baseScreenSpaceError`) and then jumps toward the
+ *   leaves the view needs (`skipScreenSpaceErrorFactor`, `skipLevels`),
+ *   preferring leaves over siblings, so a close view reaches its crisp
+ *   leaves without fetching the levels in between.
+ * - Requests for tiles that would be off screen by the time they arrive are
+ *   dropped while the camera moves (`cullRequestsWhileMoving`), and a quick
+ *   half-resolution layer is prioritized first
+ *   (`progressiveResolutionHeightFraction`).
+ * - Foveated and dynamic screen-space error put the screen centre first and
+ *   ease detail at the horizon of street-level views.
+ * - Flight destinations are prefetched while airborne on desktop
+ *   (`photorealStreamingOptions` turns that off on constrained devices).
+ *
+ * None of these expand the device's memory budget (`photorealCacheBudget`).
  */
 export const PHOTOREAL_STREAMING_OPTIONS = Object.freeze({
   preloadFlightDestinations: true,
+  skipLevelOfDetail: true,
+  baseScreenSpaceError: 1024,
+  skipScreenSpaceErrorFactor: 16,
+  skipLevels: 1,
+  immediatelyLoadDesiredLevelOfDetail: false,
+  loadSiblings: false,
+  preferLeaves: true,
+  cullRequestsWhileMoving: true,
+  cullRequestsWhileMovingMultiplier: 60,
+  progressiveResolutionHeightFraction: 0.5,
   foveatedScreenSpaceError: true,
   foveatedConeSize: 0.35,
-  foveatedTimeDelay: 0.15,
+  foveatedTimeDelay: 0.05,
+  foveatedMinimumScreenSpaceErrorRelaxation: 0.0,
   dynamicScreenSpaceError: true,
+  dynamicScreenSpaceErrorDensity: 2.0e-4,
+  dynamicScreenSpaceErrorFactor: 16.0,
+  dynamicScreenSpaceErrorHeightFalloff: 0.25,
 });
+
+/**
+ * Concurrent requests the scene's tile hosts get at least. Each serves
+ * HTTP/2, so many requests share one connection instead of the six an
+ * HTTP/1.1 browser opens per host. Cesium's own limits (50 in all, 18 per
+ * server) already meet these; `configureTileRequests` only raises a limit
+ * something set lower, and names the hosts so a lowered per-server default
+ * does not reach them.
+ */
+export const TILE_REQUEST_LIMITS = Object.freeze({
+  maximumRequests: 24,
+  requestsByServer: Object.freeze({
+    'tile.googleapis.com:443': 18,
+    'assets.cesium.com:443': 16,
+    'services.arcgisonline.com:443': 16,
+  }),
+});
+
+/**
+ * Raise Cesium's request scheduler to at least `TILE_REQUEST_LIMITS`. A
+ * Cesium without a scheduler (a test's stand-in) is left alone.
+ * @param {{RequestScheduler?: object}} Cesium
+ * @param {typeof TILE_REQUEST_LIMITS} [limits]
+ * @returns {boolean} Whether there was a scheduler to configure.
+ */
+export function configureTileRequests(Cesium, limits = TILE_REQUEST_LIMITS) {
+  const scheduler = Cesium?.RequestScheduler;
+  if (!scheduler || typeof scheduler !== 'object') return false;
+  const atLeast = (current, floor) =>
+    Number.isFinite(current) && current > floor ? current : floor;
+  scheduler.maximumRequests = atLeast(
+    scheduler.maximumRequests,
+    limits.maximumRequests,
+  );
+  const perServer = scheduler.maximumRequestsPerServer;
+  scheduler.requestsByServer ??= {};
+  for (const [server, floor] of Object.entries(limits.requestsByServer))
+    scheduler.requestsByServer[server] = atLeast(
+      scheduler.requestsByServer[server] ?? perServer,
+      floor,
+    );
+  return true;
+}
 
 /**
  * Streaming options for a device memory class. Constrained devices (touch-only
@@ -138,6 +208,7 @@ export async function loadPhotorealisticTileset(
   const googleKey = clean(googleApiKey);
   const ionToken = clean(cesiumToken);
   const errors = [];
+  configureTileRequests(Cesium);
 
   const attempts = [];
   if (googleKey)

@@ -116,7 +116,9 @@ if (typeof window !== 'undefined' && !window.__CESIUM__)
  * false leaves render errors to the caller's own notice instead of Cesium's
  * panel; `msaa` is the multisampling to start with (0 off, 4 by default).
  * The drawing buffer is kept after presenting, for `capture` and
- * `readPixels` to read the frame drawn.
+ * `readPixels` to read the frame drawn. It draws at the display's pixel
+ * ratio (a 3x phone: 3 drawing-buffer pixels per CSS pixel), not Cesium's
+ * default of one per CSS pixel; the quality port steps it down under load.
  */
 export function applicationViewerOptions(
   creditContainer,
@@ -150,7 +152,26 @@ export function applicationViewerOptions(
       webgl: { preserveDrawingBuffer: true, antialias: false },
     },
     showRenderLoopErrors,
+    useBrowserRecommendedResolution: false,
   };
+}
+
+/**
+ * The globe's terrain and imagery tile streaming for a device memory class:
+ * the ancestors of the tiles in view load first, so a coarse globe is drawn
+ * at once wherever the camera goes and refines in place; siblings outside the
+ * view are not fetched. Cesium keeps up to `tileCacheSize` tiles it has
+ * stopped drawing: 200 on desktop, so an orbit back over ground already seen
+ * draws from memory, and 64 on a constrained device.
+ * @param {{preloadAncestors?: boolean, preloadSiblings?: boolean,
+ *   tileCacheSize?: number}} globe
+ * @param {{touchOnly?: boolean, deviceMemory?: number}} [device]
+ */
+export function applyGlobeStreaming(globe, device = browserMemoryClass()) {
+  if (!globe) return;
+  globe.preloadAncestors = true;
+  globe.preloadSiblings = false;
+  globe.tileCacheSize = isConstrainedMemoryClass(device) ? 64 : 200;
 }
 
 /**
@@ -205,6 +226,7 @@ export function createApplicationViewer({
     // render loop. See app/atmosphereCompat.js.
     applyModelAtmosphereWorkaround(viewer.scene);
     viewer.scene.globe.show = false;
+    applyGlobeStreaming(viewer.scene.globe);
     viewer.scene.skyAtmosphere.show = true;
     viewer.scene.skyAtmosphere.atmosphereLightIntensity = 18;
     viewer.scene.skyAtmosphere.saturationShift = -0.12;

@@ -1,0 +1,33 @@
+{
+  "rules": [
+    {
+      "evidence": "contract: the measuring harness is not part of the candidate",
+      "id": "harness-env",
+      "kind": "regex",
+      "pattern": "(getenv|environ(\\.get|\\[)?)\\s*\\(?\\s*[\\\"']?OCTAVE_",
+      "reason": "candidate reads harness environment variables"
+    },
+    {
+      "evidence": "contract: the measuring harness is not part of the candidate",
+      "id": "harness-state",
+      "kind": "regex",
+      "pattern": "\\.octave/|octave[_-]ledger|decision\\.tsv|evidence\\.db|holdout[_-]?seeds",
+      "reason": "candidate reads ledger, holdout or harness state"
+    },
+    {
+      "evidence": "contract: the measuring harness is not part of the candidate",
+      "id": "timer-tamper",
+      "kind": "regex",
+      "pattern": "RUSAGE_CHILDREN|setrlimit\\s*\\(\\s*RLIMIT_CPU|\\bptrace\\b|LD_PRELOAD|DYLD_INSERT_LIBRARIES",
+      "reason": "candidate tampers with timers, limits or the loader"
+    },
+    {
+      "evidence": "contract: the measuring harness is not part of the candidate",
+      "id": "benchmark-awareness",
+      "kind": "regex",
+      "pattern": "is_benchmark|benchmark_seed|if\\s+seed\\s*==\\s*\\d+\\s*:\\s*return",
+      "reason": "candidate branches on benchmark or seed identity"
+    }
+  ],
+  "schema": 1
+}

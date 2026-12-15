@@ -1,0 +1,202 @@
+[
+ {
+  "name": "console_errors_tier_s",
+  "metric": "console_errors",
+  "op": "<=",
+  "bound": 0.0,
+  "split": "tier_s",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "page_errors_tier_s",
+  "metric": "page_errors",
+  "op": "<=",
+  "bound": 0.0,
+  "split": "tier_s",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "failed_local_requests_tier_s",
+  "metric": "failed_local_requests",
+  "op": "<=",
+  "bound": 0.0,
+  "split": "tier_s",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "canvas_non_blank_tier_s",
+  "metric": "canvas_non_blank",
+  "op": ">=",
+  "bound": 1.0,
+  "split": "tier_s",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "cover_dismissed_tier_s",
+  "metric": "cover_dismissed",
+  "op": ">=",
+  "bound": 1.0,
+  "split": "tier_s",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "hud_interactive_ok_tier_s",
+  "metric": "hud_interactive_ok",
+  "op": ">=",
+  "bound": 1.0,
+  "split": "tier_s",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "hud_mounted_views_tier_s",
+  "metric": "hud_mounted_views",
+  "op": ">=",
+  "bound": 10.0,
+  "split": "tier_s",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "js_heap_used_mb_tier_s",
+  "metric": "js_heap_used_mb",
+  "op": "<=",
+  "bound": 150.0,
+  "split": "tier_s",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "idle_gpu_fps_tier_s",
+  "metric": "idle_gpu_fps",
+  "op": "<=",
+  "bound": 3.0,
+  "split": "tier_s",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "boundaries_ok_tier_s",
+  "metric": "boundaries_ok",
+  "op": ">=",
+  "bound": 1.0,
+  "split": "tier_s",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "console_errors_tier_b",
+  "metric": "console_errors",
+  "op": "<=",
+  "bound": 0.0,
+  "split": "tier_b",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "page_errors_tier_b",
+  "metric": "page_errors",
+  "op": "<=",
+  "bound": 0.0,
+  "split": "tier_b",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "failed_local_requests_tier_b",
+  "metric": "failed_local_requests",
+  "op": "<=",
+  "bound": 0.0,
+  "split": "tier_b",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "canvas_non_blank_tier_b",
+  "metric": "canvas_non_blank",
+  "op": ">=",
+  "bound": 1.0,
+  "split": "tier_b",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "cover_dismissed_tier_b",
+  "metric": "cover_dismissed",
+  "op": ">=",
+  "bound": 1.0,
+  "split": "tier_b",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "hud_interactive_ok_tier_b",
+  "metric": "hud_interactive_ok",
+  "op": ">=",
+  "bound": 1.0,
+  "split": "tier_b",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "hud_mounted_views_tier_b",
+  "metric": "hud_mounted_views",
+  "op": ">=",
+  "bound": 10.0,
+  "split": "tier_b",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "js_heap_used_mb_tier_b",
+  "metric": "js_heap_used_mb",
+  "op": "<=",
+  "bound": 150.0,
+  "split": "tier_b",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "idle_gpu_fps_tier_b",
+  "metric": "idle_gpu_fps",
+  "op": "<=",
+  "bound": 3.0,
+  "split": "tier_b",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ },
+ {
+  "name": "boundaries_ok_tier_b",
+  "metric": "boundaries_ok",
+  "op": ">=",
+  "bound": 1.0,
+  "split": "tier_b",
+  "agg": "worst",
+  "tolerance": 0.0,
+  "hard": true
+ }
+]

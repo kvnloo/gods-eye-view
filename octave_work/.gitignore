@@ -1,0 +1,19 @@
+# Runtime / cache outputs of the Octave-X harness
+.builds/
+bundles/
+ledger/
+screenshots/
+photoreal_runs/
+*.out
+*.err
+*.log
+*_profile.json
+diag_*.json
+tier_s_*.json
+octave_log.jsonl
+__pycache__/
+final_status.*
+BLUEPRINT.md
+bench_gev_idleprobe.mjs
+diag_gev.mjs
+.bench.lock

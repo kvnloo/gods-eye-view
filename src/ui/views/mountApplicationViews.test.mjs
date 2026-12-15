@@ -19,7 +19,7 @@ import { LAYER_COUNTS_REFETCH_MS } from '../layerCounts.js';
 import { useCockpitStore } from '../stores/cockpit.js';
 import { applicationPinia } from '../vueRuntime.js';
 import { useLayerCountsStore } from '../stores/layerCounts.js';
-import { mountApplicationViews } from './index.js';
+import { mountApplicationViews, whenApplicationViewsReady } from './index.js';
 
 function page(names) {
   document.body.replaceChildren();
@@ -36,9 +36,10 @@ const hostNames = () =>
     host.getAttribute('data-gev-view'),
   );
 
-test('omitted views lose their hosts and the rest render', () => {
+test('omitted views lose their hosts and the rest render', async () => {
   page(['welcome', 'provider-settings']);
   mountApplicationViews(document, { omit: ['provider-settings'] });
+  await whenApplicationViewsReady(document);
   assert.deepEqual(hostNames(), ['welcome']);
   assert.equal(document.getElementById('key-setup-chip') === null, true);
   assert.ok(
@@ -46,13 +47,43 @@ test('omitted views lose their hosts and the rest render', () => {
   );
 });
 
-test('a view an earlier call rendered is unmounted when a later call omits it', () => {
+test('a view an earlier call rendered is unmounted when a later call omits it', async () => {
   page(['welcome', 'provider-settings']);
   mountApplicationViews(document);
+  await whenApplicationViewsReady(document);
   assert.ok(document.getElementById('key-setup-chip'));
   mountApplicationViews(document, { omit: ['provider-settings'] });
   assert.deepEqual(hostNames(), ['welcome']);
   assert.equal(document.getElementById('key-setup-chip') === null, true);
+});
+
+test('the lazy views render once their chunks load, and every host is kept', async () => {
+  const names = [
+    'provider-settings',
+    'scene-chrome',
+    'cockpit',
+    'display-controls',
+    'command-dock',
+    'layer-panels',
+    'context',
+    'welcome',
+    'intel-hud',
+    'stories',
+  ];
+  page(names);
+  mountApplicationViews(document);
+  await whenApplicationViewsReady(document);
+  assert.deepEqual(hostNames(), names);
+  for (const name of ['provider-settings', 'context', 'welcome', 'cockpit'])
+    assert.ok(
+      document.querySelector(`[data-gev-view="${name}"]`).children.length,
+      name,
+    );
+  // Unmount them all, so no view outlives the test on the shared stores.
+  mountApplicationViews(document, { omit: names });
+  assert.deepEqual(hostNames(), []);
+  // Nothing mounted: nothing to wait for.
+  await whenApplicationViewsReady(document);
 });
 
 test('unknown view names are refused, in the page or in the omit list', () => {
@@ -164,8 +195,9 @@ async function countInspector(t, requestServices, constructControls) {
     flyToBounds,
     stop,
     count: () =>
-      host.querySelector('.view-context__tile[data-count-layer="satellites"] strong')
-        ?.textContent,
+      host.querySelector(
+        '.view-context__tile[data-count-layer="satellites"] strong',
+      )?.textContent,
     async show() {
       styleManager.setPanelCollapsed('global-context-panel', false);
       await new Promise((resolve) => setImmediate(resolve));

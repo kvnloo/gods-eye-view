@@ -36,6 +36,7 @@
  */
 import * as Cesium from 'cesium';
 import { IconSetPrimitive } from './iconSetPrimitive.js';
+import { listensLast } from './internals.js';
 
 /** The Cesium version the command swap is tested against. */
 export const SCREEN_MODULATION_CESIUM_VERSION = '1.138.0';
@@ -606,8 +607,11 @@ export function createCesiumScreenModulation(scene, { frame, onChange }) {
     // Owners write model colours in preRender (some after this was
     // installed): shade after all of them and before the draw uploads,
     // by taking the last preRender place again at every postUpdate.
+    // Re-adding moves the listener to the end; skip it while it is still
+    // last, so a steady frame allocates nothing here.
     let offShade = null;
     const offUpdate = scene.postUpdate.addEventListener(() => {
+      if (offShade && listensLast(scene.preRender, shadeModels)) return;
       offShade?.();
       offShade = scene.preRender.addEventListener(shadeModels);
     });

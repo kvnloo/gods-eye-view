@@ -2,7 +2,6 @@ import { followedOf, onFollowChanged } from '../data/followed.js';
 import { getSelectedEntityContext } from '../data/contextStore.js';
 import { LAYER_RESTORE_ORIGINS } from '../data/layerState.js';
 import { worldClock } from '../time/worldClock.js';
-import { createSmartLayersController } from '../smartLayers/controller.js';
 import { createSmartLayersPresenter } from '../ui/smartLayersPresenter.js';
 import {
   isCoreSmartLayersPaused,
@@ -24,15 +23,11 @@ import { installRecentImageryWorkflow } from './recentImageryWorkflow.js';
 import { installDirectionsWorkflow } from './directionsWorkflow.js';
 import { useRunsStore } from '../ui/stores/runs.js';
 import { useStoriesStore } from '../ui/stores/stories.js';
-import { SceneDirector } from '../scenes/director.js';
-import { initAnnotations } from '../annotations/index.js';
-import { initDrawTool } from '../annotations/drawTool.js';
 import {
   claimPointer,
   isPointerFree,
   releasePointer,
 } from '../data/inputOwnership.js';
-import { initGeoFileImport } from '../ui/geoFileImport.js';
 import { useDisplayStore } from '../ui/stores/display.js';
 import { useAreasStore } from '../ui/stores/areas.js';
 import { installAreaHost } from './areaHost.js';
@@ -43,14 +38,11 @@ import { createContextCardOpener } from '../ui/stores/entityCard.js';
 import { initImageryBoxTool } from '../ui/imageryBoxTool.js';
 import { initGroundPickTool } from '../ui/groundPickTool.js';
 import { createRecentImageryPanel } from '../ui/recentImagery.js';
-import { createDataLibrary } from '../library/controller.js';
 import { flyToLibraryExtent } from '../library/camera.js';
 import { openingPlaying, subscribeOpeningState } from './openingIntro.js';
 import { stopGlobeJump } from '../globeJump.js';
-import { createLibraryBrowser } from '../ui/libraryBrowser.js';
 import { useDataLibraryStore } from '../ui/stores/dataLibrary.js';
 import { localGeoJsonServices } from './localGeojsonServices.js';
-import { initGevVoiceCommands } from '../voice/gevRealtime.js';
 import { isStoriesOpen } from '../voice/realtimeInputPolicy.js';
 import { installViews, isEmbeddedInline } from './embed.js';
 import {
@@ -86,24 +78,95 @@ import { overlayHost } from './layers/overlayHost.js';
  * section on each area's page in Context ▸ Areas (see `./areaHost.js`); the
  * returned `areas.setAttention(on)` puts a dot on the Areas tab.
  */
-export function createApplicationTools({
-  scene,
-  controls,
-  data,
-  loadingScreen,
-  placeSearch,
-  voice = {},
-  startChrome,
-  onSceneDirector,
-  sceneDataPacks,
-  drawMarkActions = [],
-  areaPageSection = null,
-  library = {},
-  smartLayers = undefined,
-  workflowCatalog = null,
-  signal,
-  defer,
-}) {
+let toolModules = null;
+
+/**
+ * Start loading the modules the tools phase builds from: the scene director,
+ * annotations and Draw, Import, the data library, smart layers and voice.
+ * Each is its own chunk, so the page's entry script does not parse them
+ * before the globe starts; the standalone entry calls this at boot, so they
+ * stream while the scene, controls and data phases run. Repeated calls share
+ * one load; a failed one is tried again on the next call.
+ * @returns {Promise<object>}
+ */
+export function preloadApplicationTools() {
+  toolModules ||= Promise.all([
+    import('../scenes/director.js'),
+    import('../annotations/index.js'),
+    import('../annotations/drawTool.js'),
+    import('../ui/geoFileImport.js'),
+    import('../library/controller.js'),
+    import('../ui/libraryBrowser.js'),
+    import('../smartLayers/controller.js'),
+    import('../voice/gevRealtime.js'),
+  ]).then(
+    ([
+      director,
+      annotations,
+      drawTool,
+      geoFileImport,
+      library,
+      libraryBrowser,
+      smartLayers,
+      voice,
+    ]) => ({
+      SceneDirector: director.SceneDirector,
+      initAnnotations: annotations.initAnnotations,
+      initDrawTool: drawTool.initDrawTool,
+      initGeoFileImport: geoFileImport.initGeoFileImport,
+      createDataLibrary: library.createDataLibrary,
+      createLibraryBrowser: libraryBrowser.createLibraryBrowser,
+      createSmartLayersController: smartLayers.createSmartLayersController,
+      initGevVoiceCommands: voice.initGevVoiceCommands,
+    }),
+    (error) => {
+      toolModules = null;
+      throw error;
+    },
+  );
+  return toolModules;
+}
+
+/**
+ * Build the application's tools. The tool modules load first (see
+ * preloadApplicationTools); nothing is acquired before they have.
+ */
+export async function createApplicationTools(options) {
+  const modules = await preloadApplicationTools();
+  options.signal?.throwIfAborted();
+  return buildApplicationTools(options, modules);
+}
+
+function buildApplicationTools(
+  {
+    scene,
+    controls,
+    data,
+    loadingScreen,
+    placeSearch,
+    voice = {},
+    startChrome,
+    onSceneDirector,
+    sceneDataPacks,
+    drawMarkActions = [],
+    areaPageSection = null,
+    library = {},
+    smartLayers = undefined,
+    workflowCatalog = null,
+    signal,
+    defer,
+  },
+  {
+    SceneDirector,
+    initAnnotations,
+    initDrawTool,
+    initGeoFileImport,
+    createDataLibrary,
+    createLibraryBrowser,
+    createSmartLayersController,
+    initGevVoiceCommands,
+  },
+) {
   const { viewer, renderer, tileset, mapStackController, operations } = scene;
   const { styleManager, cockpitCloudEffects } = controls;
   const { dataManager } = data;

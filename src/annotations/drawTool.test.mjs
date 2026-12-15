@@ -30,10 +30,9 @@ test('the application composition wires the draw tool and owns its teardown', ()
     drawAt > engineAt,
     'initDrawTool must follow initAnnotations and receive its engine',
   );
-  assert.match(
-    tools,
-    /import \{ initDrawTool \} from '\.\.\/annotations\/drawTool\.js';/,
-  );
+  // Loaded with the tools phase's other modules, off the startup path.
+  assert.match(tools, /import\('\.\.\/annotations\/drawTool\.js'\)/);
+  assert.match(tools, /initDrawTool: drawTool\.initDrawTool,/);
   // The tool holds a pointer claim, DOM listeners and a data source, so the
   // application lifetime disposes it — not whoever last pressed the button.
   const deferAt = tools.indexOf('defer(() => drawTool?.destroy());');

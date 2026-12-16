@@ -1,0 +1,86 @@
+{
+ "schema": "gev.tpu.stage0.receipt.v1",
+ "layer": "L0",
+ "layer_note": "simulation on synthetic/T0-public inputs; not a field observation or safety claim",
+ "run_id": "20261216T053759Z",
+ "gcs": "gs://kraj-gpu-credits-phase0/gev-opt/tpu-stage0/20261216T053759Z/",
+ "tpu": {
+  "project": "kraj-gpu-credits",
+  "zone": "us-east1-d",
+  "accelerator": "v6e-1",
+  "provisioning": "spot",
+  "runtime": "v2-alpha-tpuv6e",
+  "jax_devices": [
+   "TPU_0(process=0,(0,0,0,0))"
+  ],
+  "device_kind": "TPU v6 lite",
+  "backend": "tpu",
+  "device_count": 1,
+  "jax": "0.12.1"
+ },
+ "capacity_log": "us-south1-a v6e-4, us-east1-d v6e-4, us-central1-a v5litepod-4, us-south1-a v5litepod-1: Spot stockout (code 8) x2 each; us-east1-d v6e-1 acquired on attempt 2 of the third launcher pass",
+ "hum15": {
+  "train_worlds": 4096,
+  "holdout_worlds_per_theater": 1000,
+  "theaters": 3,
+  "f64_violations": 0,
+  "aa_identical": true,
+  "pooled_holdout": {
+   "A_greedy_nearest": {
+    "p95_unmet_pct": 59.408251,
+    "max_unmet_pct": 73.426333,
+    "outage_regret_ratio": 1.0
+   },
+   "B_nominal": {
+    "p95_unmet_pct": 77.85322,
+    "max_unmet_pct": 89.356374,
+    "outage_regret_ratio": 1.619383
+   },
+   "B_reroute_lp": {
+    "p95_unmet_pct": 56.553984,
+    "max_unmet_pct": 76.10738,
+    "outage_regret_ratio": 0.976326
+   },
+   "C_lp_recourse": {
+    "p95_unmet_pct": 51.204172,
+    "max_unmet_pct": 62.282812,
+    "outage_regret_ratio": 0.154117
+   },
+   "C_minimax_regret": {
+    "p95_unmet_pct": 51.204241,
+    "max_unmet_pct": 62.284325,
+    "outage_regret_ratio": 0.160006
+   }
+  },
+  "wall_s": 84
+ },
+ "usaciv": {
+  "land_cells": 4807,
+  "worlds": 8192,
+  "worlds_per_s": 8679.8,
+  "cell_years_per_s": 1043091773.0,
+  "f64_parity_max_abs_diff": 2e-06,
+  "parity_pass": true,
+  "pareto_front": 45,
+  "wall_s": 20
+ },
+ "lod": {
+  "holdout_trajectories": 2000,
+  "stall_reduction_pct": 94.43,
+  "baseline_stall_ms_per_frame": 15.665,
+  "optimised_stall_ms_per_frame": 0.873,
+  "quality_loss_levels": 0.327,
+  "parity_pass": true,
+  "caveat": "zoom_dive trajectories: optimised objective (19.5) is worse than baseline (10.7) even though stall is lower; policy trades quality loss"
+ },
+ "spend": {
+  "billed_window_s": 551,
+  "price_per_hr": 0.604,
+  "est_usd_this_run": 0.0924,
+  "est_usd_aborted_run1": 0.493,
+  "est_usd_total": 0.585,
+  "budget_usd": 5.0,
+  "basis": "estimated from sci-fi Spot rates, not billing-verified"
+ },
+ "teardown": "gev-opt-* TPU count 0 in us-south1-a, us-east1-d, us-central1-a"
+}

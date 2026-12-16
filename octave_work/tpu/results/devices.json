@@ -1,0 +1,9 @@
+{
+ "devices": [
+  "TPU_0(process=0,(0,0,0,0))"
+ ],
+ "device_kind": "TPU v6 lite",
+ "backend": "tpu",
+ "count": 1,
+ "jax": "0.12.1"
+}

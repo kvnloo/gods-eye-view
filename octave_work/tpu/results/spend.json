@@ -1,0 +1,8 @@
+{
+ "zone": "us-east1-d",
+ "accelerator": "v6e-1",
+ "tpu_billed_window_s": 551,
+ "price_per_hr": 0.604,
+ "est_usd": 0.0924,
+ "price_basis": "sci-fi Billing Catalog Spot rate, estimated not billing-verified"
+}

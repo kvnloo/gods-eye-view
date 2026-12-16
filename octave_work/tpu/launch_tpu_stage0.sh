@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage-0 Cloud TPU canary: v5litepod-4 (4x TPU v5e) in us-south1-a, spot, <=60 min, <=$2.
+# Stage-0 Cloud TPU canary: ordered approved-US Spot TPU fallback list, <=60 min, <=$5.
 #
 #   octave_work/tpu/launch_tpu_stage0.sh            # live run
 #   octave_work/tpu/launch_tpu_stage0.sh --dry-run  # build + print the plan, create nothing
@@ -7,30 +7,45 @@
 # Flow (no SSH needed): the host uploads a code+data bundle to GCS. The guest startup-script arms
 # `shutdown -h +60`, installs jax[tpu], proves jax.devices(), runs HUM-15 (2A) and USACiv/LOD (2C),
 # uploads results + a DONE marker and halts. The host polls GCS, downloads into
-# octave_work/tpu/results/, and its EXIT trap deletes the TPU unconditionally.
+# octave_work/tpu/results/, and its EXIT trap deletes the TPU unconditionally in every zone tried.
 #
-# Safety: this script only ever creates, describes or deletes the single TPU named $TPU_NAME.
-# It never lists-and-acts on other VMs/TPUs, never touches Cloud NAT, and never uses another zone.
+# Safety: this script only ever creates, describes or deletes the single TPU named $TPU_NAME, only in the
+# allow-listed zones below, only as --spot. It never lists-and-acts on other VMs/TPUs, never touches
+# Cloud NAT. Banned: europe-west4-*, us-east5-*, us-west4-* (sci-fi AB-03 trap zones) and on-demand.
 set -euo pipefail
 
 PROJECT="kraj-gpu-credits"
-ZONE="us-south1-a"
-TPU_NAME="gev-opt-s0-tpu-v5e4"
-ACCEL="v5litepod-4"
-RUNTIME="v2-alpha-tpuv5-lite"
-PRICE_PER_HR="1.508"
+TPU_NAME="gev-opt-s0-tpu"
+# zone|accelerator|runtime|chips|USD per chip-hr (Spot, sci-fi BENCHMARK_IAC.md live Billing Catalog 2026-12-15).
+# Tried in order; first Spot capacity wins. Zones are the sci-fi preflight allow-list
+# (us-central1-a, us-east1-d, us-south1-a); us-west4-a / us-central1-b are refused by that preflight.
+CANDIDATES=(
+  "us-south1-a|v6e-4|v2-alpha-tpuv6e|4|0.460"
+  "us-east1-d|v6e-4|v2-alpha-tpuv6e|4|0.604"
+  "us-central1-a|v5litepod-4|v2-alpha-tpuv5-lite|4|0.377"
+  "us-south1-a|v5litepod-1|v2-alpha-tpuv5-lite|1|0.831"
+  "us-east1-d|v6e-1|v2-alpha-tpuv6e|1|0.604"
+  "us-central1-a|v5litepod-1|v2-alpha-tpuv5-lite|1|0.377"
+)
 HARD_CAP_MIN=60
 POLL_DEADLINE_MIN=55
+BUDGET_USD="5.00"
 BUCKET="gs://kraj-gpu-credits-phase0"
-XLA_CACHE="${BUCKET}/xla-cache/gev-opt-v5e4"
+XLA_CACHE="${BUCKET}/xla-cache"
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_URI="${BUCKET}/gev-opt/tpu-stage0/${RUN_ID}"
+ONLY="${ONLY_CANDIDATE:-}"   # optional "zone|accel" filter, e.g. ONLY_CANDIDATE=us-east1-d|v6e-4
 
 DRY_RUN=0
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=1
 
-case "$ZONE" in us-south1-a) ;; *) echo "refusing zone $ZONE" >&2; exit 2 ;; esac
 case "$TPU_NAME" in gev-opt-*) ;; *) echo "refusing TPU name $TPU_NAME" >&2; exit 2 ;; esac
+for c in "${CANDIDATES[@]}"; do
+  IFS='|' read -r z a _ _ pr <<<"$c"
+  case "$z" in us-south1-a|us-east1-d|us-central1-a) ;; *) echo "refusing zone $z" >&2; exit 2 ;; esac
+  case "$a" in v6e-1|v6e-4|v5litepod-1|v5litepod-4) ;; *) echo "refusing accelerator $a" >&2; exit 2 ;; esac
+  python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) * 4 * 1.0 <= 5.0 else 1)' "$pr" || { echo "price cap fail $c" >&2; exit 2; }
+done
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RESULTS="${HERE}/results"
@@ -87,7 +102,7 @@ fi
 echo "install_s=$(( $(date +%s) - T0 ))" > "$W/out/phase_times.txt"
 export JAX_COMPILATION_CACHE_DIR="$W/xla" JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECS=0
 "$PY" -c 'import jax, json; d = jax.devices(); print(d); json.dump({"devices": [str(x) for x in d], "device_kind": d[0].device_kind, "backend": jax.default_backend(), "count": len(d), "jax": jax.__version__}, open("out/devices.json", "w"), indent=1)'
-"$PY" -c 'import json, sys; d = json.load(open("out/devices.json")); sys.exit(0 if d["backend"] == "tpu" and d["count"] == 4 else 7)'
+"$PY" -c 'import json, sys; d = json.load(open("out/devices.json")); sys.exit(0 if d["backend"] == "tpu" and d["count"] == __CHIPS__ else 7)'
 T1=$(date +%s)
 "$PY" hum15_relief_jax.py --out-dir out
 echo "hum15_s=$(( $(date +%s) - T1 ))" >> "$W/out/phase_times.txt"
@@ -95,49 +110,66 @@ T2=$(date +%s)
 "$PY" usaciv_lod_jax.py --cache-dir .cache --out-dir out
 echo "usaciv_lod_s=$(( $(date +%s) - T2 ))" >> "$W/out/phase_times.txt"
 GUEST
-sed -i.bak -e "s#__RUN_URI__#${RUN_URI}#" -e "s#__XLA_CACHE__#${XLA_CACHE}#" "$WORK/startup.sh"
 
-CREATE=(gcloud compute tpus tpu-vm create "$TPU_NAME" --project="$PROJECT" --zone="$ZONE"
-  --accelerator-type="$ACCEL" --version="$RUNTIME" --spot --internal-ips
-  --scopes=https://www.googleapis.com/auth/cloud-platform
-  --labels=sprint=gev-opt,owner=kvnloo,budget-cap=500,ttl-min=${HARD_CAP_MIN}
-  --metadata-from-file=startup-script="$WORK/startup.sh")
+render_startup() { # $1 = chips
+  sed -e "s#__RUN_URI__#${RUN_URI}#" -e "s#__XLA_CACHE__#${XLA_CACHE}#" -e "s#__CHIPS__#$1#" "$WORK/startup.tmpl" >"$WORK/startup.sh"
+}
+mv "$WORK/startup.sh" "$WORK/startup.tmpl"
+
+create_cmd() { # zone accel runtime
+  CREATE=(gcloud compute tpus tpu-vm create "$TPU_NAME" --project="$PROJECT" --zone="$1"
+    --accelerator-type="$2" --version="$3" --spot --internal-ips
+    --scopes=https://www.googleapis.com/auth/cloud-platform
+    --labels=sprint=gev-opt,owner=kvnloo,budget-cap=500,ttl-min=${HARD_CAP_MIN}
+    --metadata-from-file=startup-script="$WORK/startup.sh")
+}
 
 if (( DRY_RUN )); then
   log "DRY RUN: bundle $(du -h "$WORK/bundle.tgz" | cut -f1), run uri $RUN_URI"
-  printf '%q ' "${CREATE[@]}"; echo
-  bash -n "$WORK/startup.sh" && log "guest script syntax ok"
+  for c in "${CANDIDATES[@]}"; do
+    IFS='|' read -r z a rt chips pr <<<"$c"
+    render_startup "$chips"; create_cmd "$z" "$a" "$rt"
+    bash -n "$WORK/startup.sh" || exit 1
+    printf '%s  ~$%.3f/hr  ' "$c" "$(python3 -c 'import sys; print(float(sys.argv[1])*int(sys.argv[2]))' "$pr" "$chips")"
+    printf '%q ' "${CREATE[@]}"; echo
+  done
+  log "guest script syntax ok"
   rm -rf "$WORK"
   exit 0
 fi
 
 # ---- live -------------------------------------------------------------------------------------
-if gcloud compute tpus tpu-vm describe "$TPU_NAME" --project="$PROJECT" --zone="$ZONE" >/dev/null 2>&1; then
-  echo "$TPU_NAME already exists; refusing to reuse it" >&2; exit 4
-fi
-
-CREATED_AT=""
+TRIED_ZONES=()   # zones where THIS script ran a create (pre-checked clean) -> delete $TPU_NAME there on exit
+ACTIVE_ZONE=""; ACTIVE_ACCEL=""; ACTIVE_PRICE_HR=""; CREATED_AT=""
+tpu_delete() { gcloud compute tpus tpu-vm delete "$TPU_NAME" --project="$PROJECT" --zone="$1" --quiet >/dev/null 2>&1; }
 cleanup() {
   rc=$?
   set +e
-  log "cleanup: deleting $TPU_NAME (unconditional)"
-  gcloud compute tpus tpu-vm delete "$TPU_NAME" --project="$PROJECT" --zone="$ZONE" --quiet >/dev/null 2>&1
-  for _ in 1 2 3 4 5 6; do
-    gcloud compute tpus tpu-vm describe "$TPU_NAME" --project="$PROJECT" --zone="$ZONE" >/dev/null 2>&1 || break
-    sleep 20
-    gcloud compute tpus tpu-vm delete "$TPU_NAME" --project="$PROJECT" --zone="$ZONE" --quiet >/dev/null 2>&1
+  for z in "${TRIED_ZONES[@]:-}"; do
+    [[ -n "$z" ]] || continue
+    log "cleanup: deleting $TPU_NAME in $z (unconditional)"
+    tpu_delete "$z"
+    for _ in 1 2 3 4 5 6; do
+      gcloud compute tpus tpu-vm describe "$TPU_NAME" --project="$PROJECT" --zone="$z" >/dev/null 2>&1 || break
+      sleep 20; tpu_delete "$z"
+    done
   done
   if [[ -n "$CREATED_AT" ]]; then
     secs=$(( $(date +%s) - CREATED_AT ))
-    python3 - "$secs" "$PRICE_PER_HR" "$RESULTS/spend.json" <<'PY'
+    python3 - "$secs" "$ACTIVE_PRICE_HR" "$ACTIVE_ZONE" "$ACTIVE_ACCEL" "$RESULTS/spend.json" <<'PY'
 import json, sys
 s, p = int(sys.argv[1]), float(sys.argv[2])
-json.dump({"tpu_billed_window_s": s, "price_per_hr": p, "est_usd": round(s / 3600 * p, 4)}, open(sys.argv[3], "w"), indent=1)
+json.dump({"zone": sys.argv[3], "accelerator": sys.argv[4], "tpu_billed_window_s": s, "price_per_hr": p,
+           "est_usd": round(s / 3600 * p, 4), "price_basis": "sci-fi Billing Catalog Spot rate, estimated not billing-verified"},
+          open(sys.argv[5], "w"), indent=1)
 print(f"spend: {s}s x ${p}/hr = ${s / 3600 * p:.3f}")
 PY
   fi
-  left="$(gcloud compute tpus tpu-vm list --project="$PROJECT" --zone="$ZONE" --filter='name~^gev-opt-' --format='value(name)' 2>/dev/null | wc -l | tr -d ' ')"
-  log "gev-opt-* TPUs left in $ZONE: $left"
+  for z in "${TRIED_ZONES[@]:-}"; do
+    [[ -n "$z" ]] || continue
+    left="$(gcloud compute tpus tpu-vm list --project="$PROJECT" --zone="$z" --filter='name~^gev-opt-' --format='value(name)' 2>/dev/null | wc -l | tr -d ' ')"
+    log "gev-opt-* TPUs left in $z: $left"
+  done
   rm -rf "$WORK"
   exit "$rc"
 }
@@ -145,27 +177,47 @@ trap cleanup EXIT INT TERM HUP
 
 mkdir -p "$RESULTS"
 gcloud storage cp "$WORK/bundle.tgz" "$RUN_URI/bundle.tgz" --quiet
-log "creating $TPU_NAME ($ACCEL, spot) in $ZONE; run $RUN_URI"
-# Spot capacity in us-south1-a comes and goes; retry the same name/zone only (never another zone).
-CREATE_ATTEMPTS="${CREATE_ATTEMPTS:-12}"
-CREATE_BACKOFF_S="${CREATE_BACKOFF_S:-150}"
-for attempt in $(seq 1 "$CREATE_ATTEMPTS"); do
-  CREATED_AT=$(date +%s)
-  if "${CREATE[@]}" --quiet 2>"$WORK/create.err"; then break; fi
-  cat "$WORK/create.err" >&2
-  grep -qiE 'no more capacity|resource_exhausted|stockout|code": 8' "$WORK/create.err" || exit 5
-  gcloud compute tpus tpu-vm delete "$TPU_NAME" --project="$PROJECT" --zone="$ZONE" --quiet >/dev/null 2>&1 || true
-  (( attempt == CREATE_ATTEMPTS )) && { log "no spot capacity after $attempt attempts"; exit 6; }
-  log "capacity miss $attempt/$CREATE_ATTEMPTS; retrying in ${CREATE_BACKOFF_S}s"
-  sleep "$CREATE_BACKOFF_S"
-done
-log "created after $(( $(date +%s) - CREATED_AT ))s (attempt $attempt); polling for DONE"
 
-deadline=$(( CREATED_AT + POLL_DEADLINE_MIN * 60 ))
+CREATE_ATTEMPTS="${CREATE_ATTEMPTS:-2}"      # per candidate
+CREATE_BACKOFF_S="${CREATE_BACKOFF_S:-45}"
+for c in "${CANDIDATES[@]}"; do
+  IFS='|' read -r ZONE ACCEL RUNTIME CHIPS PRICE <<<"$c"
+  [[ -z "$ONLY" || "$ONLY" == "$ZONE|$ACCEL" ]] || continue
+  if gcloud compute tpus tpu-vm describe "$TPU_NAME" --project="$PROJECT" --zone="$ZONE" >/dev/null 2>&1; then
+    log "$TPU_NAME already exists in $ZONE; skipping candidate (never reuse/delete)"; continue
+  fi
+  [[ " ${TRIED_ZONES[*]:-} " == *" $ZONE "* ]] || TRIED_ZONES+=("$ZONE")
+  render_startup "$CHIPS"; create_cmd "$ZONE" "$ACCEL" "$RUNTIME"
+  ok=0
+  for attempt in $(seq 1 "$CREATE_ATTEMPTS"); do
+    log "creating $TPU_NAME ($ACCEL spot) in $ZONE attempt $attempt/$CREATE_ATTEMPTS; run $RUN_URI"
+    CREATED_AT=$(date +%s)
+    if "${CREATE[@]}" --quiet 2>"$WORK/create.err"; then ok=1; break; fi
+    tail -n 6 "$WORK/create.err" >&2
+    tpu_delete "$ZONE" || true
+    grep -qiE 'no more capacity|resource_exhausted|stockout|code": 8|does not have enough resources|quota' "$WORK/create.err" || { log "non-capacity error; next candidate"; break; }
+    (( attempt < CREATE_ATTEMPTS )) && sleep "$CREATE_BACKOFF_S"
+  done
+  (( ok )) && break
+  CREATED_AT=""
+done
+[[ -n "$CREATED_AT" ]] || { log "no approved Spot candidate had capacity"; exit 6; }
+ACTIVE_PRICE_HR="$(python3 -c 'import sys; print(round(float(sys.argv[1])*int(sys.argv[2]),4))' "$PRICE" "$CHIPS")"
+ACTIVE_ZONE="$ZONE"; ACTIVE_ACCEL="$ACCEL"
+log "created $ACCEL in $ZONE after ${attempt} attempt(s) (~\$${ACTIVE_PRICE_HR}/hr); polling for DONE"
+
+deadline=$(( CREATED_AT + POLL_DEADLINE_MIN * 60 )); miss=0
 while :; do
   if gcloud storage ls "$RUN_URI/DONE.json" >/dev/null 2>&1; then log "DONE marker present"; break; fi
-  state="$(gcloud compute tpus tpu-vm describe "$TPU_NAME" --project="$PROJECT" --zone="$ZONE" --format='value(state)' 2>/dev/null || echo GONE)"
-  case "$state" in PREEMPTED|TERMINATED|GONE) log "TPU state $state before DONE"; break ;; esac
+  if state="$(gcloud compute tpus tpu-vm describe "$TPU_NAME" --project="$PROJECT" --zone="$ZONE" --format='value(state)' 2>"$WORK/describe.err")"; then
+    miss=0
+    case "$state" in PREEMPTED|TERMINATED) log "TPU state $state before DONE"; break ;; esac
+  elif grep -qiE 'not found|404' "$WORK/describe.err"; then
+    miss=$((miss + 1)); log "describe says NOT_FOUND ($miss/3)"
+    (( miss >= 3 )) && { log "TPU gone before DONE"; break; }
+  else
+    log "transient describe error (ignored): $(head -c 160 "$WORK/describe.err" | tr '\n' ' ')"
+  fi
   (( $(date +%s) > deadline )) && { log "poll deadline hit"; break; }
   sleep 30
 done

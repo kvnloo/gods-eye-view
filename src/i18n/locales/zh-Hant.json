@@ -2042,7 +2042,6 @@
   "Gondola": "纜車",
   "Good": "良好",
   "Google 3D tiles unavailable — check the key's API restrictions, quota, or network": "Google 3D 瓦片不可用——請檢查密鑰的 API 限制、配額或網絡",
-  "Google 3D Tiles unavailable ({detail}). Loading the keyless globe...": "Google 3D Tiles 不可用（{detail}）。正在加載免密鑰地球…",
   "Google refused GOOGLE_MAPS_API_KEY for Street View — check that the Maps JavaScript API is enabled for it and this site is an allowed referrer": "Google 拒絕了用於街景的 GOOGLE_MAPS_API_KEY——請確認已為該密鑰啟用 Maps JavaScript API，且本站點在允許的引薦來源（referrer）中",
   "Google Street View": "Google 街景",
   "GOOGLE STREET VIEW": "Google 街景",

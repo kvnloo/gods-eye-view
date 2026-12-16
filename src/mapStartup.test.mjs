@@ -86,6 +86,7 @@ async function standaloneStartup(Cesium, credentials, fetchImpl) {
     loadDefaultRenderer: () => null,
     // The tool modules' chunks; the scene below needs none.
     preloadStandaloneTools: () => Promise.resolve(),
+    startStandalonePhaseLoads() {},
     // The real scene forwards these credentials to this same loader.
     createStandaloneScene: async (options) => ({
       ...(await loadPhotorealisticTileset(Cesium, options)),

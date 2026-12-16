@@ -19,7 +19,11 @@ import {
   headlessCamera,
   withVirtualClock,
 } from './cameraGoldens.js';
-import { createCesiumCamera, createPointsVisibility } from './camera.js';
+import {
+  createCesiumCamera,
+  createPointsVisibility,
+  installNonMutatingHprGetters,
+} from './camera.js';
 import { createCesiumPorts } from './ports.js';
 import { bindRenderer, cameraOf } from '../rendererOf.js';
 
@@ -664,4 +668,41 @@ test('followFrame is there only with its capability', () => {
   assert.equal(make(new Set()).followFrame, undefined);
   assert.equal(typeof make(new Set(['followFrame'])).followFrame, 'function');
   assert.equal(typeof make(undefined).followFrame, 'function');
+});
+
+test('installNonMutatingHprGetters matches Cesium HPR without drifting camera.up', () => {
+  const scene = {
+    mode: Cesium.SceneMode.SCENE3D,
+    ellipsoid: Cesium.Ellipsoid.WGS84,
+    mapProjection: new Cesium.GeographicProjection(Cesium.Ellipsoid.WGS84),
+    drawingBufferWidth: 1920,
+    drawingBufferHeight: 1080,
+    pixelRatio: 1,
+  };
+  const cam = new Cesium.Camera(scene);
+  cam.setView({
+    destination: Cesium.Cartesian3.fromDegrees(-122.3937, 37.7955, 250),
+    orientation: {
+      heading: 0.43,
+      pitch: Cesium.Math.toRadians(-35),
+      roll: 0.07,
+    },
+  });
+  const nativeH = cam.heading;
+  const nativeP = cam.pitch;
+  const nativeR = cam.roll;
+  installNonMutatingHprGetters(scene, cam);
+  const pos0 = Cesium.Cartesian3.clone(cam.position);
+  const dir0 = Cesium.Cartesian3.clone(cam.direction);
+  const up0 = Cesium.Cartesian3.clone(cam.up);
+  const right0 = Cesium.Cartesian3.clone(cam.right);
+  for (let i = 0; i < 500; i++) {
+    assert.ok(Math.abs(cam.heading - nativeH) < 1e-12);
+    assert.ok(Math.abs(cam.pitch - nativeP) < 1e-12);
+    assert.ok(Math.abs(cam.roll - nativeR) < 1e-12);
+  }
+  assert.equal(Cesium.Cartesian3.equals(cam.position, pos0), true);
+  assert.equal(Cesium.Cartesian3.equals(cam.direction, dir0), true);
+  assert.equal(Cesium.Cartesian3.equals(cam.up, up0), true);
+  assert.equal(Cesium.Cartesian3.equals(cam.right, right0), true);
 });

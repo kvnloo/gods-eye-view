@@ -1,0 +1,6990 @@
+{
+  "ts_utc": "2026-12-16T10:58:04Z",
+  "kind": "gev-opt-8k-ab",
+  "mode": "gpu",
+  "vm_name": "gev-opt-s1-8k-abba8b",
+  "zone": "us-east1-d",
+  "machine_type": "g2-standard-8",
+  "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+  "node_version": "v24.14.1",
+  "nvidia_smi": {
+    "gpu_name": "NVIDIA L4",
+    "driver_version": "580.196.07",
+    "vram_mib": 23034
+  },
+  "webgl_probe": {
+    "angle": "vulkan",
+    "extra": [
+      "--enable-gpu",
+      "--ignore-gpu-blocklist",
+      "--enable-features=Vulkan",
+      "--use-vulkan=native",
+      "--disable-gpu-sandbox"
+    ],
+    "ok": true,
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  },
+  "n_per_arm": 8,
+  "design": "ABBA",
+  "arms": {
+    "8k": {
+      "A": [
+        {
+          "idx": 0,
+          "result": {
+            "label": "A0",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 791,
+                "first_tile_ms": 3568.2,
+                "first_leaf_ms": 4383.3,
+                "root_to_first_tile_ms": 2777.2,
+                "root_to_first_leaf_ms": 3592.3,
+                "settled_ms": 9877,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 148,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [],
+                "parked_trace": [],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 283.3,
+                "orbit_p95_ms": 450,
+                "orbit_frames": 14,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 320,
+                "input_latency_p95_ms": 592,
+                "input_latency_max_ms": 592
+              }
+            ]
+          }
+        },
+        {
+          "idx": 1,
+          "result": {
+            "label": "A1",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 795.5,
+                "first_tile_ms": 3404.8,
+                "first_leaf_ms": 4247,
+                "root_to_first_tile_ms": 2609.2,
+                "root_to_first_leaf_ms": 3451.5,
+                "settled_ms": 9369.3,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 148,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [],
+                "parked_trace": [],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 299.9,
+                "orbit_p95_ms": 350,
+                "orbit_frames": 14,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 344,
+                "input_latency_p95_ms": 608,
+                "input_latency_max_ms": 608
+              }
+            ]
+          }
+        },
+        {
+          "idx": 2,
+          "result": {
+            "label": "A2",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 780.5,
+                "first_tile_ms": 3444.3,
+                "first_leaf_ms": 4317.7,
+                "root_to_first_tile_ms": 2663.8,
+                "root_to_first_leaf_ms": 3537.2,
+                "settled_ms": 9370.5,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 148,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [],
+                "parked_trace": [],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 283.3,
+                "orbit_p95_ms": 333.3,
+                "orbit_frames": 14,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 368,
+                "input_latency_p95_ms": 592,
+                "input_latency_max_ms": 592
+              }
+            ]
+          }
+        },
+        {
+          "idx": 3,
+          "result": {
+            "label": "A3",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 787,
+                "first_tile_ms": 3632.2,
+                "first_leaf_ms": 4438.6,
+                "root_to_first_tile_ms": 2845.2,
+                "root_to_first_leaf_ms": 3651.6,
+                "settled_ms": 9628.4,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 148,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [],
+                "parked_trace": [],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 283.4,
+                "orbit_p95_ms": 366.6,
+                "orbit_frames": 14,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 328,
+                "input_latency_p95_ms": 600,
+                "input_latency_max_ms": 600
+              }
+            ]
+          }
+        },
+        {
+          "idx": 4,
+          "result": {
+            "label": "A4",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 799.7,
+                "first_tile_ms": 3564.5,
+                "first_leaf_ms": 4376.4,
+                "root_to_first_tile_ms": 2764.8,
+                "root_to_first_leaf_ms": 3576.7,
+                "settled_ms": 9630.1,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 130,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [],
+                "parked_trace": [],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 283.3,
+                "orbit_p95_ms": 366.6,
+                "orbit_frames": 14,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 328,
+                "input_latency_p95_ms": 608,
+                "input_latency_max_ms": 608
+              }
+            ]
+          }
+        },
+        {
+          "idx": 5,
+          "result": {
+            "label": "A5",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 801.2,
+                "first_tile_ms": 3437.3,
+                "first_leaf_ms": 4315.6,
+                "root_to_first_tile_ms": 2636,
+                "root_to_first_leaf_ms": 3514.4,
+                "settled_ms": 9385,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 148,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [],
+                "parked_trace": [],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 283.3,
+                "orbit_p95_ms": 333.3,
+                "orbit_frames": 14,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 344,
+                "input_latency_p95_ms": 600,
+                "input_latency_max_ms": 600
+              }
+            ]
+          }
+        },
+        {
+          "idx": 6,
+          "result": {
+            "label": "A6",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 838.7,
+                "first_tile_ms": 3626.1,
+                "first_leaf_ms": 4445.1,
+                "root_to_first_tile_ms": 2787.4,
+                "root_to_first_leaf_ms": 3606.4,
+                "settled_ms": 9669,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 131,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [],
+                "parked_trace": [],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 299.9,
+                "orbit_p95_ms": 349.9,
+                "orbit_frames": 14,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 336,
+                "input_latency_p95_ms": 616,
+                "input_latency_max_ms": 616
+              }
+            ]
+          }
+        },
+        {
+          "idx": 7,
+          "result": {
+            "label": "A7",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 794.8,
+                "first_tile_ms": 3547.6,
+                "first_leaf_ms": 4365.6,
+                "root_to_first_tile_ms": 2752.7,
+                "root_to_first_leaf_ms": 3570.8,
+                "settled_ms": 9636.4,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 150,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [],
+                "parked_trace": [],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 283.3,
+                "orbit_p95_ms": 333.3,
+                "orbit_frames": 15,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 328,
+                "input_latency_p95_ms": 584,
+                "input_latency_max_ms": 584
+              }
+            ]
+          }
+        }
+      ],
+      "B": [
+        {
+          "idx": 0,
+          "result": {
+            "label": "B0",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 787,
+                "first_tile_ms": 3552.4,
+                "first_leaf_ms": 4384.4,
+                "root_to_first_tile_ms": 2765.4,
+                "root_to_first_leaf_ms": 3597.4,
+                "settled_ms": 9622.6,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 152,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [
+                  [
+                    "frame",
+                    13992,
+                    11,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "change",
+                    14278,
+                    1
+                  ],
+                  [
+                    "engage",
+                    14278,
+                    33177600
+                  ],
+                  [
+                    "frame",
+                    14311,
+                    21,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14452,
+                    32,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14554,
+                    19,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14633,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14694,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14756,
+                    20,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14820,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14880,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14936,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14998,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15052,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15108,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15159,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15213,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15263,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15314,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15362,
+                    32,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15444,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15497,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15551,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15601,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15653,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15705,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15758,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15813,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15871,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15923,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15979,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16032,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16107,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16160,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16222,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16277,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16339,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16396,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16457,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16517,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16578,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16632,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16692,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16746,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16806,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16865,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16925,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16979,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17036,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17090,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17144,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17198,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17252,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17305,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17359,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17413,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17469,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17522,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17578,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17632,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17687,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17740,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17801,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17861,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17915,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17970,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18025,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18081,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18134,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18188,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "parked_trace": [
+                  [
+                    "frame",
+                    19159,
+                    6,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19213,
+                    6,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19267,
+                    8,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19349,
+                    5,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 50.1,
+                "orbit_p95_ms": 66.8,
+                "orbit_frames": 70,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 360,
+                "input_latency_p95_ms": 440,
+                "input_latency_max_ms": 440
+              }
+            ]
+          }
+        },
+        {
+          "idx": 1,
+          "result": {
+            "label": "B1",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 779.3,
+                "first_tile_ms": 3532.8,
+                "first_leaf_ms": 4383.1,
+                "root_to_first_tile_ms": 2753.5,
+                "root_to_first_leaf_ms": 3603.8,
+                "settled_ms": 9611.2,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 147,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [
+                  [
+                    "frame",
+                    11984,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12055,
+                    25,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12159,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12219,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12301,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12372,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12443,
+                    30,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12526,
+                    17,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12604,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12678,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12748,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12815,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12879,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12939,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12997,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13056,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13118,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13186,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13256,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13324,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13395,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13463,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13558,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13631,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13703,
+                    15,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13775,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13847,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13918,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13986,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14052,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14114,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14175,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14234,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14292,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14349,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14407,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14466,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14524,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14583,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14642,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14701,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14758,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14819,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14878,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14936,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14995,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15053,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15112,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15168,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15225,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15285,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15346,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15402,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15467,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15527,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15590,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15648,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15709,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15766,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15826,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15883,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15943,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15998,
+                    32,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16116,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16173,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16228,
+                    5,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16287,
+                    5,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16342,
+                    8,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16442,
+                    5,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "change",
+                    16447,
+                    4
+                  ]
+                ],
+                "parked_trace": [
+                  [
+                    "frame",
+                    23180,
+                    4,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    23454,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    23805,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    24090,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 66.6,
+                "orbit_p95_ms": 83.3,
+                "orbit_frames": 62,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 128,
+                "input_latency_p95_ms": 200,
+                "input_latency_max_ms": 200
+              }
+            ]
+          }
+        },
+        {
+          "idx": 2,
+          "result": {
+            "label": "B2",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 806.3,
+                "first_tile_ms": 3572.3,
+                "first_leaf_ms": 4365.5,
+                "root_to_first_tile_ms": 2766,
+                "root_to_first_leaf_ms": 3559.2,
+                "settled_ms": 9372.3,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 148,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [
+                  [
+                    "frame",
+                    13458,
+                    23,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13573,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13646,
+                    17,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13717,
+                    15,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13794,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13856,
+                    26,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13939,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13998,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14064,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14124,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14184,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14241,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14298,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14350,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14405,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14457,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14510,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14560,
+                    31,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14648,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14707,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14770,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14829,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14888,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14948,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15011,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15072,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15134,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15194,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15260,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15326,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15416,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15489,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15563,
+                    17,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15637,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15706,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15775,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15847,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15914,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15978,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16041,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16102,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16163,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16222,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16281,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16341,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16399,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16458,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16515,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16575,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16634,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16692,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16752,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16811,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16870,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16927,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16985,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17046,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17105,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17163,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17221,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17279,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17342,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17404,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17466,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17524,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17583,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17640,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17697,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17787,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17846,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "parked_trace": [
+                  [
+                    "frame",
+                    24911,
+                    7,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    25206,
+                    4,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    25481,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    25854,
+                    7,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 66.6,
+                "orbit_p95_ms": 83.3,
+                "orbit_frames": 63,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 184,
+                "input_latency_p95_ms": 208,
+                "input_latency_max_ms": 208
+              }
+            ]
+          }
+        },
+        {
+          "idx": 3,
+          "result": {
+            "label": "B3",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 789.6,
+                "first_tile_ms": 3557.1,
+                "first_leaf_ms": 4399.4,
+                "root_to_first_tile_ms": 2767.5,
+                "root_to_first_leaf_ms": 3609.8,
+                "settled_ms": 9629.9,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 147,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [
+                  [
+                    "frame",
+                    16227,
+                    10,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "change",
+                    16503,
+                    1
+                  ],
+                  [
+                    "engage",
+                    16503,
+                    33177600
+                  ],
+                  [
+                    "frame",
+                    16557,
+                    17,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16686,
+                    30,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16783,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16863,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16924,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16990,
+                    20,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17057,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17121,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17180,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17236,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17292,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17349,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17404,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17457,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17508,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17562,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17611,
+                    30,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17691,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17746,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17805,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17859,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17913,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17965,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18020,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18074,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18132,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18187,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18247,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18302,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18381,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18437,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18498,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18553,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18617,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18675,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18742,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18805,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18873,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18941,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19013,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19077,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19145,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19205,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19264,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19321,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19378,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19438,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19496,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19554,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19612,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19671,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19729,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19786,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19845,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19903,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    19961,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20019,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20077,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20136,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20192,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20249,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20307,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20367,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20424,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20483,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20543,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    20607,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "parked_trace": [
+                  [
+                    "frame",
+                    27900,
+                    4,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    28167,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    28514,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    28797,
+                    6,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 66.6,
+                "orbit_p95_ms": 133.2,
+                "orbit_frames": 60,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 376,
+                "input_latency_p95_ms": 448,
+                "input_latency_max_ms": 448
+              }
+            ]
+          }
+        },
+        {
+          "idx": 4,
+          "result": {
+            "label": "B4",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 821.6,
+                "first_tile_ms": 3450.8,
+                "first_leaf_ms": 4336.5,
+                "root_to_first_tile_ms": 2629.2,
+                "root_to_first_leaf_ms": 3514.8,
+                "settled_ms": 9389.1,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 150,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [
+                  [
+                    "frame",
+                    13905,
+                    6,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13973,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14038,
+                    17,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14112,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14189,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14249,
+                    18,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14319,
+                    19,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14387,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14455,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14514,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14570,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14628,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14689,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14745,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14800,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14850,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14903,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14952,
+                    33,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15034,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15087,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15143,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15199,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15257,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15311,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15369,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15423,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15488,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15546,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15610,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15673,
+                    15,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15761,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15834,
+                    20,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15915,
+                    15,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15986,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16054,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16122,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16191,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16254,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16315,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16375,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16433,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16491,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16549,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16607,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16665,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16724,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16781,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16839,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16897,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16953,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17012,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17071,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17127,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17186,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17244,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17304,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17360,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17417,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17479,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17538,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17595,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17654,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17716,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17779,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17851,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17917,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17974,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18030,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18113,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18173,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "parked_trace": [
+                  [
+                    "frame",
+                    25135,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    25410,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    25763,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    26065,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 66.6,
+                "orbit_p95_ms": 83.3,
+                "orbit_frames": 65,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 144,
+                "input_latency_p95_ms": 152,
+                "input_latency_max_ms": 152
+              }
+            ]
+          }
+        },
+        {
+          "idx": 5,
+          "result": {
+            "label": "B5",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 813.1,
+                "first_tile_ms": 3558.3,
+                "first_leaf_ms": 4528.2,
+                "root_to_first_tile_ms": 2745.2,
+                "root_to_first_leaf_ms": 3715.1,
+                "settled_ms": 9384.6,
+                "boot_requests": 136,
+                "boot_glb": 99,
+                "boot_leaf_glb": 84,
+                "boot_kb": 4360,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 84
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 154,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [
+                  [
+                    "frame",
+                    12290,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12383,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12452,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12520,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12593,
+                    23,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12669,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12748,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12820,
+                    21,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12899,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    12965,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13032,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13089,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13144,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13201,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13262,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13318,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13378,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13432,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13491,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13547,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13609,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13664,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13726,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13783,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13868,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13930,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14000,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14065,
+                    15,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14132,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14196,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14259,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14330,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14396,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14460,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14523,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14583,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14643,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14704,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14764,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14824,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14884,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14942,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15000,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15057,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15115,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15174,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15231,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15290,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15348,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15408,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15465,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15524,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15584,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15644,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15700,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15759,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15817,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15881,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15939,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15998,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16054,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16114,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16170,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16229,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16285,
+                    33,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16402,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16459,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16516,
+                    6,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16572,
+                    6,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16627,
+                    8,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "parked_trace": [
+                  [
+                    "frame",
+                    18786,
+                    5,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18870,
+                    6,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18923,
+                    7,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18979,
+                    7,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 66.6,
+                "orbit_p95_ms": 83.3,
+                "orbit_frames": 65,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 152,
+                "input_latency_p95_ms": 192,
+                "input_latency_max_ms": 192
+              }
+            ]
+          }
+        },
+        {
+          "idx": 6,
+          "result": {
+            "label": "B6",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 797.3,
+                "first_tile_ms": 3410.1,
+                "first_leaf_ms": 4377.8,
+                "root_to_first_tile_ms": 2612.8,
+                "root_to_first_leaf_ms": 3580.5,
+                "settled_ms": 9630.2,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 150,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [
+                  [
+                    "frame",
+                    13774,
+                    6,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13843,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13910,
+                    15,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13982,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14058,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14119,
+                    17,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14189,
+                    20,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14257,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14327,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14388,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14445,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14500,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14556,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14611,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14664,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14716,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14766,
+                    31,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14846,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14898,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14953,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15008,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15065,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15118,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15176,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15230,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15290,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15343,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15405,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15468,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15556,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15630,
+                    22,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15712,
+                    20,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15792,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15865,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15931,
+                    15,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16004,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16072,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16132,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16191,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16250,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16309,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16366,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16424,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16483,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16541,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16599,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16658,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16716,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16773,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16829,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16888,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16947,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17004,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17062,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17120,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17180,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17237,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17294,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17354,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17414,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17473,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17530,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17587,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17650,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17712,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17772,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17835,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17895,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17953,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    18009,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "parked_trace": [
+                  [
+                    "frame",
+                    24859,
+                    8,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    25154,
+                    4,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    25442,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    25728,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 66.6,
+                "orbit_p95_ms": 83.3,
+                "orbit_frames": 65,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 144,
+                "input_latency_p95_ms": 152,
+                "input_latency_max_ms": 152
+              }
+            ]
+          }
+        },
+        {
+          "idx": 7,
+          "result": {
+            "label": "B7",
+            "scenario": "8k",
+            "cold_retries": 0,
+            "runs": [
+              {
+                "root_json_ms": 848.6,
+                "first_tile_ms": 3535.7,
+                "first_leaf_ms": 4412.3,
+                "root_to_first_tile_ms": 2687.2,
+                "root_to_first_leaf_ms": 3563.7,
+                "settled_ms": 9663,
+                "boot_requests": 154,
+                "boot_glb": 115,
+                "boot_leaf_glb": 100,
+                "boot_kb": 5030,
+                "glb_by_depth": {
+                  "0": 1,
+                  "1": 2,
+                  "2": 2,
+                  "3": 2,
+                  "4": 2,
+                  "5": 2,
+                  "7": 4,
+                  "9": 100
+                },
+                "peak_concurrent_boot": 18,
+                "peak_concurrent_motion": 18,
+                "motion_requests": 149,
+                "camera_height_hud": "Camera height",
+                "canvas_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "canvas_motion": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "adaptive_trace_tail": [
+                  [
+                    "frame",
+                    13364,
+                    29,
+                    false,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13487,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13566,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13632,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13709,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13770,
+                    18,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13841,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13907,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    13979,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14038,
+                    18,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14106,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14161,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14217,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14267,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14321,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14370,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14422,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14470,
+                    31,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14549,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14600,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14655,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14707,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14769,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14823,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14878,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14933,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    14992,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15046,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15107,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15166,
+                    11,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15246,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15305,
+                    15,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15375,
+                    12,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15438,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15505,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15573,
+                    16,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15642,
+                    13,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15707,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15773,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15835,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15895,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    15955,
+                    14,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16019,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16075,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16128,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16182,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16238,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16293,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16349,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16403,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16459,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16514,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16570,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16629,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16685,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16742,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16799,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16858,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16911,
+                    7,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    16967,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17026,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17087,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17149,
+                    10,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17218,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17279,
+                    8,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17346,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17403,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17460,
+                    6,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17516,
+                    5,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    17571,
+                    9,
+                    true,
+                    1920,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "parked_trace": [
+                  [
+                    "frame",
+                    24556,
+                    4,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    24856,
+                    4,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    25132,
+                    5,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ],
+                  [
+                    "frame",
+                    25500,
+                    7,
+                    false,
+                    7680,
+                    4,
+                    false,
+                    false
+                  ]
+                ],
+                "diag": "",
+                "canvas_after_idle": {
+                  "w": 7680,
+                  "h": 4320,
+                  "cssW": 1920,
+                  "cssH": 1080
+                },
+                "orbit_p50_ms": 66.6,
+                "orbit_p95_ms": 66.7,
+                "orbit_frames": 65,
+                "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+                "input_events_over_16ms": 15,
+                "input_latency_p50_ms": 200,
+                "input_latency_p95_ms": 224,
+                "input_latency_max_ms": 224
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

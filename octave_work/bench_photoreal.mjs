@@ -26,7 +26,7 @@ import puppeteer from 'puppeteer';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // ---------- args ----------
-const args = { label: 'run', dist: null, repoRoot: path.resolve(__dirname, '..'), scenario: 'desktop', runs: 1, shots: null };
+const args = { label: 'run', dist: null, repoRoot: path.resolve(__dirname, '..'), scenario: 'desktop', runs: 1, shots: null, warmup: true, maxAttempts: 3 };
 for (let i = 2; i < process.argv.length; i += 1) {
   const a = process.argv[i];
   if (a === '--label') args.label = process.argv[++i];
@@ -35,6 +35,8 @@ for (let i = 2; i < process.argv.length; i += 1) {
   else if (a === '--scenario') args.scenario = process.argv[++i];
   else if (a === '--runs') args.runs = Number(process.argv[++i]) || 1;
   else if (a === '--screenshot-dir') args.shots = path.resolve(process.argv[++i]);
+  else if (a === '--no-warmup') args.warmup = false;
+  else if (a === '--max-attempts') args.maxAttempts = Number(process.argv[++i]) || 3;
 }
 if (!args.dist) throw new Error('--dist required');
 
@@ -43,7 +45,36 @@ const SCENARIOS = {
   desktop: { viewport: { width: 1920, height: 1080, deviceScaleFactor: 1 }, preset: null },
   // A 1080p-CSS window on a 4x panel (7680x4320 device pixels), Ultra.
   '8k': { viewport: { width: 1920, height: 1080, deviceScaleFactor: 4 }, preset: 'ultra' },
+  // Potato-class laptop (4x CPU throttle) with 500 live flight entities (PERF-07/#110 & HUM-09/#146).
+  dense_field_potato: {
+    viewport: { width: 1280, height: 720, deviceScaleFactor: 1 },
+    preset: null,
+    cpuThrottle: 4,
+    entities: 500,
+    altM: 2500,
+    pitch: -45,
+    layersParam: 'v=2&l=f',
+  },
 };
+
+function syntheticFlightsPayload(count, centerLat, centerLon) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const states = [];
+  for (let i = 0; i < count; i += 1) {
+    const ring = Math.floor(i / 25) + 1;
+    const angle = ((i % 25) / 25) * Math.PI * 2 + ring * 0.27;
+    const radiusDeg = 0.015 * ring;
+    const lat = centerLat + Math.sin(angle) * radiusDeg;
+    const lon = centerLon + (Math.cos(angle) * radiusDeg) / Math.max(0.2, Math.cos((centerLat * Math.PI) / 180));
+    const icao = `a${(0x10000 + i).toString(16)}`;
+    const callsign = `GEV${String(i + 1).padStart(3, '0')} `;
+    const alt = 1500 + ((i * 237) % 10500);
+    const vel = 140 + ((i * 19) % 120);
+    const track = (i * 37) % 360;
+    states.push([icao, callsign, 'Synthetica', nowSec, nowSec, lon, lat, alt, false, vel, track, 0, null, null, null, false, 0]);
+  }
+  return Buffer.from(JSON.stringify({ time: nowSec, states }));
+}
 const scenario = SCENARIOS[args.scenario];
 if (!scenario) throw new Error(`unknown scenario ${args.scenario}`);
 
@@ -245,10 +276,19 @@ async function waitForServer(url, ms = 30000) {
 const PNG_1x1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 // ---------- one run ----------
-async function runOnce(browser, baseUrl) {
+/** Thrown when a run never streamed a tile: a cold Chromium/Vulkan start, not a measurement. */
+class ColdStartError extends Error {}
+/** No glb requested this long after root.json = a stalled cold start, ms. */
+const COLD_START_LIMIT_MS = 25000;
+
+async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   const page = await browser.newPage();
   await page.setViewport(scenario.viewport);
   const cdp = await page.createCDPSession();
+  await cdp.send('Performance.enable');
+  if (scenario.cpuThrottle > 1) {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: scenario.cpuThrottle });
+  }
   const t0 = { wall: 0 };
   const tiles = []; // {kind, depth, start, end, bytes}
   let inflight = 0;
@@ -259,6 +299,29 @@ async function runOnce(browser, baseUrl) {
     const u = new URL(ev.request.url);
     try {
       if (u.hostname === '127.0.0.1' || u.hostname === 'localhost') {
+        if (scenario.entities > 0 && u.pathname === '/api/flights') {
+          const body = syntheticFlightsPayload(scenario.entities, TARGET.lat, TARGET.lon);
+          await cdp.send('Fetch.fulfillRequest', {
+            requestId: ev.requestId,
+            responseCode: 200,
+            responseHeaders: [
+              { name: 'Content-Type', value: 'application/json' },
+              { name: 'Access-Control-Allow-Origin', value: '*' },
+            ],
+            body: body.toString('base64'),
+          });
+          return;
+        }
+        if (scenario.entities > 0 && (u.pathname === '/api/flights/track' || u.pathname === '/api/military' || u.pathname === '/api/vessels')) {
+          const empty = u.pathname === '/api/flights/track' ? '{"path":[]}' : '{"ac":[],"states":[]}';
+          await cdp.send('Fetch.fulfillRequest', {
+            requestId: ev.requestId,
+            responseCode: 200,
+            responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+            body: Buffer.from(empty).toString('base64'),
+          });
+          return;
+        }
         await cdp.send('Fetch.continueRequest', { requestId: ev.requestId });
         return;
       }
@@ -325,6 +388,28 @@ async function runOnce(browser, baseUrl) {
     }
   });
 
+  await page.evaluateOnNewDocument(() => {
+    globalThis.__gevAdaptiveTrace = [];
+    globalThis.__gevGpu = { drawFrames: 0, lastDrawTs: -1 };
+    const bumpGpu = () => {
+      const now = performance.now();
+      if (now - globalThis.__gevGpu.lastDrawTs > 4) {
+        globalThis.__gevGpu.drawFrames += 1;
+        globalThis.__gevGpu.lastDrawTs = now;
+      }
+    };
+    for (const Ctor of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+      if (!Ctor?.prototype) continue;
+      for (const fn of ['drawElements', 'drawArrays']) {
+        const orig = Ctor.prototype[fn];
+        if (!orig) continue;
+        Ctor.prototype[fn] = function (...a) {
+          bumpGpu();
+          return orig.apply(this, a);
+        };
+      }
+    }
+  });
   await page.evaluateOnNewDocument((preset) => {
     try {
       if (preset) localStorage.setItem('godsEyeView.qualityPreset', preset);
@@ -340,13 +425,19 @@ async function runOnce(browser, baseUrl) {
     } catch {}
   }, scenario.preset);
 
-  const hash = `#lat=${TARGET.lat}&lon=${TARGET.lon}&alt=${ALT_M}&heading=0&pitch=-35&map=photoreal`;
+  const altM = scenario.altM ?? ALT_M;
+  const pitch = scenario.pitch ?? -35;
+  const layerSuffix = scenario.layersParam ? `&${scenario.layersParam}` : '';
+  const hash = `#lat=${TARGET.lat}&lon=${TARGET.lon}&alt=${altM}&heading=0&pitch=${pitch}&map=photoreal${layerSuffix}`;
   t0.wall = performance.now();
   await page.goto(`${baseUrl}/${hash}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
 
   const canvasSize = () =>
     page.evaluate(() => {
-      const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      const all = [...document.querySelectorAll('canvas')];
+      const c =
+        all.find((el) => el.closest('.cesium-widget')) ||
+        all.sort((a, b) => b.width * b.height - a.width * a.height)[0];
       return c ? { w: c.width, h: c.height, cssW: c.clientWidth, cssH: c.clientHeight } : null;
     });
 
@@ -357,13 +448,22 @@ async function runOnce(browser, baseUrl) {
   let quietSince = Date.now();
   while (Date.now() < deadline) {
     await sleep(250);
+    const coldLimit = scenario.cpuThrottle > 1 ? COLD_START_LIMIT_MS * 2 : COLD_START_LIMIT_MS;
+    if (firstRootAt !== null && !tiles.some((t) => t.kind === 'glb') && performance.now() - t0.wall - firstRootAt > coldLimit) {
+      await page.close().catch(() => {});
+      throw new ColdStartError(`no glb requested ${COLD_START_LIMIT_MS} ms after root.json`);
+    }
+    const warmDepth = scenario.entities > 0 ? 1 : 7;
+    if (quick && tiles.some((t) => t.kind === 'glb' && t.depth >= warmDepth && t.end !== null)) break;
     const done = tiles.filter((t) => t.end !== null).length;
     if (done !== lastCount || inflight > 0) {
       lastCount = done;
       quietSince = Date.now();
       continue;
     }
-    const leaf = tiles.some((t) => t.kind === 'glb' && t.depth === MAX_DEPTH && t.end !== null);
+    const leaf = scenario.entities > 0
+      ? tiles.some((t) => t.kind === 'glb' && t.end !== null)
+      : tiles.some((t) => t.kind === 'glb' && t.depth === MAX_DEPTH && t.end !== null);
     const sinceRoot = firstRootAt === null ? 0 : performance.now() - t0.wall - firstRootAt;
     if ((leaf || sinceRoot > 75000) && Date.now() - quietSince > 3000) break;
   }
@@ -380,16 +480,30 @@ async function runOnce(browser, baseUrl) {
     const el = [...document.querySelectorAll('*')].filter((n) => /CAMERA HEIGHT/i.test(n.textContent || '') && n.children.length < 6).pop();
     return el ? (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40) : null;
   });
+  if (quick) {
+    await page.close();
+    return { warmup: true, settled_ms: round(settledAt), glb: tiles.filter((t) => t.kind === 'glb').length };
+  }
   if (args.shots) {
     fs.mkdirSync(args.shots, { recursive: true });
-    await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_settled.png`) });
+    await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_${tag}_settled.png`) });
   }
+  // Diagnostic-only (never part of a certified arm): isolate what the 8K
+  // page spends outside the Cesium draw. GEV_BENCH_DIAG=hide-ui|no-backdrop|no-anim
+  const diag = process.env.GEV_BENCH_DIAG || '';
+  const DIAG_CSS = {
+    'hide-ui': 'body *{visibility:hidden!important} canvas{visibility:visible!important}',
+    'no-backdrop': '*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important;mix-blend-mode:normal!important;box-shadow:none!important;text-shadow:none!important}',
+    'no-anim': '*{animation:none!important;transition:none!important}',
+  };
+  if (diag && DIAG_CSS[diag]) await page.addStyleTag({ content: DIAG_CSS[diag] });
   const bootTiles = tiles.filter((t) => t.end !== null);
   const bootPeak = peak;
 
   // Orbit: drag across the scene, frame deltas by rAF; canvas size mid-drag.
   peak = 0;
   const motionStartIdx = tiles.length;
+  const traceStart = await page.evaluate(() => (globalThis.__gevAdaptiveTrace || []).length);
   const vp = scenario.viewport;
   const framesP = page.evaluate(
     () =>
@@ -421,7 +535,18 @@ async function runOnce(browser, baseUrl) {
   // After motion: idle long enough for the adaptive ratio to snap back.
   await sleep(5000);
   const afterCanvas = await canvasSize();
+  // Measure parked idle GPU draw rate over 1.5s and JS heap via CDP Performance.getMetrics.
+  const gpuBefore = await page.evaluate(() => globalThis.__gevGpu?.drawFrames ?? 0);
+  await sleep(1500);
+  const gpuAfter = await page.evaluate(() => globalThis.__gevGpu?.drawFrames ?? 0);
+  const idleGpuFps = round((gpuAfter - gpuBefore) / 1.5, 2);
+  const perfMetrics = await cdp.send('Performance.getMetrics');
+  const perfMap = Object.fromEntries((perfMetrics.metrics || []).map((m) => [m.name, m.value]));
+  const jsHeapUsedMb = round((perfMap.JSHeapUsedSize || 0) / (1024 * 1024), 2);
+  if (args.shots) await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_${tag}_parked.png`) });
   const events = await page.evaluate(() => window.__pr.events);
+  const parkedTrace = await page.evaluate(() => (globalThis.__gevAdaptiveTrace || []).slice(-4));
+  const adaptiveTrace = await page.evaluate((start) => (globalThis.__gevAdaptiveTrace || []).slice(start, start + 70), traceStart);
   const pointer = events.filter((e) => /pointer|mouse/.test(e.name)).map((e) => e.duration);
   await page.close();
 
@@ -457,6 +582,9 @@ async function runOnce(browser, baseUrl) {
     camera_height_hud: cameraHeight,
     canvas_idle: idleCanvas,
     canvas_motion: motionCanvas,
+    adaptive_trace_tail: adaptiveTrace,
+    parked_trace: parkedTrace,
+    diag,
     canvas_after_idle: afterCanvas,
     orbit_p50_ms: round(pct(deltas, 50)),
     orbit_p95_ms: round(pct(deltas, 95)),
@@ -466,6 +594,9 @@ async function runOnce(browser, baseUrl) {
     input_latency_p50_ms: round(pct(pointer, 50)),
     input_latency_p95_ms: round(pct(pointer, 95)),
     input_latency_max_ms: round(pointer.length ? Math.max(...pointer) : 0),
+    js_heap_used_mb: jsHeapUsedMb,
+    idle_gpu_fps: idleGpuFps,
+    ...(scenario.entities ? { entity_count: scenario.entities, cpu_throttle: scenario.cpuThrottle || 1 } : {}),
   };
 }
 
@@ -503,12 +634,39 @@ try {
   const exe = [process.env.PUPPETEER_EXECUTABLE_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find((p) => fs.existsSync(p));
   browser = await puppeteer.launch({ headless: 'new', executablePath: exe, args: chromeArgs, protocolTimeout: 240000 });
   const runs = [];
+  // Cold-start determinism: the first page in a fresh Chromium on a GPU box
+  // can stall before requesting any tile (cold shader/pipeline compile). One
+  // discarded warmup page absorbs it; a measured run that still never streams
+  // is retried on a fresh page rather than recorded as a 77 s "settle".
+  if (args.warmup) {
+    for (let a = 0; a < args.maxAttempts; a += 1) {
+      try {
+        const w = await runOnce(browser, baseUrl, { tag: 'warmup', quick: true });
+        process.stderr.write(`[${args.label}/${args.scenario} warmup] ${JSON.stringify(w)}\n`);
+        break;
+      } catch (err) {
+        if (!(err instanceof ColdStartError)) throw err;
+        process.stderr.write(`[${args.label}/${args.scenario} warmup] cold start (${err.message}), retry ${a + 1}\n`);
+      }
+    }
+  }
+  let coldRetries = 0;
   for (let i = 0; i < args.runs; i += 1) {
-    const r = await runOnce(browser, baseUrl);
+    let r = null;
+    for (let a = 0; a < args.maxAttempts && !r; a += 1) {
+      try {
+        r = await runOnce(browser, baseUrl, { tag: `r${i}` });
+      } catch (err) {
+        if (!(err instanceof ColdStartError)) throw err;
+        coldRetries += 1;
+        process.stderr.write(`[${args.label}/${args.scenario} #${i}] cold start (${err.message}), attempt ${a + 1}\n`);
+      }
+    }
+    if (!r) throw new Error(`run #${i}: no tile streamed in ${args.maxAttempts} attempts`);
     process.stderr.write(`[${args.label}/${args.scenario} #${i}] ${JSON.stringify(r)}\n`);
     runs.push(r);
   }
-  console.log(JSON.stringify({ label: args.label, scenario: args.scenario, runs }));
+  console.log(JSON.stringify({ label: args.label, scenario: args.scenario, cold_retries: coldRetries, runs }));
 } finally {
   await browser?.close();
   await preview.stop();

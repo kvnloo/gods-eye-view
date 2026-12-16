@@ -68,6 +68,8 @@ def main() -> int:
     c.add_argument("--direct-target", type=float, default=0.01)
     c.add_argument("--min-tau-direct", type=float, default=0.30)
     c.add_argument("--min-direct-recall", type=float, default=0.0)
+    c.add_argument("--fine-direct-tail", action="store_true",
+                   help="extend the confidence grid from 0.99 to 0.999 in 0.001 increments")
     c.add_argument("--out", type=Path, required=True)
     h = sub.add_parser("heldout-once")
     h.add_argument("--model", type=Path, required=True)
@@ -93,8 +95,10 @@ def main() -> int:
                 and 0.30 <= a.min_tau_direct <= 0.99):
             raise SystemExit("invalid direct calibration targets")
         grid = np.arange(30, 100) / 100
+        if a.fine_direct_tail:
+            grid = np.concatenate((grid, np.arange(991, 1000) / 1000))
         tau_direct = next((float(g) for g in grid if g >= a.min_tau_direct
-                           and M.false_direct_rate(y, pred, conf, g) <= a.direct_target), 0.99)
+                           and M.false_direct_rate(y, pred, conf, g) <= a.direct_target), float(grid[-1]))
         if a.split == "calibration" and M.false_direct_rate(y, pred, conf, tau_direct) > a.direct_target:
             raise SystemExit("boundary validation failed the false-direct target")
         tau_any = 0.5

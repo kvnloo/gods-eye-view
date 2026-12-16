@@ -5,6 +5,12 @@ export function reliefGlobe({ viewer, dataManager, requestRender }, C) {
   const routes = scene.primitives.add(new C.PolylineCollection());
   const point = (lon, lat, alt = 1000) =>
     C.Cartesian3.fromDegrees(lon, lat, alt);
+  // Route review needs precise stops. Long coasts also keep the app's
+  // camera hold active until Cesium emits moveEnd after its quiet period.
+  const controls = scene.screenSpaceCameraController;
+  const { inertiaZoom, inertiaSpin } = controls;
+  controls.inertiaZoom = 0;
+  controls.inertiaSpin = 0;
   let previous = '';
   let disposed = false;
   // Keep live data out of this simulation unless the reviewer chooses it.
@@ -18,6 +24,9 @@ export function reliefGlobe({ viewer, dataManager, requestRender }, C) {
     disposed = true;
     release();
     if (viewer.isDestroyed()) return;
+    // Preserve edits made in Display while reviewing.
+    if (controls.inertiaZoom === 0) controls.inertiaZoom = inertiaZoom;
+    if (controls.inertiaSpin === 0) controls.inertiaSpin = inertiaSpin;
     scene.primitives.remove(sites);
     scene.primitives.remove(routes);
     requestRender('synergy-clear');

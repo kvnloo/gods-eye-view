@@ -24,12 +24,13 @@ function fixture() {
     }
   }
   const primitives = new Collection();
+  const controls = { inertiaZoom: 0.8, inertiaSpin: 0.9 };
   const requests = [];
   const guards = new Set();
   const globe = reliefGlobe(
     {
       viewer: {
-        scene: { primitives },
+        scene: { primitives, screenSpaceCameraController: controls },
         camera: { cancelFlight() {}, setView() {} },
         isDestroyed: () => false,
       },
@@ -49,13 +50,15 @@ function fixture() {
       Color: { fromCssColorString: (s) => s },
     },
   );
-  return { globe, primitives, requests, guards };
+  return { globe, primitives, requests, guards, controls };
 }
 
 test('static overlays deduplicate pin updates and release only their own resources', () => {
-  const { globe, primitives, requests, guards } = fixture();
+  const { globe, primitives, requests, guards, controls } = fixture();
   const [points, routes] = primitives.values;
   const other = primitives.add({});
+  assert.deepEqual(controls, { inertiaZoom: 0, inertiaSpin: 0 });
+  controls.inertiaSpin = 0.6;
   const [guard] = guards;
   assert.ok(guard({ origin: 'smart', enabled: true }));
   for (const origin of ['user', 'voice', 'tool', 'share'])
@@ -73,6 +76,7 @@ test('static overlays deduplicate pin updates and release only their own resourc
   globe.clear();
   globe.clear();
   assert.equal(guards.size, 0);
+  assert.deepEqual(controls, { inertiaZoom: 0.8, inertiaSpin: 0.6 });
   assert.deepEqual(primitives.values, [other]);
   assert.equal(requests.length, 3);
 });
@@ -88,13 +92,14 @@ test('mounted desk requests no renders for a minute after the cover clears', asy
     app.unmount();
     cover.remove();
   });
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
   app.mount(host);
   assert.deepEqual(requests, []);
   cover.classList.add('hidden');
-  await window.happyDOM.waitUntilComplete();
+  t.mock.timers.tick(1);
+  await new Promise((resolve) => setImmediate(resolve));
   await nextTick();
   assert.deepEqual(requests, ['synergy-geometry', 'synergy-camera']);
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
   requests.length = 0;
   cover.classList.add('settled');
   t.mock.timers.tick(60000);

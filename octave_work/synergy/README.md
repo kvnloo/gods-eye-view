@@ -1,9 +1,9 @@
 # Spot L4 panel
 
-The parent ledger records the initial experiment (9–11), the ABBA retry
-(12) and a separate diagnostic (13). The instructions below reproduce
-the retry. Use an isolated guest without a Git checkout. Keep the two
-production builds in separate directories.
+Ledger entries 9–15 and `receipt.json` describe v1. Reproduce that panel
+or the original `settled.sh` diagnostic at d1e8426f0. Entries 16–17 cover
+the v2 panel. Use a separate GPU guest without a checkout and keep both
+production builds in independent directories.
 
 1. In Boat run `npm ci` and `npm run build` on bab2cc08e and on the candidate
    with the same lockfile and no provider keys. Save their respective
@@ -15,7 +15,9 @@ production builds in separate directories.
    prefix. The guest needs the public repository files, installed dependencies,
    Node 24, Chromium, both builds and the configuration files above.
 3. Use the hardware probe from `../gcp/remote_bench_runner.sh`. Keep its
-   `WORK`, `upload_log`, `GEV_BENCH_ANGLE` and `GEV_BENCH_EXTRA_CHROME_ARGS`.
+   `WORK` and `upload_log`. The panel selects ANGLE EGL for both arms and
+   verifies hardware compositing in every browser. The startup probe alone
+   can still report Vulkan with CPU readback.
    Set `RECEIPTS` to the run's GCS directory. From the isolated guest root
    containing the unpacked repository files, source
    `octave_work/synergy/run.sh` after the probe in place of guest builds.
@@ -34,9 +36,20 @@ FPS is the harness's animation-frame rate during the simulated orbit.
 Idle draw rate counts WebGL draws. All images use the harness's synthetic
 external tiles. They do not document real-world conditions.
 
-For the separate diagnostic, use another clean guest with the same candidate
-build and source `octave_work/synergy/settled.sh` in step 3. The script adds
-15 seconds at the corridor before capture. It reads Cesium's own WebGL
-renderer and tile readiness in addition to the startup probe. Keep the
-eight active measurements separate from the ABBA observations. The extra
-wait changes what the test measures and cannot reverse a failed gate.
+## What the probes measure
+
+The ArcGIS provider learns what to discard from the top-left tile at maximum
+zoom. On the keyless World Imagery service in this build that reference is
+`/tile/23/0/0`. The original interceptor returned the exact same bytes for
+that reference and every visible tile. V2 supplies a transparent no-data
+reference in **both** arms. Every other tile, the central 60% luminance and
+color test, drag path, wheel deltas, 800 ms inertia grace and 1.5 s idle
+window are unchanged. Active capture waits up to 15 seconds for tile readiness
+and records the actual wait. Timeout cannot turn a blank image into a pass.
+
+The original ten application views must mount before welcome is dismissed.
+After dismissal its Vue host stays mounted and renders no children. The desk
+has its own Vue host. Check all eleven host identities, ten nonempty views,
+two rendered site primitives, a corridor, five evidence tiers, panel bounds,
+actual camera movement and the renderer on Cesium's own WebGL2 canvas.
+A renderer string from a blank page alone cannot certify the workload.

@@ -12,6 +12,10 @@ stock = Path("octave_work/bench_gev.mjs").read_text()
 # Initialize and identify the GPU before either arm. This page loads no app
 # resources. Each measured navigation still gets its own cold browser context.
 cold = inject(stock, "    const results = [];", """
+    const browserSession = await browser.target().createCDPSession();
+    const {gpu} = await browserSession.send('SystemInfo.getInfo');
+    opts.features = gpu.featureStatus;
+    await browserSession.detach();
     const diagnostic = await browser.newPage();
     const renderer = await diagnostic.evaluate(() => {
       const gl = document.createElement('canvas').getContext('webgl2');
@@ -37,7 +41,7 @@ cold = inject(cold, "let cachedTilePngBase64 = null;", "let missingTile;")
 cold = cold.replace("body: tilePngBase64,", """body: parsed.hostname === 'services.arcgisonline.com' &&
             parsed.pathname.endsWith('/World_Imagery/MapServer/tile/23/0/0')
             ? missingTile : tilePngBase64,""")
-cold = inject(cold, "      scenario: scenarioName,", "      renderer: opts.renderer,")
+cold = inject(cold, "      scenario: scenarioName,", "      renderer: opts.renderer, features: opts.features,")
 Path("octave_work/cold.mjs").write_text(cold)
 
 active = cold.replace("width: 1440, height: 900", "width: 1920, height: 1080")

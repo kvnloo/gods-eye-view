@@ -32,6 +32,9 @@ def report(folder):
                     raise ValueError(f"Missing screenshot at {name}")
                 if not all(token in (row.get("renderer") or "") for token in ("NVIDIA", "L4")):
                     raise ValueError(f"Non-L4 browser at {name}")
+                if (row["features"]["gpu_compositing"] != "enabled"
+                        or row["features"]["webgl"] != "enabled"):
+                    failures.append(f"{name} hardware compositing")
                 if active:
                     probe = row["probe"]
                     if not all(token in (probe["renderer"] or "") for token in ("NVIDIA", "L4")):

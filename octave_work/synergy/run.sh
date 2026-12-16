@@ -5,12 +5,17 @@
 set -euo pipefail
 : "${RECEIPTS:?GCS receipt directory required}"
 test ! -e .git && test ! -e dist || exit 1
+# Headless Vulkan on this guest exposes NVIDIA WebGL via CPU readback.
+# Require hardware compositing and the same EGL backend for every arm.
+export GEV_BENCH_ANGLE=gl-egl
+export GEV_BENCH_EXTRA_CHROME_ARGS="--enable-gpu --ignore-gpu-blocklist --disable-gpu-sandbox --disable-software-rasterizer"
 cmp base/index.html candidate/index.html
 diff -qr base/assets candidate/assets
 sha256sum base/assets/index-*.js candidate/assets/index-*.js
 python3 octave_work/synergy/active.py
 mkdir results
-cp "$WORK/webgl_probe.json" results/
+cp "$WORK/webgl_probe.json" results/startup_probe.json
+printf '%s\n' "$GEV_BENCH_ANGLE $GEV_BENCH_EXTRA_CHROME_ARGS" > results/backend.txt
 cp SCORING_COMMIT results/
 run() {
   local arm=$1 label=$2 profile=$3 scenarios=$4

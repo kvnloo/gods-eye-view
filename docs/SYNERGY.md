@@ -82,3 +82,18 @@ fixture. Each browser identifies its GPU on an empty page before cold navigation
 `python3 octave_work/synergy/score.py results` on downloaded samples, and
 verify package boundaries and the entry comparison separately before
 interpreting the report.
+
+## Rendering a simulation
+
+While the desk is connected, automatic Smart Layers enables are held back.
+Saved layers stay in place. Use the normal layer controls to add live data
+explicitly. That data can keep the globe rendering while the camera is still
+and is separate from the simulated route. Closing the page releases the
+visibility guard without writing a Smart Layers preference.
+
+Each desk owns one point collection and one polyline collection. Changes to
+the visible dossiers or overlay switches rebuild their contents. Cursor
+traffic, peer expiry and task handoff leave the scene alone. On narrow
+Camera drags and wheel zooms stop quickly in the desk. Teardown restores the
+previous coasting settings unless the user changed them during review.
+screens the desk docks along the bottom and scrolls independently.

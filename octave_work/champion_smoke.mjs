@@ -8,6 +8,10 @@
  * errors and zero failed local requests, and its feature's own marker is
  * present (humRelief badge, synergy desk, globe boot with the JEV flags).
  *
+ * `boot` (no flag) runs first as the control: a page that fails here is a
+ * renderer problem, not a flag problem. Each page also records WebGL context
+ * loss, since a lost context shows up as an unreadable shader compile log.
+ *
  * Usage: node octave_work/champion_smoke.mjs [--repo-root DIR] [--out FILE]
  * Env: GEV_BENCH_ANGLE / GEV_BENCH_EXTRA_CHROME_ARGS as for bench_gev.mjs.
  */
@@ -38,6 +42,12 @@ const freePort = () =>
   });
 
 const CHECKS = [
+  {
+    name: 'boot',
+    query: '',
+    marker: () => !!window.__godsEyeView?.viewer,
+    detail: () => ({ viewer: !!window.__godsEyeView?.viewer }),
+  },
   {
     name: 'humRelief',
     query: '?humRelief=1',
@@ -107,6 +117,19 @@ try {
     page.on('pageerror', (e) => pageErrors.push(String(e?.message ?? e)));
     page.on('requestfailed', (r) => r.url().startsWith(base) && !isApi(r.url()) && failed.push(r.url()));
     page.on('response', (r) => r.url().startsWith(base) && !isApi(r.url()) && r.status() >= 400 && failed.push(`${r.status()} ${r.url()}`));
+    await page.evaluateOnNewDocument(() => {
+      window.__ctxLost = 0;
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        const gl = get.call(this, type, ...rest);
+        if (gl && !this.__ctxWatched && /webgl/.test(String(type))) {
+          this.__ctxWatched = true;
+          this.addEventListener('webglcontextlost', () => (window.__ctxLost += 1));
+        }
+        return gl;
+      };
+    });
+    let ctxLost = 0;
     let markerSeen = false;
     let detail = null;
     let error = null;
@@ -117,6 +140,7 @@ try {
       detail = await page.evaluate(check.detail);
       // Let deferred work (lens fetch, deck load, worker spawn) run before judging errors.
       await sleep(4_000);
+      ctxLost = await page.evaluate(() => window.__ctxLost ?? 0).catch(() => -1);
     } catch (e) {
       error = String(e?.message ?? e);
     }
@@ -125,11 +149,12 @@ try {
       query: check.query,
       marker_seen: markerSeen,
       detail,
+      webgl_context_lost: ctxLost,
       console_errors: consoleErrors,
       page_errors: pageErrors,
       failed_local_requests: failed,
       error,
-      passed: markerSeen && !consoleErrors.length && !pageErrors.length && !failed.length && !error,
+      passed: markerSeen && ctxLost === 0 && !consoleErrors.length && !pageErrors.length && !failed.length && !error,
     });
     await page.close();
   }

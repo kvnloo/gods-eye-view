@@ -92,6 +92,13 @@ def job_gev(args, env) -> int:
     return 1 if bad else 0
 
 
+def run_clean(row: dict) -> bool:
+    """A photoreal run counts only when it rendered on the NVIDIA GPU with no page/GL errors."""
+    renderer = str(row.get("gl_renderer") or "").lower()
+    return (not row.get("errors") and not row.get("page_errors")
+            and "nvidia" in renderer and not any(w in renderer for w in ("swiftshader", "llvmpipe")))
+
+
 def job_photo(args, env) -> int:
     champ = args.trees / "champ"
     control, candidate = PAIRS[args.pair]
@@ -105,10 +112,17 @@ def job_photo(args, env) -> int:
                "--compare-dist", str(args.trees / candidate / "dist_photoreal"),
                "--repo-root", str(champ), "--scenario", "8k", "--reduced-motion", "--runs", "1"]
         data, err = None, ""
-        for attempt in range(2):
+        for attempt in range(3):
             data, err = run_json(cmd, champ, env, timeout=1500)
             if data and len(data.get("runs", [])) == 4:
-                break
+                dirty = [i for i, row in enumerate(data["runs"]) if not run_clean(row)]
+                if not dirty:
+                    break
+                # A cold GPU can lose the first page's context or fail a shader compile;
+                # that is an instrument failure, not a measurement. Re-run the whole block
+                # (same ABBA order, same fixture) rather than keep or drop single runs.
+                err = f"dirty runs {dirty}: " + "; ".join(
+                    f"{data['runs'][i].get('arm')}:{str(data['runs'][i].get('errors'))[:120]}" for i in dirty[:2])
             print(f"[photo] {args.pair} block {block} attempt {attempt} failed: {err}", flush=True)
             data = None
         if data:
@@ -126,14 +140,18 @@ def job_photo(args, env) -> int:
 
 
 def job_smoke(args, env) -> int:
+    """champion_smoke.mjs `--repeat` times against `--arm` (the champion's script, any tree)."""
     champ = args.trees / "champ"
-    out = args.out / "smoke" / f"{args.tag}.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(["node", "octave_work/champion_smoke.mjs", "--repo-root", str(champ), "--out", str(out)],
-                          cwd=champ, env=env, capture_output=True, text=True, timeout=900)
-    print(f"[smoke] rc={proc.returncode} {proc.stdout[-300:]}", flush=True)
-    sync(args.out, args.sync)
-    return proc.returncode
+    rc = 0
+    for i in range(args.repeat):
+        out = args.out / "smoke" / f"{args.tag}_{args.arm}_{i}.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        proc = subprocess.run(["node", "octave_work/champion_smoke.mjs", "--repo-root", str(args.trees / args.arm),
+                               "--out", str(out)], cwd=champ, env=env, capture_output=True, text=True, timeout=900)
+        print(f"[smoke] {args.arm} #{i} rc={proc.returncode} {proc.stderr[-200:]}", flush=True)
+        rc = rc or proc.returncode
+        sync(args.out, args.sync)
+    return rc
 
 
 def main() -> int:
@@ -144,6 +162,8 @@ def main() -> int:
     ap.add_argument("--blocks", default="0-0")
     ap.add_argument("--pair", choices=tuple(PAIRS), default="gc")
     ap.add_argument("--tag", default="vm")
+    ap.add_argument("--arm", choices=("gen", "base", "champ"), default="champ", help="smoke: tree to serve")
+    ap.add_argument("--repeat", type=int, default=1, help="smoke: repetitions")
     ap.add_argument("--sync", help="GCS prefix to rsync --out into after each run")
     args = ap.parse_args()
     env = dict(os.environ)

@@ -19,3 +19,27 @@ octave_work/tpu/launch_tpu_stage0.sh --dry-run                  # plan only
 ```
 
 The claim bundles are layer L0: simulation output on synthetic or public inputs. They are not field observations or safety claims.
+
+### Stage 1 browser check
+
+The default streaming options remain the control. `?lodArm=tpu` selects the
+experimental mapping. It caps screen-space error at the control value so a
+negative model bias cannot buy a faster result by reducing detail.
+
+Build once with `GOOGLE_MAPS_API_KEY=bench-key CESIUM_ION_TOKEN="" npm run build`.
+Use the same dist for both arms. On a Spot L4 with hardware Chromium configured,
+run `python3 octave_work/gcp/lod_abba.py --dist dist --out dive.jsonl`.
+When serving a prebuilt dist on loopback, set `GEV_BENCH_STATIC_PORT` to its port.
+The runner writes raw measurements to a new file. It stops if two independent
+control measurements differ by more than 3% of their mean. It then runs eight
+ABBA blocks with a fresh browser per observation.
+
+The synthetic 8K scenario moves 0.05 degrees east and dives from 1,500 m to
+250 m over 1.5 seconds. `tile_miss_stall_ms` sums intervals between draws for
+which the preceding draw reported incomplete Cesium tile loading. It measures
+unmet tile demand, including background refinement. It does not measure blocked
+main-thread time. Each paired view must settle on the same level-9 geometry
+at the same resolution with no extra blank frames or higher screen-space
+error. Every channel of the settled 128 by 72 scene thumbnail must agree
+within one 8-bit rounding step. A 12% reduction in mean stall is required.
+Keep the simulator and browser verdicts separate.

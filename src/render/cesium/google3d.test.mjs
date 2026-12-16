@@ -602,7 +602,11 @@ test('tpu LOD arm maps the searched policy onto Cesium knobs', () => {
     margin: 0.5,
     dir_widen: 0.5,
   });
-  assert.equal(coarse.maximumScreenSpaceError, 32);
+  assert.equal(coarse.maximumScreenSpaceError, 16);
+  assert.equal(
+    lodPolicyStreaming({ ...baseline, lod_bias: 1 }).maximumScreenSpaceError,
+    8,
+  );
   assert.equal(coarse.skipLevels, 2);
   assert.equal(coarse.cullRequestsWhileMovingMultiplier, 30);
   const tpu = withLodArm(photorealStreamingOptions(), 'tpu');

@@ -189,7 +189,8 @@ export function photorealStreamingOptions(device = {}) {
  * whether it becomes the default.
  *
  * Mapping from the simulated policy to Cesium (one LOD level = 2x SSE):
- * - lod_bias -> maximumScreenSpaceError = 16 * 2^-lod_bias (Cesium default 16)
+ * - Clamp the model bias at the default SSE. A coarser simulation must never
+ *   win the browser comparison by drawing less detail.
  * - skip_lod -> skipLevels = 1 + round(skip_lod)
  * - margin + dir_widen (wider request footprint) -> cullRequestsWhileMovingMultiplier
  *   = 60 / (1 + margin + dir_widen), i.e. cull fewer in-flight requests
@@ -205,7 +206,7 @@ export function lodArmFromSearch(search) {
 
 export function lodPolicyStreaming(policy = LOD_POLICY) {
   return {
-    maximumScreenSpaceError: 16 * 2 ** -policy.lod_bias,
+    maximumScreenSpaceError: 16 * 2 ** -Math.max(0, policy.lod_bias),
     skipLevels: 1 + Math.round(policy.skip_lod),
     cullRequestsWhileMovingMultiplier:
       PHOTOREAL_STREAMING_OPTIONS.cullRequestsWhileMovingMultiplier /

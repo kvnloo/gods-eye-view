@@ -159,8 +159,8 @@ test('a slow active draw over 100 ms steps down; a long gap before a quick draw 
 test('the high-resolution budget uses drawing-buffer area across DPRs', () => {
   assert.equal(interactivePixelRatio(1920, 1080, 1), null);
   assert.equal(interactivePixelRatio(1280, 720, 2), null);
-  assert.equal(interactivePixelRatio(1920, 1080, 4), 1);
-  assert.equal(interactivePixelRatio(1920, 1080, 4, true), 2 / 3);
-  assert.equal(interactivePixelRatio(3840, 2160, 2), 0.5);
-  assert.equal(interactivePixelRatio(7680, 4320, 1), 0.25);
+  assert.equal(interactivePixelRatio(1920, 1080, 4), 2 / 3);
+  assert.equal(interactivePixelRatio(1920, 1080, 4, true), 0.5);
+  assert.equal(interactivePixelRatio(3840, 2160, 2), 1 / 3);
+  assert.equal(interactivePixelRatio(7680, 4320, 1), 1 / 6);
 });

@@ -34,8 +34,8 @@
 
 import { isHighResolution } from './memoryClass.js';
 
-const PREVIEW_PIXELS = 1920 * 1080;
-const MOTION_PIXELS = 1280 * 720;
+const PREVIEW_PIXELS = 1280 * 720;
+const MOTION_PIXELS = 960 * 540;
 
 /**
  * The temporary pixel ratio for a high-resolution drawing buffer, or null

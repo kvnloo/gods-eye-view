@@ -30,6 +30,7 @@ const BOOT_GATE_BACKSTOP_MS = 8000;
 export function createStandaloneApplication({
   renderer,
   googleApiKey,
+  googleRoot,
   cesiumToken,
   geospatial = {},
   voice = {},
@@ -84,6 +85,7 @@ export function createStandaloneApplication({
         renderer: rendererPlugin,
         initialCamera: initialPhotorealCamera(globalThis.location),
         googleApiKey,
+        googleRoot,
         // Without a key, Google 3D can still load with tokens from the
         // app's server when it offers them.
         googleTokens: googleApiKey ? null : createGoogleTokenSource(),

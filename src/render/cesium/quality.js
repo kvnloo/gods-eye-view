@@ -234,8 +234,7 @@ export function createCesiumQuality(
   function applyNative(ratio) {
     if (gone()) return;
     const budget = booting || moving() ? compactRatio() : null;
-    const motionPreview = !booting && budget !== null && moving();
-    if (motionPreview && scene.msaaSupported) {
+    if (budget !== null && scene.msaaSupported) {
       parkedMsaa ??= scene.msaaSamples;
       if (scene.msaaSamples !== 1) scene.msaaSamples = 1;
     } else restoreMsaa();

@@ -54,6 +54,12 @@ function fakeCesium() {
       constructor(init) {
         Object.assign(this, init);
       }
+      clone(result = new this.constructor({ url: this.url })) {
+        return Object.assign(result, this);
+      }
+      async fetchJson() {
+        return { fromNetwork: this.url };
+      }
     },
     async createGooglePhotorealistic3DTileset(api, tilesetOptions) {
       options.push(tilesetOptions);
@@ -612,4 +618,33 @@ test('tile request floors apply to the function-valued Cesium scheduler', () => 
     18,
   );
   assert.equal(RequestScheduler.maximumRequests, 50);
+});
+
+test('the direct root consumes a matching prefetch once across Resource copies', async () => {
+  const Cesium = fakeCesium();
+  const url = 'https://tile.googleapis.com/v1/3dtiles/root.json?key=key';
+  const root = { asset: { version: '1.1' } };
+  const result = await loadPhotorealisticTileset(Cesium, {
+    googleApiKey: 'key',
+    googleRoot: { url, take: () => Promise.resolve(root) },
+  });
+  const resource = result.tileset.resource;
+  assert.equal(await resource.clone().clone().fetchJson(), root);
+  assert.deepEqual(await resource.fetchJson(), { fromNetwork: url });
+});
+
+test('an unsuccessful or mismatched prefetch leaves the direct root available', async () => {
+  const url = 'https://tile.googleapis.com/v1/3dtiles/root.json?key=key';
+  const result = await loadPhotorealisticTileset(fakeCesium(), {
+    googleApiKey: 'key',
+    googleRoot: { url, take: () => Promise.resolve(null) },
+  });
+  assert.deepEqual(await result.tileset.resource.clone().fetchJson(), {
+    fromNetwork: url,
+  });
+  const mismatch = await loadPhotorealisticTileset(fakeCesium(), {
+    googleApiKey: 'key',
+    googleRoot: { url: url + '2', take: () => Promise.resolve({}) },
+  });
+  assert.equal(mismatch.tileset.route, 'direct');
 });

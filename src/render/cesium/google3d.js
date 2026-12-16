@@ -161,6 +161,15 @@ export const TILE_REQUEST_LIMITS = Object.freeze({
   }),
 });
 
+const HIGH_RESOLUTION_TILE_REQUEST_LIMITS = Object.freeze({
+  maximumRequests: 48,
+  priorityHeapLength: 36,
+  requestsByServer: Object.freeze({
+    ...TILE_REQUEST_LIMITS.requestsByServer,
+    'tile.googleapis.com:443': 32,
+  }),
+});
+
 /**
  * Raise Cesium's request scheduler to at least `TILE_REQUEST_LIMITS`. A
  * Cesium without a scheduler (a test's stand-in) is left alone.
@@ -181,6 +190,11 @@ export function configureTileRequests(Cesium, limits = TILE_REQUEST_LIMITS) {
     scheduler.maximumRequests,
     limits.maximumRequests,
   );
+  if (limits.priorityHeapLength !== undefined)
+    scheduler.priorityHeapLength = atLeast(
+      scheduler.priorityHeapLength,
+      limits.priorityHeapLength,
+    );
   const perServer = scheduler.maximumRequestsPerServer;
   scheduler.requestsByServer ??= {};
   for (const [server, floor] of Object.entries(limits.requestsByServer))
@@ -229,7 +243,7 @@ export function photorealStreamingOptions(device = {}) {
  * (`photorealTilePruning.js`), which Cesium otherwise keeps for good.
  *
  * @param {object} Cesium
- * @param {{googleApiKey?: string, cesiumToken?: string, googleTokens?: {token: Function}|null}} credentials
+ * @param {{googleApiKey?: string, googleRoot?: {url: string, take: () => Promise<object|null>|null}, cesiumToken?: string, googleTokens?: {token: Function}|null}} credentials
  * @param {{budget?: {cacheBytes: number, maximumCacheOverflowBytes: number},
  *   streaming?: object,
  *   requestRender?: () => void}} [options]
@@ -239,7 +253,7 @@ export function photorealStreamingOptions(device = {}) {
  */
 export async function loadPhotorealisticTileset(
   Cesium,
-  { googleApiKey = '', cesiumToken = '', googleTokens = null } = {},
+  { googleApiKey = '', googleRoot, cesiumToken = '', googleTokens = null } = {},
   {
     budget = browserBudget(),
     streaming = browserStreaming(),
@@ -249,14 +263,23 @@ export async function loadPhotorealisticTileset(
   const googleKey = clean(googleApiKey);
   const ionToken = clean(cesiumToken);
   const errors = [];
-  configureTileRequests(Cesium);
+  configureTileRequests(
+    Cesium,
+    highResolutionViewport() && !isConstrainedMemoryClass(browserMemoryClass())
+      ? HIGH_RESOLUTION_TILE_REQUEST_LIMITS
+      : TILE_REQUEST_LIMITS,
+  );
 
   const attempts = [];
   if (googleKey)
     attempts.push({
       route: 'google-direct',
       create: () =>
-        createGoogleDirectTileset(Cesium, googleKey, { budget, streaming }),
+        createGoogleDirectTileset(Cesium, googleKey, {
+          budget,
+          streaming,
+          googleRoot,
+        }),
     });
   else if (googleTokens)
     attempts.push({
@@ -316,21 +339,60 @@ export function collideAfterOpening(tileset, playing = openingPlaying) {
 export function createGoogleDirectTileset(
   Cesium,
   key,
-  { budget = browserBudget(), streaming = browserStreaming() } = {},
+  { budget = browserBudget(), streaming = browserStreaming(), googleRoot } = {},
 ) {
   key = clean(key);
   if (!key) throw new Error('Google 3D requires an explicit browser key');
   // Tiles keep drawing their own texture while draped weather loads, and
   // clamped marks land on them, as on the token routes' tiles.
+  const options = {
+    ...streaming,
+    ...budget,
+    asynchronouslyLoadImagery: true,
+    enableCollision: true,
+    showCreditsOnScreen: true,
+  };
+  if (googleRoot && Cesium.GoogleMaps) {
+    const { mapTilesApiEndpoint, getDefaultCredit } = Cesium.GoogleMaps;
+    const url = new URL('v1/3dtiles/root.json', String(mapTilesApiEndpoint));
+    url.searchParams.set('key', key);
+    if (googleRoot.url === url.href) {
+      let prefetched = googleRoot.take();
+      // Cesium derives the input Resource before loading it. Carry the
+      // startup response across those copies, and only use it for the root.
+      class StartupRootResource extends Cesium.Resource {
+        clone(result) {
+          return super.clone(
+            result ??
+              new StartupRootResource({
+                url: this.url,
+                credits: this.credits?.slice(),
+              }),
+          );
+        }
+        async fetchJson() {
+          if (this.url === url.href && prefetched) {
+            const response = prefetched;
+            prefetched = null;
+            const json = await response;
+            if (json) return json;
+          }
+          return super.fetchJson();
+        }
+      }
+      const credit = getDefaultCredit();
+      return Cesium.Cesium3DTileset.fromUrl(
+        new StartupRootResource({
+          url: url.href,
+          credits: credit ? [credit] : undefined,
+        }),
+        options,
+      );
+    }
+  }
   return Cesium.createGooglePhotorealistic3DTileset(
     { key, onlyUsingWithGoogleGeocoder: true },
-    {
-      ...streaming,
-      ...budget,
-      asynchronouslyLoadImagery: true,
-      enableCollision: true,
-      showCreditsOnScreen: true,
-    },
+    options,
   );
 }
 

@@ -408,6 +408,9 @@ async function measurePage(page, baseUrl) {
       observer.observe(cover, { attributeFilter: ['class'] });
     }, { once: true });
     window.__pr = probe;
+    window.addEventListener('pointerup', () => {
+      probe.orbitEndedAt = performance.now();
+    }, { capture: true });
     const scenes = new WeakSet();
     let cesium;
     let drawn;
@@ -443,13 +446,16 @@ async function measurePage(page, baseUrl) {
               const width = canvas.width;
               const height = canvas.height;
               const size = width + 'x' + height;
+              const now = performance.now();
+              if (probe.orbitEndedAt !== undefined) {
+                probe.firstPostOrbitNativeDraw ??= width === 7680 && height === 4320 ? now : null;
+              }
               if (lastSize !== size) {
-                frameSizes.push({ at: performance.now(), size });
+                frameSizes.push({ at: now, size });
                 probe.frameSizes = frameSizes;
                 lastSize = size;
               }
               if (!selected.length) return;
-              const now = performance.now();
               probe.firstVisible ??= now;
               const leaves = selected.filter((url) => url.includes('/glb/' + leafDepth + '/'));
               if (leaves.length) probe.firstLeaf ??= now;
@@ -464,7 +470,12 @@ async function measurePage(page, baseUrl) {
                   leafCount: leaves.length,
                   screenSpaceError: drawn.maximumScreenSpaceError,
                   effectiveError: drawn.memoryAdjustedScreenSpaceError,
-                  camera: this.camera.positionCartographic.clone(),
+                  camera: {
+                    ...this.camera.positionCartographic.clone(),
+                    heading: this.camera.heading,
+                    pitch: this.camera.pitch,
+                    roll: this.camera.roll,
+                  },
                   tileSetCreatedAt,
                 };
               } else probe.settled = null;
@@ -562,8 +573,17 @@ async function measurePage(page, baseUrl) {
   const motionTiles = tiles.slice(motionStartIdx);
   const motionPeak = peak;
   // After motion: idle long enough for the adaptive ratio to snap back.
-  await sleep(5000);
+  await sleep(3500);
+  const postOrbitIdleStart = await page.evaluate(() => window.__pr.draws);
+  const postOrbitIdleAt = performance.now();
+  await sleep(1500);
   const afterCanvas = await canvasSize();
+  const postOrbit = await page.evaluate(() => {
+    const { draws, orbitEndedAt, firstPostOrbitNativeDraw } = window.__pr;
+    return { draws, orbitEndedAt, firstPostOrbitNativeDraw };
+  });
+  const postOrbitIdleGpuFps = (postOrbit.draws - postOrbitIdleStart) * 1000 /
+    (performance.now() - postOrbitIdleAt);
   const events = await page.evaluate(() => window.__pr.events);
   const pointer = events.filter((e) => /pointer|mouse/.test(e.name)).map((e) => e.duration);
   const { tileFailures, frameSizes } = await page.evaluate(() => window.__pr);
@@ -597,6 +617,13 @@ async function measurePage(page, baseUrl) {
     frame_sizes: frameSizes,
     settled_selection: state.settled,
     idle_gpu_fps: round(idleGpuFps, 2),
+    post_orbit_idle_gpu_fps: round(postOrbitIdleGpuFps, 2),
+    post_orbit_native_draw_ms: round(postOrbit.firstPostOrbitNativeDraw),
+    orbit_ended_ms: round(postOrbit.orbitEndedAt),
+    post_orbit_restore_ms: postOrbit.firstPostOrbitNativeDraw !== undefined &&
+      postOrbit.firstPostOrbitNativeDraw !== null
+      ? round(postOrbit.firstPostOrbitNativeDraw - postOrbit.orbitEndedAt)
+      : null,
     js_heap_used_mb: round(heap, 2),
     interception_failures: interceptionFailures,
     tile_failures: tileFailures,

@@ -89,11 +89,14 @@ focus state is at rest (`spriteFocusAtRest`), since advancing them changes
 nothing; with a 12k worldwide feed that is most of the fleet.
 
 Cold camera-only photoreal links place the camera at their destination during
-startup so Cesium can request that area's tiles immediately. A native drawing
-buffer of at least 4K uses a 1080p-area preview during startup and a 720p-area
-buffer during camera motion. The startup preview traverses Google tiles at the
-parked view's detail and restores the display's pixel ratio when it settles.
-The parked buffer uses the selected antialiasing preset.
+startup so Cesium can request that area's tiles immediately. With a Google
+browser key, the standalone entry fetches the root tileset JSON alongside
+application startup and hands the response to the renderer once. Desktop
+high-resolution views can issue up to 32 concurrent Google tile requests.
+A native drawing buffer of at least 4K uses a 720p-area startup preview and a
+540p-area motion preview. These previews suspend multisample antialiasing.
+The startup preview traverses Google tiles at parked detail. A settled view
+draws at the display's pixel ratio with the selected antialiasing preset.
 
 ### Circular scope mask
 

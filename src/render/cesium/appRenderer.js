@@ -91,6 +91,7 @@ export function createCesiumRendererPlugin({
       container,
       signal,
       googleApiKey,
+      googleRoot,
       googleTokens,
       worldDataToken,
       msaa,
@@ -122,7 +123,12 @@ export function createCesiumRendererPlugin({
         const caps = new Set(cesiumCapabilities(viewer.scene));
         ports = createCesiumPorts(viewer, {
           capabilities: caps,
-          credentials: { googleApiKey, googleTokens, worldDataToken },
+          credentials: {
+            googleApiKey,
+            googleRoot,
+            googleTokens,
+            worldDataToken,
+          },
           adaptiveResolution: true,
           ...(cameraController ? { cameraController } : {}),
           ...(clock ? { now, date: () => clock.date() } : {}),

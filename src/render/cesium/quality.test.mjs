@@ -519,12 +519,14 @@ test('native 8K uses a small buffer during startup and camera motion', (t) => {
   });
   t.after(dispose);
   quality.set({ pixelRatio: 4 });
-  assert.equal(widget.resolutionScale, 0.25);
+  assert.equal(widget.resolutionScale, 1 / 6);
+  assert.equal(scene.msaaSamples, 1);
+  assert.equal(quality.get().msaa, 4);
 
   t.mock.timers.tick(8000);
   assert.equal(widget.resolutionScale, 1);
   scene.camera.moveStart.raise();
-  assert.equal(widget.resolutionScale, 1 / 6);
+  assert.equal(widget.resolutionScale, 1 / 8);
   assert.equal(scene.msaaSamples, 1);
   assert.equal(quality.get().msaa, 4);
   scene.camera.moveEnd.raise();
@@ -558,7 +560,7 @@ test('releasing the camera hold restores native resolution without moveEnd', (t)
   t.mock.timers.tick(8000);
   scene.camera.moveStart.raise();
   setHolds(['camera']);
-  assert.equal(widget.resolutionScale, 1 / 6);
+  assert.equal(widget.resolutionScale, 1 / 8);
   setHolds([]);
   assert.equal(widget.resolutionScale, 1);
   assert.equal(scene.msaaSamples, 4);

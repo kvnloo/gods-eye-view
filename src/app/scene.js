@@ -77,6 +77,7 @@ export async function createApplicationScene({
   renderer: givenPlugin,
   requestServices,
   googleApiKey,
+  googleRoot,
   googleTokens = null,
   cesiumToken,
   credits,
@@ -108,6 +109,7 @@ export async function createApplicationScene({
   const renderer = await rendererPlugin.create({
     container,
     googleApiKey: googleApiKey || undefined,
+    googleRoot,
     googleTokens: googleTokens
       ? (options) => googleTokens.token(options)
       : undefined,

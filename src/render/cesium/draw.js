@@ -55,7 +55,7 @@ import {
   restoreFrameCamera,
 } from './heights.js';
 import { createModelSets } from './drawModels.js';
-import { materialTexture } from './internals.js';
+import { materialTexture, releaseBuiltGroundLines } from './internals.js';
 import { createMeshSets } from './drawMeshes.js';
 import { createQuadSets } from './drawQuads.js';
 import { createCesiumFields } from './drawFields.js';
@@ -1833,6 +1833,20 @@ export function createCesiumDraw({
   }
 
   /**
+   * Let go of a ready ground primitive's geometry instances. Cesium keeps a
+   * second reference to them (and so to every line's positions) in its
+   * build options, which `releaseGeometryInstances` leaves.
+   */
+  function releaseBuiltInstances(primitive) {
+    if (
+      primitive instanceof Cesium.GroundPolylinePrimitive &&
+      !primitive.isDestroyed() &&
+      primitive.ready
+    )
+      releaseBuiltGroundLines(primitive);
+  }
+
+  /**
    * After a draw: a set whose ground primitives are all ready shows them,
    * and lets go of what drew in their place.
    */
@@ -1841,7 +1855,10 @@ export function createCesiumDraw({
       const ground = record.pending;
       if (!ground || ground.some((p) => !p.isDestroyed() && !p.ready)) continue;
       showPending(record);
-      for (const primitive of ground) primitive.show = true;
+      for (const primitive of ground) {
+        primitive.show = true;
+        releaseBuiltInstances(primitive);
+      }
       record.pending = null;
       retire(record);
       requestRender();

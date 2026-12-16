@@ -243,6 +243,33 @@ test('draped lines are ground polylines; a rebuild keeps the old ones until the 
   assert.equal(scene.added.length, 0);
 });
 
+test("a ready ground line's build options let go of its instances", () => {
+  const { scene, draw, frame } = drawOver();
+  const set = draw.lines({ id: 'tracks' });
+  set.set([
+    {
+      id: 'a',
+      positions: [
+        { lon: 0, lat: 0 },
+        { lon: 1, lat: 1 },
+      ],
+      widthPx: 2.5,
+      mode: 'draped',
+      style: { kind: 'solid', color: '#7fe6ed' },
+    },
+  ]);
+  const ground = scene.added[0].get(1);
+  // What Cesium's update leaves in its build options once it has built.
+  ground._primitiveOptions.geometryInstances = ground.geometryInstances;
+  frame();
+  assert.ok(ground._primitiveOptions.geometryInstances, 'kept while building');
+  Object.defineProperty(ground, 'ready', { value: true });
+  frame();
+  assert.equal(ground.show, true);
+  assert.equal(ground._primitiveOptions.geometryInstances, undefined);
+  set.dispose();
+});
+
 for (const kind of ['lines', 'shapes'])
   test(`${kind}: the last ready ground draws through rebuilds queued before the next is ready`, () => {
     const { scene, draw, frame } = drawOver();

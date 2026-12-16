@@ -2021,9 +2021,10 @@ function ensureCanvasSize() {
   _occludersDirty = true;
   _solveDirty = true;
   _canvasNeedsClear = true;
-  // Resizing a canvas clears its backing store by definition.
+  // Resizing a canvas clears its backing store by definition; prime the
+  // detection surface for one clear on its first active paint.
   _surfaceCanvasNeedsClear = false;
-  _detectionSurfaceNeedsClear = false;
+  _detectionSurfaceNeedsClear = detection.width > 0 && detection.height > 0;
   _layoutRevision++;
   return true;
 }
@@ -3763,6 +3764,7 @@ function syncAccessibleActions() {
   presentActions({ ..._actions, items });
 }
 
+let _sharedCanvasPrepared = false;
 let _detectionSurfacePrepared = false;
 let _surfaceCanvasPrepared = false;
 
@@ -3800,8 +3802,16 @@ function paintCustomLane(lane) {
     _customPaintFrame.ctx = ctx;
     if (record.shouldPaint && record.shouldPaint(_customPaintFrame) === false)
       continue;
+    if (!detectionTarget && !surfaceTarget && !_sharedCanvasPrepared) {
+      clearCanvas(true, false, false);
+      _ctx.save();
+      clipToSensorAperture(_ctx);
+      _sharedCanvasPrepared = true;
+    }
     if (detectionTarget && !_detectionSurfacePrepared) {
-      clearCanvas(false, true, false);
+      if (_detectionSurfaceNeedsClear) {
+        clearCanvas(false, true, false);
+      }
       _detectionSurfacePrepared = true;
     }
     if (surfaceTarget && !_surfaceCanvasPrepared) {
@@ -3813,9 +3823,10 @@ function paintCustomLane(lane) {
     try {
       // Each custom lane applies the exclusions appropriate to its content.
       // Detection clips bracket strokes against HUD text on the shared lane.
-      record.painter(_customPaintFrame);
-      if (detectionTarget) _detectionSurfaceNeedsClear = true;
-      if (surfaceTarget) _surfaceCanvasNeedsClear = true;
+      const painted = record.painter(_customPaintFrame);
+      if (detectionTarget && painted !== false)
+        _detectionSurfaceNeedsClear = true;
+      if (surfaceTarget && painted !== false) _surfaceCanvasNeedsClear = true;
     } finally {
       ctx.restore();
     }
@@ -4281,29 +4292,19 @@ function syncPaintVisibility(painted = true) {
   }
 }
 
-function anySharedCustomLaneWantsPaint() {
-  for (let i = 0; i < _customPaintLaneList.length; i++) {
-    const record = _customPaintLaneList[i];
-    if (!record.active || record.target !== PAINT_TARGET_SHARED) continue;
-    if (typeof record.shouldPaint !== 'function') return true;
-    try {
-      if (record.shouldPaint(_customPaintFrame) !== false) return true;
-    } catch {
-      return true;
-    }
-  }
-  return false;
-}
-
 function paintFrame(keyhole, timestamp) {
   const started = nowMs();
   const sonar = isCyberSonarActive()
     ? createCyberSonarSampler(_canvasWidth, _canvasHeight, started)
     : null;
   setWorldOverlayGlassWeight(overlayGlassWeight(_eyeHeight, _canvasHeight));
-  const sharedWillPaint = _paintCount > 0 || anySharedCustomLaneWantsPaint();
-  if (sharedWillPaint || _canvasNeedsClear) {
+  _sharedCanvasPrepared = false;
+  if (_paintCount > 0) {
     clearCanvas(true, false, false);
+    _ctx.save();
+    // Nothing paints past an NVG / FLIR tube's rim.
+    clipToSensorAperture(_ctx);
+    _sharedCanvasPrepared = true;
   }
   _detectionSurfacePrepared = false;
   _surfaceCanvasPrepared = false;
@@ -4319,14 +4320,9 @@ function paintFrame(keyhole, timestamp) {
   _activeMorphCount = 0;
   declutterYieldingEntries(timestamp, keyhole);
   sortPooledRange(_paintQueue, _paintCount, comparePaintItems);
-  // The shared canvas is not clipped either. Cards already avoid solid chrome
-  // by placement, and every occluder composites above this host in the DOM, so
-  // the clip could only ever carve voids out of legitimate world content.
-  if (sharedWillPaint) {
-    _ctx.save();
-    // Nothing paints past an NVG / FLIR tube's rim.
-    clipToSensorAperture(_ctx);
-  }
+  // Shared canvas clip is applied lazily on first shared paint (_paintCount > 0
+  // or first active shared custom lane passing shouldPaint), so empty frames
+  // never dirty or composite a full-screen 2D canvas over an 8K WebGL scene.
   _deferredSurfaceThumbnails.length = 0;
   let itemIndex = 0;
   for (let lane = 0; lane < WORLD_OVERLAY_PAINT_LANES.length; lane++) {
@@ -4359,9 +4355,13 @@ function paintFrame(keyhole, timestamp) {
       itemIndex++;
     }
   }
-  if (sharedWillPaint) {
+  if (_sharedCanvasPrepared) {
     _ctx.restore();
     _canvasNeedsClear = true;
+    if (_canvas?.style) _canvas.style.visibility = 'visible';
+  } else {
+    if (_canvasNeedsClear) clearCanvas(true, false, false);
+    if (_canvas?.style) _canvas.style.visibility = 'hidden';
   }
   // Clear stale pixels on the z4 surface canvas when it held pixels from a
   // prior frame but every surface entry was culled, alpha=0, or clipped.
@@ -4377,8 +4377,6 @@ function paintFrame(keyhole, timestamp) {
   _diagnostics.paintMs = nowMs() - started;
   syncAccessibleActions();
   syncPaintVisibility();
-  _canvasNeedsClear =
-    _paintRectCount > 0 || activeCustomPaintLaneCount(PAINT_TARGET_SHARED) > 0;
 }
 
 function localizeScaledPlacement(placement, scale, out) {
@@ -4457,6 +4455,7 @@ function drawWorldOverlay() {
     // shared canvas is left as it is (a dormant host never sizes it).
     releaseDetectionSurface();
     releaseSurfaceCanvas();
+    if (_canvas?.style) _canvas.style.visibility = 'hidden';
     // Nothing is painted now, so nothing can be hit.
     _hitRectCount = 0;
     if (_accessibilitySignature) syncAccessibleActions();

@@ -295,6 +295,17 @@ export function createCesiumQuality(
 
   /** Parked MSAA sample count saved while temporarily lowered during high-DPR motion. */
   let parkedMsaa = null;
+  let adaptiveMotionAttrSet = false;
+
+  function setAdaptiveMotionAttr(active) {
+    const next = Boolean(active);
+    if (next === adaptiveMotionAttrSet) return;
+    adaptiveMotionAttrSet = next;
+    const el = globalThis.document?.documentElement;
+    if (!el) return;
+    if (next) el.setAttribute?.('data-gev-adaptive-motion', '1');
+    else el.removeAttribute?.('data-gev-adaptive-motion');
+  }
   /** Active pointers/buttons held on the canvas (never restore mid-drag pause). */
   const pointersDown = new Set();
   /** Scratch pose [px, py, pz, dx, dy, dz] for tight inertia-settle detection. */
@@ -396,13 +407,17 @@ export function createCesiumQuality(
     // While stepped down on a >=3x (e.g. 8K) display, drop MSAA to 1x to cut
     // per-frame FBO resolves and restore the exact configured MSAA when parked.
     if (ratio < dpr && dpr >= 3) {
+      setAdaptiveMotionAttr(true);
       if (parkedMsaa === null && scene.msaaSamples > 1) {
         parkedMsaa = scene.msaaSamples;
         scene.msaaSamples = 1;
       }
-    } else if (parkedMsaa !== null) {
-      scene.msaaSamples = parkedMsaa;
-      parkedMsaa = null;
+    } else {
+      setAdaptiveMotionAttr(false);
+      if (parkedMsaa !== null) {
+        scene.msaaSamples = parkedMsaa;
+        parkedMsaa = null;
+      }
     }
     // Synchronously resize the drawing buffer when stepping down (so any
     // immediate pointerdown pick/ReadPixels runs at 1920x1080 instead of 8K)
@@ -564,6 +579,7 @@ export function createCesiumQuality(
         return;
       }
       clearSettleTimer();
+      setAdaptiveMotionAttr(false);
       if (parkedMsaa !== null) {
         scene.msaaSamples = parkedMsaa;
         parkedMsaa = null;
@@ -825,6 +841,7 @@ export function createCesiumQuality(
       if (disposed) return;
       disposed = true;
       clearSettleTimer();
+      setAdaptiveMotionAttr(false);
       pointersDown.clear();
       signalListeners.clear();
       for (const off of removers) off();

@@ -105,12 +105,39 @@ function createGpuTimer(gl, ext) {
   };
 }
 
+/**
+ * Calls `touch` on a drag (a pointer move with a button down), a wheel or a
+ * touch move over `target`. Passive listeners; returns the remover.
+ * @param {EventTarget | null | undefined} target
+ * @param {() => void} touch
+ * @returns {() => void}
+ */
+function watchNavigationInput(target, touch) {
+  if (!target?.addEventListener) return () => {};
+  const onMove = (e) => {
+    if (e.buttons) touch();
+  };
+  const opts = { passive: true, capture: true };
+  target.addEventListener('pointermove', onMove, opts);
+  target.addEventListener('pointerdown', touch, opts);
+  target.addEventListener('wheel', touch, opts);
+  target.addEventListener('touchmove', touch, opts);
+  return () => {
+    target.removeEventListener('pointermove', onMove, opts);
+    target.removeEventListener('pointerdown', touch, opts);
+    target.removeEventListener('wheel', touch, opts);
+    target.removeEventListener('touchmove', touch, opts);
+  };
+}
+
 const MSAA_OPTIONS = Object.freeze([0, 2, 4, 8]);
 /** Screen-space error at detail 0, as a multiple of the error at detail 1. */
 const COARSEST = 8;
 const MAX_PIXEL_RATIO = 4;
 /** The camera moved between frames by more than this, metres. */
 const CAMERA_EPS_M = 0.01;
+/** A drag, wheel or touch this recent counts as the user moving the view, ms. */
+const INPUT_ACTIVE_MS = 400;
 /** Shared, never mutated: the empty reasons and holds of an idle frame. */
 const NONE = Object.freeze([]);
 const MAX_FPS = 240;
@@ -206,6 +233,8 @@ export function createCesiumQuality(
 
   /** The camera's world position at the last drawn frame (scratch). */
   const camPos = new Float64Array(3);
+  /** performance.now() of the last drag/wheel/touch on the canvas. */
+  let inputAt = -Infinity;
   let pixelRatio = 0;
   /** Whether the adaptive ladder sets the ratio: a setting of 0, or the
    *  display's own ratio asked for by number (Ultra on any display, High on
@@ -441,6 +470,14 @@ export function createCesiumQuality(
     }),
     ...(adaptiveRatio
       ? [
+          // Navigation input marks the view as being moved even when the
+          // camera has not yet changed between two drawn frames: on a GPU
+          // bound 8K canvas a frame is drawn every ~300 ms, so a drag's
+          // camera step lands between draws and `moving` read false (the
+          // frame was classed idle and the ratio never stepped down).
+          watchNavigationInput(widget.canvas ?? scene.canvas, () => {
+            inputAt = performance.now();
+          }),
           scene.postRender.addEventListener(() => {
             if (!followsAdaptive) return;
             const now = performance.now();
@@ -450,7 +487,9 @@ export function createCesiumQuality(
             // the next tick), so the draw time alone reads it as idle.
             // Reads into module scratch: nothing allocated per frame.
             const p = scene.camera?.positionWC;
+            const inputActive = now - inputAt < INPUT_ACTIVE_MS;
             const moving =
+              inputActive ||
               p !== undefined &&
               (Math.abs(p.x - camPos[0]) > CAMERA_EPS_M ||
                 Math.abs(p.y - camPos[1]) > CAMERA_EPS_M ||

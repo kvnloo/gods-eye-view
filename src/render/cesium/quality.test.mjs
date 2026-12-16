@@ -62,6 +62,7 @@ function fixture({
     scene,
     resolutionScale: 1,
     useBrowserRecommendedResolution: true,
+    canvas: new EventTarget(),
   };
   const requests = [];
   let targetFps = 60;
@@ -498,4 +499,32 @@ test('the msaa default stays within what the context can draw', () => {
   assert.deepEqual(msaa.options, [0, 2]);
   assert.equal(msaa.default, 2);
   assert.equal(quality.get().msaa, 2);
+});
+
+test('a drag on the canvas marks slow, GPU-bound frames as load, so the ratio steps down; the same frames with no input are idle', (t) => {
+  const drag = (widget) => {
+    const e = new Event('pointermove');
+    e.buttons = 1;
+    widget.canvas.dispatchEvent(e);
+  };
+  for (const withInput of [false, true]) {
+    let now = 0;
+    t.mock.method(performance, 'now', () => now);
+    const { widget, scene, quality } = fixture({ dpr: 4, adaptive: true });
+    quality.set({ pixelRatio: 0 });
+    for (let i = 0; i < 330; i++) {
+      now += 1000 / 60;
+      scene.postRender.raise();
+    }
+    now += 500; // idle
+    for (let i = 0; i < 12; i++) {
+      now += 300; // one 8K frame every 300 ms, a tiny CPU draw
+      if (withInput) drag(widget);
+      scene.postRender.raise();
+    }
+    const [w] = backingSize(widget, [1920, 1080], 4);
+    if (withInput) assert.ok(w < 7680, `stepped down under a drag (got ${w})`);
+    else assert.equal(w, 7680, 'no input, no camera: idle, not load');
+    t.mock.restoreAll();
+  }
 });

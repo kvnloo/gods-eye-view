@@ -17364,6 +17364,30 @@ test('each count tile page dot has a 24 px target', async (t) => {
   }
 });
 
+test('a count refresh that shows the same tiles does not measure the grid', async (t) => {
+  const { $, layers, notifyLayers } = countLayerGrid(t);
+  await settleInspectorIndex();
+  const grid = $('.view-context__tiles--counts');
+  let reads = 0;
+  Object.defineProperty(grid, 'offsetHeight', {
+    configurable: true,
+    get: () => {
+      reads += 1;
+      return 300;
+    },
+  });
+  // A new count, the same tiles in the same order: the camera moving does
+  // this every second, and each read is a forced layout.
+  layers[0].stats = { ...layers[0].stats, count: 77 };
+  notifyLayers();
+  await settleInspectorIndex();
+  assert.equal(reads, 0, 'the same tiles are not measured again');
+  $('[data-tile-step="next"]').click();
+  await settleInspectorIndex();
+  assert.ok(reads > 0, 'a new page is measured');
+  assert.equal(grid.style.minHeight, '300px');
+});
+
 test('a new width of the count grid measures it afresh; a new height alone does not', async (t) => {
   const observers = [];
   const RealResizeObserver = globalThis.ResizeObserver;

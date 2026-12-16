@@ -844,10 +844,16 @@ watch(tilePages, () => {
   tileGridHeight.value = 0;
 });
 function measureTileGrid() {
+  // The height only matters while the tiles page; reading it is a forced
+  // layout, so a single page never asks.
+  if (tilePages.value <= 1) return;
   const height = tileGrid.value?.offsetHeight ?? 0;
-  if (tilePages.value > 1 && height > tileGridHeight.value) tileGridHeight.value = height;
+  if (height > tileGridHeight.value) tileGridHeight.value = height;
 }
-watch(shownTiles, measureTileGrid, { flush: 'post' });
+// Which tiles are shown, not the array that holds them: the counts behind
+// the tiles recompute as the camera moves, and a new array of the same tiles
+// has the same height.
+watch(() => shownTiles.value.map((tile) => tile.id).join('|'), measureTileGrid, { flush: 'post' });
 // Dropping the height removes the min-height in the next render, so the
 // measure after it sees the new layout bare.
 function remeasureTileGrid() {

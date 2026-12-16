@@ -1,0 +1,228 @@
+{
+  "commit": "319957289af6f63169ee6ed34983603d2652d43a",
+  "cold_medians_base_candidate": {
+    "desktop_local": {
+      "cover_hidden_ms": [
+        3744.0,
+        3845.75
+      ],
+      "fcp_ms": [
+        82.0,
+        76.0
+      ],
+      "tbt_ms": [
+        1168.5,
+        1177.0
+      ],
+      "transfer_kb_js": [
+        3902.4,
+        3902.4
+      ]
+    },
+    "desktop_4g": {
+      "cover_hidden_ms": [
+        5801.5,
+        5774.75
+      ],
+      "fcp_ms": [
+        210.0,
+        210.0
+      ],
+      "tbt_ms": [
+        1151.5,
+        1138.0
+      ],
+      "transfer_kb_js": [
+        2185.0,
+        2185.0
+      ]
+    }
+  },
+  "active_min_median_max": {
+    "orbit_frame_p95_ms": [
+      216.7,
+      258.35,
+      450
+    ],
+    "orbit_fps": [
+      3.5,
+      6.15,
+      6.7
+    ],
+    "js_heap_used_mb": [
+      63.58,
+      87.84,
+      90.07
+    ],
+    "idle_gpu_fps": [
+      4,
+      5.665,
+      7.33
+    ],
+    "console_errors": [
+      0,
+      0.0,
+      0
+    ],
+    "page_errors": [
+      0,
+      0.0,
+      0
+    ],
+    "hud_mounted_views": [
+      9,
+      9.0,
+      9
+    ]
+  },
+  "failures": [
+    "1-active1 orbit_frame_p95_ms",
+    "1-active1 desktop_local canvas_non_blank",
+    "1-active1 desktop_local hud_mounted_views",
+    "1-active1 desktop_local idle_gpu_fps",
+    "1-active2 orbit_frame_p95_ms",
+    "1-active2 desktop_local canvas_non_blank",
+    "1-active2 desktop_local hud_mounted_views",
+    "1-active2 desktop_local idle_gpu_fps",
+    "2-active1 orbit_frame_p95_ms",
+    "2-active1 desktop_local canvas_non_blank",
+    "2-active1 desktop_local hud_mounted_views",
+    "2-active1 desktop_local idle_gpu_fps",
+    "2-active2 orbit_frame_p95_ms",
+    "2-active2 desktop_local canvas_non_blank",
+    "2-active2 desktop_local hud_mounted_views",
+    "2-active2 desktop_local idle_gpu_fps",
+    "3-active1 orbit_frame_p95_ms",
+    "3-active1 desktop_local canvas_non_blank",
+    "3-active1 desktop_local hud_mounted_views",
+    "3-active1 desktop_local idle_gpu_fps",
+    "3-active2 orbit_frame_p95_ms",
+    "3-active2 desktop_local canvas_non_blank",
+    "3-active2 desktop_local hud_mounted_views",
+    "3-active2 desktop_local idle_gpu_fps",
+    "4-active1 orbit_frame_p95_ms",
+    "4-active1 desktop_local canvas_non_blank",
+    "4-active1 desktop_local hud_mounted_views",
+    "4-active1 desktop_local idle_gpu_fps",
+    "4-active2 orbit_frame_p95_ms",
+    "4-active2 desktop_local canvas_non_blank",
+    "4-active2 desktop_local hud_mounted_views",
+    "4-active2 desktop_local idle_gpu_fps",
+    "desktop_local median cover_hidden_ms"
+  ],
+  "base": "bab2cc08e971fd6b8fcd0bacc2ea7d4161f63356",
+  "source": "gs://kraj-gpu-credits-phase0/gev-opt/receipts/gev-opt-s4-syn-gm6k5vfg-r2/results/",
+  "device": "us-central1-a Spot NVIDIA L4, g2-standard-16, ANGLE Vulkan",
+  "entry_js": {
+    "bytes": 5323959,
+    "delta_bytes": 0,
+    "sha256": "c8a562c203821fc76df14ca45fe5e0c711ca14d3c8e9584b5a32364b475214b8"
+  },
+  "active": [
+    {
+      "sample": "1-active1",
+      "screenshot": "1-active1/desktop_local.png",
+      "mounted_at_boot": 10,
+      "orbit_frame_p95_ms": 450,
+      "orbit_fps": 3.5,
+      "idle_gpu_fps": 6,
+      "js_heap_used_mb": 67.75,
+      "hud_mounted_views": 9,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 0
+    },
+    {
+      "sample": "1-active2",
+      "screenshot": "1-active2/desktop_local.png",
+      "mounted_at_boot": 10,
+      "orbit_frame_p95_ms": 266.6,
+      "orbit_fps": 6.2,
+      "idle_gpu_fps": 6.67,
+      "js_heap_used_mb": 88.54,
+      "hud_mounted_views": 9,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 0
+    },
+    {
+      "sample": "2-active1",
+      "screenshot": "2-active1/desktop_local.png",
+      "mounted_at_boot": 10,
+      "orbit_frame_p95_ms": 233.4,
+      "orbit_fps": 6.1,
+      "idle_gpu_fps": 7.33,
+      "js_heap_used_mb": 88.08,
+      "hud_mounted_views": 9,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 0
+    },
+    {
+      "sample": "2-active2",
+      "screenshot": "2-active2/desktop_local.png",
+      "mounted_at_boot": 10,
+      "orbit_frame_p95_ms": 250.1,
+      "orbit_fps": 6.2,
+      "idle_gpu_fps": 5.33,
+      "js_heap_used_mb": 88.04,
+      "hud_mounted_views": 9,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 0
+    },
+    {
+      "sample": "3-active1",
+      "screenshot": "3-active1/desktop_local.png",
+      "mounted_at_boot": 10,
+      "orbit_frame_p95_ms": 216.7,
+      "orbit_fps": 6.7,
+      "idle_gpu_fps": 4.67,
+      "js_heap_used_mb": 72.34,
+      "hud_mounted_views": 9,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 0
+    },
+    {
+      "sample": "3-active2",
+      "screenshot": "3-active2/desktop_local.png",
+      "mounted_at_boot": 10,
+      "orbit_frame_p95_ms": 250,
+      "orbit_fps": 5.6,
+      "idle_gpu_fps": 6.67,
+      "js_heap_used_mb": 90.07,
+      "hud_mounted_views": 9,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 0
+    },
+    {
+      "sample": "4-active1",
+      "screenshot": "4-active1/desktop_local.png",
+      "mounted_at_boot": 10,
+      "orbit_frame_p95_ms": 266.6,
+      "orbit_fps": 6.3,
+      "idle_gpu_fps": 4,
+      "js_heap_used_mb": 87.64,
+      "hud_mounted_views": 9,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 0
+    },
+    {
+      "sample": "4-active2",
+      "screenshot": "4-active2/desktop_local.png",
+      "mounted_at_boot": 10,
+      "orbit_frame_p95_ms": 316.6,
+      "orbit_fps": 5.7,
+      "idle_gpu_fps": 4,
+      "js_heap_used_mb": 63.58,
+      "hud_mounted_views": 9,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 0
+    }
+  ],
+  "watchdog_estimate_usd": 0.544444
+}

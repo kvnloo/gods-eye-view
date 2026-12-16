@@ -219,11 +219,15 @@ const encodingExtension = { br: '.br', gzip: '.gz' };
 /**
  * Vite plugin: precompressed sidecars at build time; at preview time those
  * sidecars streamed straight out, with the caching of {@link cacheControlFor}.
- * @param {{ after?: { reset(): void, done: Promise<unknown> }, headers?: Record<string, string> }} [options]
+ * @param {{ after?: { reset(): void, done: Promise<unknown> }, headers?: Record<string, string>, indexVariant?: (url: URL) => string | undefined }} [options]
  *   `after` holds the build open until Cesium's files are copied in;
  *   `headers` are the security headers every response carries.
  */
-export function staticDeliveryPlugin({ after, headers = {} } = {}) {
+export function staticDeliveryPlugin({
+  after,
+  headers = {},
+  indexVariant,
+} = {}) {
   let config;
   let applies = false;
   return {
@@ -259,7 +263,7 @@ export function staticDeliveryPlugin({ after, headers = {} } = {}) {
         server.config.build.outDir,
       );
       server.middlewares.use((req, res, next) => {
-        void serveBuilt(outDir, headers, req, res).then(
+        void serveBuilt(outDir, headers, req, res, indexVariant).then(
           (handled) => {
             if (!handled) next();
           },
@@ -271,18 +275,26 @@ export function staticDeliveryPlugin({ after, headers = {} } = {}) {
 }
 
 /** Serve a built file's sidecar. Resolves false when the request is not ours. */
-async function serveBuilt(outDir, headers, req, res) {
+async function serveBuilt(outDir, headers, req, res, indexVariant) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-  let pathname;
+  let pathname, url;
   try {
-    pathname = decodeURIComponent(
-      new URL(req.url || '/', 'http://localhost').pathname,
-    );
+    url = new URL(req.url || '/', 'http://localhost');
+    pathname = decodeURIComponent(url.pathname);
   } catch {
     return false;
   }
   if (pathname.startsWith(PANEL_BASE) || pathname.includes('\0')) return false;
-  const requested = pathname === '/' ? '/index.html' : pathname;
+  let requested = pathname === '/' ? '/index.html' : pathname;
+  // Select optional documents during the existing index lookup. Keep the
+  // same revalidation policy and route uncompressed fallbacks to that file.
+  if (requested === '/index.html' && url.search && indexVariant) {
+    const variant = indexVariant(url);
+    if (variant) {
+      requested = variant;
+      req.url = variant + url.search;
+    }
+  }
   const file = path.join(outDir, requested);
   if (file !== outDir && !file.startsWith(outDir + path.sep)) return false;
   const original = await stat(file).catch(() => null);

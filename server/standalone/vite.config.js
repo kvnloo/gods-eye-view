@@ -1,3 +1,4 @@
+import { synergyPlugin } from './synergy.js';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import { resolveAllowedHosts } from '../../build/allowedHosts.js';
@@ -41,6 +42,7 @@ export function standaloneConfig(
   const tools = standaloneVoiceTools();
   return createBrowserViteConfig({
     plugins: [
+      synergyPlugin(),
       ...localProviderPlugins({
         realtime: { tools },
         gemini: { tools },

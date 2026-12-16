@@ -45,7 +45,19 @@ const SCENARIOS = {
   desktop: { viewport: { width: 1920, height: 1080, deviceScaleFactor: 1 }, preset: null },
   // A 1080p-CSS window on a 4x panel (7680x4320 device pixels), Ultra.
   '8k': { viewport: { width: 1920, height: 1080, deviceScaleFactor: 4 }, preset: 'ultra' },
+  // The 8K floor rung drawn natively: the same 1920x1080 backing store the adaptive
+  // DPR lands on, with no 8K buffer ever allocated. Isolates scene cost from fill.
+  floor: { viewport: { width: 1920, height: 1080, deviceScaleFactor: 1 }, preset: 'ultra' },
+  // Low-end "potato": 4x CPU throttle, 500 synthetic entities drawn over the photoreal scene.
+  dense_field_potato: { viewport: { width: 1920, height: 1080, deviceScaleFactor: 1 }, preset: null, cpuThrottle: 4, entities: 500 },
 };
+// GEV_BENCH_PRESET=low|balanced|high|ultra|auto, or GEV_BENCH_DIAG=preset-<name> (the
+// launcher's `scenario+diag` token only reaches the bench as GEV_BENCH_DIAG).
+const presetOverride = process.env.GEV_BENCH_PRESET || (/^preset-/.test(process.env.GEV_BENCH_DIAG || '') ? process.env.GEV_BENCH_DIAG.slice(7) : '');
+if (presetOverride) {
+  const preset = presetOverride === 'auto' ? null : presetOverride;
+  for (const sc of Object.values(SCENARIOS)) sc.preset = preset;
+}
 const scenario = SCENARIOS[args.scenario];
 if (!scenario) throw new Error(`unknown scenario ${args.scenario}`);
 
@@ -332,8 +344,25 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     }
   });
 
+  if (scenario.cpuThrottle) await cdp.send('Emulation.setCPUThrottlingRate', { rate: scenario.cpuThrottle });
+  await cdp.send('Performance.enable');
+  const perfMetrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
   await page.evaluateOnNewDocument(() => {
     globalThis.__gevAdaptiveTrace = [];
+    // A GPU frame is a rAF tick in which any WebGL draw call was issued since the last tick.
+    const d = { draws: 0, frames: 0, seen: 0 };
+    globalThis.__gevDraw = d;
+    for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) {
+      for (const C of [globalThis.WebGL2RenderingContext, globalThis.WebGLRenderingContext]) {
+        const orig = C?.prototype?.[name];
+        if (orig) C.prototype[name] = function (...a) { d.draws += 1; return orig.apply(this, a); };
+      }
+    }
+    const tick = () => {
+      if (d.draws !== d.seen) { d.frames += 1; d.seen = d.draws; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   });
   await page.evaluateOnNewDocument((preset) => {
     try {
@@ -419,6 +448,8 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   peak = 0;
   const motionStartIdx = tiles.length;
   const traceStart = await page.evaluate(() => (globalThis.__gevAdaptiveTrace || []).length);
+  const m0 = await perfMetrics();
+  const wall0 = performance.now();
   const vp = scenario.viewport;
   const framesP = page.evaluate(
     () =>
@@ -447,8 +478,18 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   const deltas = await framesP;
   const motionTiles = tiles.slice(motionStartIdx);
   const motionPeak = peak;
+  const m1 = await perfMetrics();
+  const wallMs = performance.now() - wall0;
+  const heapMotionMb = m1.JSHeapUsedSize / 1048576;
   // After motion: idle long enough for the adaptive ratio to snap back.
   await sleep(5000);
+  // Idle window: 5 s with nothing touching the page; count frames that issued draws.
+  const idleF0 = await page.evaluate(() => globalThis.__gevDraw.frames);
+  const idleT0 = performance.now();
+  await sleep(5000);
+  const idleF1 = await page.evaluate(() => globalThis.__gevDraw.frames);
+  const idleGpuFps = (idleF1 - idleF0) / ((performance.now() - idleT0) / 1000);
+  const m2 = await perfMetrics();
   const afterCanvas = await canvasSize();
   if (args.shots) await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_${tag}_parked.png`) });
   const events = await page.evaluate(() => window.__pr.events);
@@ -496,6 +537,11 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     orbit_p50_ms: round(pct(deltas, 50)),
     orbit_p95_ms: round(pct(deltas, 95)),
     orbit_frames: deltas.length,
+    js_heap_used_mb: round(Math.max(heapMotionMb, m2.JSHeapUsedSize / 1048576)),
+    idle_gpu_fps: round(idleGpuFps, 2),
+    orbit_main_thread_busy_pct: round(((m1.TaskDuration - m0.TaskDuration) * 1000 / wallMs) * 100),
+    orbit_script_pct: round(((m1.ScriptDuration - m0.ScriptDuration) * 1000 / wallMs) * 100),
+    orbit_layout_style_pct: round((((m1.LayoutDuration - m0.LayoutDuration) + (m1.RecalcStyleDuration - m0.RecalcStyleDuration)) * 1000 / wallMs) * 100),
     gl_renderer: glRenderer,
     input_events_over_16ms: pointer.length,
     input_latency_p50_ms: round(pct(pointer, 50)),

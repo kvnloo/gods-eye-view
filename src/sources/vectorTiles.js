@@ -498,11 +498,13 @@ export function createVectorTileSource({
           bytes: bytes.byteLength,
         });
         const decodeStart = performance.now();
-        const decoded = decode(bytes, tile.z, tile.x, tile.y);
+        // A decoder may take the buffer (worker transfer), emptying `bytes`.
+        const byteLength = bytes.byteLength;
+        const decoded = await decode(bytes, tile.z, tile.x, tile.y);
         phaseTiming('decode', decodeStart, { source: allowedOrigin, key });
         ownedSignal.throwIfAborted();
         // Body-based decoded-storage estimate; projections may increase it.
-        return { value: decoded, size: bytes.byteLength * 4 };
+        return { value: decoded, size: byteLength * 4 };
       } finally {
         release();
       }

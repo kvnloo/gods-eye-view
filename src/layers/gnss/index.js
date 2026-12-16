@@ -9,7 +9,10 @@ import { formatNumber, msg, t, tn } from '../../i18n/index.js';
 // The bands in short, beside the score's name (LEVEL_MEASURE).
 import { GNSS_BAND_WORDS } from '../../data/layerCodeWords.js';
 import { translateFeedError } from '../../ui/statusText.js';
+import { computePool } from '../../workers/computePool.js';
+import { h3KeyAt } from '../../workers/kernels.js';
 import {
+  GNSS_H3_RESOLUTION,
   GNSS_LEVEL_COLORS,
   GNSS_WINDOW_MS,
   accumulateGnssObservations,
@@ -20,6 +23,25 @@ import {
   gnssProvenance,
   pruneGnssObservations,
 } from './records.js';
+/** H3 cell key of each row, binned on a worker; `null` where a row has no position. */
+async function gnssRowCells(rows) {
+  const coords = new Float64Array(rows.length * 2);
+  rows.forEach((row, i) => {
+    coords[i * 2] = row.lat;
+    coords[i * 2 + 1] = row.lon;
+  });
+  const cells = await computePool().run(
+    'h3Bin',
+    { coords, resolution: GNSS_H3_RESOLUTION },
+    [coords.buffer],
+  );
+  return rows.map((row, i) =>
+    Number.isFinite(row.lat) && Number.isFinite(row.lon)
+      ? h3KeyAt(cells, i)
+      : null,
+  );
+}
+
 /** Farthest a sampled area answers for a point it does not cover (km). */
 const NEAREST_SAMPLE_KM = 400;
 
@@ -326,10 +348,14 @@ export function createGnssIntegrityLayer({
         // Date the rows by when the proxy observed them: a cached or stale
         // replay keeps its original age instead of restarting the window.
         // The proxy reports that age, so client and server clocks never mix.
+        const cells = await gnssRowCells(snapshot.rows ?? []);
+        if (request.signal.aborted || _request !== request || !_enabled)
+          return false;
         const at = now();
         accumulateGnssObservations(_observations, snapshot.rows, at, {
           windowMs,
           observedAt: at - snapshot.ageMs,
+          cells,
         });
         _cells = binGnssCells(_observations);
         render();

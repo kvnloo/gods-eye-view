@@ -1,8 +1,6 @@
-import { isDrivableFlowSegment } from './roadModes.js';
 import { createVectorTileSource } from '../../sources/vectorTiles.js';
-import { clipTileLine } from '../../sources/openFreeMap.js';
-import { tileToBBox } from '../../data/tomtomTiles.js';
-import { decodeFlowTile } from './flowDecode.js';
+import { computePool } from '../../workers/computePool.js';
+import { clipFlowSegment } from './flowTileSegments.js';
 
 const FLOW_TILE_PATH = (z, x, y) => `/api/tomtom/flow/${z}/${x}/${y}.pbf`;
 
@@ -40,19 +38,6 @@ function tileFreshness(response) {
   };
 }
 
-/**
- * Clip a flow line to a box. Every piece keeps its uncut line as `line`, so
- * pieces of one line that doubles back are never paired with each other.
- */
-function clipFlowSegment(segment, bbox) {
-  const line = segment.line || segment;
-  return clipTileLine(segment.coords, bbox).map((coords) => ({
-    ...segment,
-    coords,
-    line,
-  }));
-}
-
 /** Own one bounded decoded flow cache; every request still passes the server tile budget. */
 export function createFlowTileSource({
   fetchImpl = (...args) => globalThis.fetch(...args),
@@ -65,16 +50,24 @@ export function createFlowTileSource({
   const tiles = createVectorTileSource({
     template: FLOW_TILE_PATH('{z}', '{x}', '{y}'),
     allowedOrigin: 'http://localhost',
-    decode: (bytes, z, x, y) => {
+    decode: async (bytes, z, x, y) => {
       // Take the mark before decoding, so a tile that fails to decode
       // leaves nothing behind.
       const path = FLOW_TILE_PATH(z, x, y);
       const entry = pending.get(path);
       const mark = entry?.mark;
       entry?.release();
-      const segments = decodeFlowTile(bytes, z, x, y, { strict: true })
-        .filter(isDrivableFlowSegment)
-        .flatMap((segment) => clipFlowSegment(segment, tileToBBox(z, x, y)));
+      // The worker takes the tile's buffer; a view onto a larger buffer is copied out first.
+      const view = bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes;
+      const buffer =
+        view.byteOffset === 0 && view.byteLength === view.buffer.byteLength
+          ? view.buffer
+          : view.slice().buffer;
+      const segments = await computePool().run(
+        'flowTile',
+        { bytes: buffer, z, x, y },
+        [buffer],
+      );
       if (mark) freshness.set(segments, mark);
       return segments;
     },

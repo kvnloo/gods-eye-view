@@ -209,8 +209,9 @@ export function gnssCellRing(cell) {
  * @param {Map<string, {cell: string, seenAt: number, degradedAt: number|null}>} store
  * @param {ReturnType<typeof normalizeGnssAircraft>} rows
  * @param {number} nowMs
- * @param {{windowMs?: number, resolution?: number, observedAt?: number}} [options]
- *   `observedAt` is the snapshot's observation time (defaults to `nowMs`;
+ * @param {{windowMs?: number, resolution?: number, observedAt?: number, cells?: (string|null)[]}} [options]
+ *   `cells` are the rows' cell keys when already binned (off the main
+ *   thread); a missing entry is binned here. `observedAt` is the snapshot's observation time (defaults to `nowMs`;
  *   a future time is clamped to `nowMs`, a non-finite one adds nothing).
  * @returns {Map} The same store, pruned to the window.
  */
@@ -222,13 +223,14 @@ export function accumulateGnssObservations(
     windowMs = GNSS_WINDOW_MS,
     resolution = GNSS_H3_RESOLUTION,
     observedAt = nowMs,
+    cells = null,
   } = {},
 ) {
   const at = Number.isFinite(observedAt) ? Math.min(observedAt, nowMs) : NaN;
   if (Number.isFinite(at) && nowMs - at <= windowMs) {
-    for (const row of rows || []) {
+    for (const [index, row] of (rows || []).entries()) {
       if (!Number.isFinite(row?.lat) || !Number.isFinite(row?.lon)) continue;
-      const cell = gnssCellKey(row.lat, row.lon, resolution);
+      const cell = cells?.[index] ?? gnssCellKey(row.lat, row.lon, resolution);
       const key = `${row.hex}|${cell}`;
       const previous = store.get(key);
       const previousDegradedAt = previous?.degradedAt ?? null;

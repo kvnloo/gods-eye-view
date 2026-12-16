@@ -13,7 +13,13 @@ import {
   satrecFromElements,
 } from '../../sources/orbitalElements.js';
 import { fromDegrees } from '../../geo/ellipsoid.js';
-import { ORBIT_PATH_STEPS, ISS_NORAD } from './policy.js';
+import { ISS_NORAD } from './policy.js';
+import {
+  orbitalPeriodSeconds,
+  orbitPathGeodetic,
+  orbitPathOffsets,
+  orbitPathPositions,
+} from './orbitPath.js';
 import { orbitChevrons } from './orbitChevrons.js';
 import { hypot2, hypot3 } from '../../geo/vector.js';
 
@@ -152,11 +158,6 @@ export function createOrbits({ state: layerState, services, parts, source }) {
     }
   }
 
-  function orbitalPeriodSeconds(satrec) {
-    const meanMotion = satrec.no * (1440 / (2 * Math.PI));
-    return 86400 / Math.max(meanMotion, 0.1);
-  }
-
   /**
    * Compute full orbital path as ECEF `{x, y, z}` positions, metres.
    * Local chord refinement uses `<= 0.25 s` steps over `±20 s` (`< 0.07 m`
@@ -171,64 +172,12 @@ export function createOrbits({ state: layerState, services, parts, source }) {
    */
 
   function computeOrbitPath(satrec, referenceDate, { centered = false } = {}) {
-    const periodSec = orbitalPeriodSeconds(satrec);
-    const halfPeriodSec = periodSec / 2;
-    const stepSec = periodSec / ORBIT_PATH_STEPS;
-    const nearWindowSec = Math.min(220, halfPeriodSec * 0.4);
-    const fineStepSec = Math.min(stepSec, 2.5);
-    const ultraFineWindowSec = Math.min(20, nearWindowSec * 0.5);
-    const ultraFineStepSec = Math.min(fineStepSec, 0.25);
-    const offsets = [];
-    if (centered) {
-      for (let s = -halfPeriodSec; s < -nearWindowSec; s += stepSec)
-        offsets.push(s);
-      for (let s = -nearWindowSec; s < -ultraFineWindowSec; s += fineStepSec)
-        offsets.push(s);
-      for (
-        let s = -ultraFineWindowSec;
-        s < ultraFineWindowSec;
-        s += ultraFineStepSec
-      )
-        offsets.push(s);
-      for (let s = ultraFineWindowSec; s < nearWindowSec; s += fineStepSec)
-        offsets.push(s);
-      for (let s = nearWindowSec; s < halfPeriodSec; s += stepSec)
-        offsets.push(s);
-      offsets.push(halfPeriodSec);
-    } else {
-      for (let s = 0; s < nearWindowSec; s += fineStepSec) offsets.push(s);
-      const midEnd = periodSec - nearWindowSec;
-      for (let s = nearWindowSec; s < midEnd; s += stepSec) offsets.push(s);
-      for (let s = midEnd; s < periodSec; s += fineStepSec) offsets.push(s);
-      offsets.push(periodSec);
-    }
-
-    const positions = [];
-    const baseTime = referenceDate.getTime();
-    // Fix GMST to reference time so the orbital ring closes.
-    // Without this, Earth rotation during the orbit period (~24° for LEO)
-    // shifts the end point west of the start, leaving a visible gap.
-    const fixedGmst = gstime(referenceDate);
-
-    for (const offsetSec of offsets) {
-      const t = new Date(baseTime + offsetSec * 1000);
-      try {
-        const posVel = propagate(satrec, t);
-        if (!posVel.position || typeof posVel.position === 'boolean') continue;
-        const geo = eciToGeodetic(posVel.position, fixedGmst);
-        positions.push(
-          fromDegrees(
-            degreesLong(geo.longitude),
-            degreesLat(geo.latitude),
-            geo.height * 1000,
-          ),
-        );
-      } catch {
-        continue;
-      }
-    }
-
-    return positions;
+    const geodetic = orbitPathGeodetic(
+      satrec,
+      referenceDate.getTime(),
+      orbitPathOffsets(orbitalPeriodSeconds(satrec), centered),
+    );
+    return orbitPathPositions(geodetic);
   }
 
   /**

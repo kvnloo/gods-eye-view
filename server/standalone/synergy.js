@@ -12,7 +12,7 @@ export function wantsSynergy(path) {
   );
 }
 
-const entry = 'src/synergy/mount.js';
+const entry = 'src/render/cesium/synergy/mount.js';
 const script = (src) => '<script type="module" src="/' + src + '"></script>';
 
 // Keep the optional app out of the main module graph (including preloads).

@@ -8,9 +8,8 @@ import {
   glassPane,
   taskBundle,
 } from '../../synergy/taskDispatch.js';
-import { reliefGlobe } from '../../synergy/globe.js';
 
-const props = defineProps({ deck: Object });
+const props = defineProps({ deck: Object, connectGlobe: Function });
 const current = ref('harvey'),
   layers = ref(['sites', 'corridors']),
   pins = ref({}),
@@ -157,14 +156,10 @@ onMounted(() => {
       if (id !== 'demo' && Date.now() - p.seen > 15000) peers.value.delete(id);
   }, 5000);
   waiting = setInterval(() => {
-    if (
-      !window.__godsEyeView?.viewer ||
-      !window.__CESIUM__ ||
-      !document.querySelector('#loading-screen.hidden')
-    )
-      return;
+    if (!document.querySelector('#loading-screen.hidden')) return;
+    globe = props.connectGlobe?.();
+    if (!globe) return;
     clearInterval(waiting);
-    globe = reliefGlobe(window.__godsEyeView, window.__CESIUM__);
     draw();
     globe.focus(dossier.value);
     ready.value = true;

@@ -438,30 +438,33 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
           !gl.drawingBufferHeight
         )
           return;
-        if (gl.getParameter(gl.FRAMEBUFFER_BINDING) !== null) return;
+        const target = gl.READ_FRAMEBUFFER ?? gl.FRAMEBUFFER;
+        const binding = gl.READ_FRAMEBUFFER_BINDING ?? gl.FRAMEBUFFER_BINDING;
+        const previous = gl.getParameter(binding);
         let lit = 0;
         let darkest = 255;
         let brightest = 0;
-        for (const [u, v] of [
-          [0.4, 0.4],
-          [0.6, 0.4],
-          [0.4, 0.6],
-          [0.6, 0.6],
-          [0.5, 0.5],
-        ]) {
-          gl.readPixels(
-            Math.floor(u * gl.drawingBufferWidth),
-            Math.floor(v * gl.drawingBufferHeight),
-            1,
-            1,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            pixel,
-          );
-          const light = Math.max(pixel[0], pixel[1], pixel[2]);
-          if (pixel[3] && light > 24) lit += 1;
-          darkest = Math.min(darkest, light);
-          brightest = Math.max(brightest, light);
+        gl.bindFramebuffer(target, null);
+        try {
+          for (const v of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+            for (const u of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+              gl.readPixels(
+                Math.floor(u * gl.drawingBufferWidth),
+                Math.floor(v * gl.drawingBufferHeight),
+                1,
+                1,
+                gl.RGBA,
+                gl.UNSIGNED_BYTE,
+                pixel,
+              );
+              const light = Math.max(pixel[0], pixel[1], pixel[2]);
+              if (pixel[3] && light > 24) lit += 1;
+              darkest = Math.min(darkest, light);
+              brightest = Math.max(brightest, light);
+            }
+          }
+        } finally {
+          gl.bindFramebuffer(target, previous);
         }
         if (lit >= 3 && brightest - darkest >= 12) {
           const now = performance.now();

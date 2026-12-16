@@ -1,7 +1,7 @@
 # Spot L4 panel
 
 Ledger entries 9–15 and `receipt.json` describe v1. Reproduce that panel
-or the original `settled.sh` diagnostic at d1e8426f0. Entries 16–17 cover
+or the original `settled.sh` diagnostic at d1e8426f0. Entries 16–18 cover
 the v2 panel. Use a separate GPU guest without a checkout and keep both
 production builds in independent directories.
 

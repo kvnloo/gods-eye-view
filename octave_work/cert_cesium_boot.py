@@ -122,7 +122,8 @@ def main():
 
     if args.samples.exists():
         raise ValueError("Use a fresh samples file for a certification run")
-    result = run_tier_b(run("A"), run("B"), True, cfg, exclude_seeds=(0,))
+    exclude_seeds = (0, *evidence.get("excluded_seeds", []))
+    result = run_tier_b(run("A"), run("B"), True, cfg, exclude_seeds=exclude_seeds)
     scores = {metric: summarize(samples, metric, cfg) for metric in METRICS}
     checks = {
         metric: (

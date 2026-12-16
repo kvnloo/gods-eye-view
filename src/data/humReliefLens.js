@@ -313,6 +313,7 @@ export function renderHumReliefBadge(
   const badge = doc.createElement('aside');
   badge.id = HUM_RELIEF_BADGE_ID;
   badge.setAttribute('role', 'status');
+  // i18n-ignore: fixed English epistemic-provenance tag, the same in every language
   badge.setAttribute('aria-label', 'HUM-15 epistemic provenance');
   badge.dataset.stratum = bundle?.layer ?? 'L4';
   badge.dataset.stage0Tag = 'L0/synthetic';
@@ -330,6 +331,7 @@ export function renderHumReliefBadge(
     'background:rgba(10,14,20,0.88);color:#f8fafc;font:600 11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;' +
     'box-shadow:0 4px 16px rgba(0,0,0,0.45);pointer-events:auto;';
   badge.textContent =
+    // i18n-ignore: fixed English epistemic-provenance tag, the same in every language
     `HUM-15 RELIEF (${modeLabel}) · ${bundle?.layer ?? 'L4'} MODEL · L0/synthetic · ` +
     `NO FIELD OBS${unmetStr ? ` · ${unmetStr}` : ''}${shaShort ? ` · sha:${shaShort}` : ''}`;
   doc.body.appendChild(badge);

@@ -1,7 +1,7 @@
 import { startStartupGlobe } from './standalone/startupGlobe.js';
 
 const globe = startStartupGlobe(
-  document.getElementById('cesiumContainer'),
+  document.getElementById('startup-globe-host'),
   document.getElementById('loading-screen'),
 );
 

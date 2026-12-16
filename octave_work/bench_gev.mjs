@@ -427,7 +427,7 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
       }
       // The DOM canvas can exist while the default framebuffer is still
       // black. Sample the actual preserved drawing buffer after a draw.
-      const isGlobeCanvas = (gl) => gl.canvas.closest?.('#cesiumContainer');
+      const isGlobeCanvas = (gl) => gl.canvas.closest?.('#startup-globe-host, #cesiumContainer');
       const pixel = new Uint8Array(4);
       const trackedCanvases = new WeakSet();
       const measureGlobeFrame = (gl) => {

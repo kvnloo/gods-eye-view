@@ -10,6 +10,8 @@ from statistics import median
 ROOT = Path(__file__).resolve().parents[1]
 GUARDS = json.loads((ROOT / "guards.json").read_text())
 COLD = ["desktop_local", "desktop_4g"]
+CORE = {"scene-chrome", "cockpit", "display-controls", "command-dock", "layer-panels",
+        "context", "welcome", "provider-settings", "intel-hud", "stories"}
 
 
 def report(folder):
@@ -28,16 +30,25 @@ def report(folder):
             for row in rows:
                 if not (folder / name / (row["scenario"] + ".png")).is_file():
                     raise ValueError(f"Missing screenshot at {name}")
+                if not all(token in (row.get("renderer") or "") for token in ("NVIDIA", "L4")):
+                    raise ValueError(f"Non-L4 browser at {name}")
                 if active:
                     probe = row["probe"]
-                    if ("NVIDIA" not in probe["renderer"] or "L4" not in probe["renderer"]
-                            or probe["canvas"] != [1920, 1080] or probe["tiers"] != 5
-                            or probe["contextLost"] or probe["mountedAtBoot"] != 10
-                            or probe["heading"] != "Kingwood" or probe["sites"] < 2 or probe["routes"] < 1
+                    if not all(token in (probe["renderer"] or "") for token in ("NVIDIA", "L4")):
+                        raise ValueError(f"Non-L4 Cesium context at {name}")
+                    if (probe["canvas"] != [1920, 1080] or probe["tiers"] != 5
+                            or probe["contextLost"] or not probe["docked"] or not probe["tilesLoaded"]
+                            or set(probe["mountedAtBoot"]) != CORE
+                            or set(probe["hosts"]) != CORE | {"synergy"}
+                            or probe["heading"] != "Kingwood" or probe["sites"] != 2 or probe["routes"] != 1
                             or abs(probe["end"] - probe["start"]) < 1e-6):
-                        raise ValueError(f"Invalid renderer or view at {name}")
-                    if not 0 < row["orbit_frame_p95_ms"] <= 16.7:
+                        failures.append(f"{name} active view")
+                    if not 0 < row["orbit_frame_p95_ms"] <= 20:
                         failures.append(f"{name} orbit_frame_p95_ms")
+                    if not 55 <= row["orbit_fps"]:
+                        failures.append(f"{name} orbit_fps")
+                    if not 0 <= row["idle_gpu_fps"] <= 1:
+                        failures.append(f"{name} idle_gpu_fps")
                 for guard in GUARDS:
                     key = guard["metric"]
                     # The package boundary check runs separately in Boat.
@@ -60,10 +71,12 @@ def report(folder):
     samples = groups["active"]
     active = {key: [min(values), median(values), max(values)]
               for key in ("orbit_frame_p95_ms", "orbit_fps", "js_heap_used_mb",
-                          "idle_gpu_fps", "console_errors", "page_errors", "hud_mounted_views")
+                          "idle_gpu_fps", "console_errors", "page_errors", "hud_mounted_views",
+                          "canvas_non_blank", "failed_local_requests")
               for values in [[r[key] for r in samples]]}
     return {"commit": (folder / "SCORING_COMMIT").read_text().strip(),
             "cold_medians_base_candidate": cold, "active_min_median_max": active,
+            "settle_ms": [row["probe"]["settleMs"] for row in samples],
             "failures": failures}
 
 

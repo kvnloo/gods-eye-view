@@ -444,7 +444,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   if (diag && DIAG_CSS[diag]) await page.addStyleTag({ content: DIAG_CSS[diag] });
   // Scene-feature bisect: `gpu-<feature>[,<feature>]` turns features off before the orbit.
   // Always records who holds the loop continuous at idle.
-  const gpuOff = /^gpu-/.test(diag) ? diag.slice(4).split(',') : [];
+  const gpuOff = /^gpu-/.test(diag) ? diag.slice(4).split('+') : [];
   const probe = await page.evaluate((off) => {
     const { scene, frame } = globalThis.__gevBenchProbe || {};
     if (!scene) return { error: 'no-probe' };

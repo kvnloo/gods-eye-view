@@ -86,7 +86,7 @@ def main():
 
     def run(arm):
         def measurement(seed):
-            sample = collect(roots[arm], seed, evidence["boundaries"][shas[arm]])
+            sample = collect(roots[arm], seed, int(evidence["boundaries"][shas[arm]]))
             scenarios = {s["scenario"]: s for s in sample["scenarios"]}
             d4, m4 = scenarios["desktop_4g"], scenarios["mobile_4g"]
             real_draws = all(

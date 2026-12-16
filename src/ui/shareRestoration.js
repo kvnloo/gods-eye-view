@@ -1,4 +1,3 @@
-import { canPlacePhotorealShare } from '../sharelink.js';
 import {
   applySpotlight,
   clearSpotlight,
@@ -8,7 +7,10 @@ import { LayerStateCoordinator } from '../data/layerStateCoordinator.js';
 import { stampInitialShareGesture } from '../navigationPolicy.js';
 import { canPresentDeferredStatusNotice } from '../loadingFeedback.js';
 import { t, msg, formatDate } from '../i18n/index.js';
-import { SHARE_VIEW_ENTITY_KINDS } from '../share/follow.js';
+import {
+  SHARE_VIEW_ENTITY_KINDS,
+  canPlacePhotorealShare,
+} from '../share/follow.js';
 import { UiLifetime } from './uiLifetime.js';
 import { followedOf } from '../data/followed.js';
 import { canvasOf } from '../render/rendererOf.js';

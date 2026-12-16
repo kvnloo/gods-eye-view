@@ -1,3 +1,4 @@
+import { canPlacePhotorealShare } from './share/follow.js';
 import { toDegrees, toRadians } from './geo/index.js';
 import { findCamera } from './render/rendererOf.js';
 import { BLOOM_INTENSITY_DEFAULT, BLOOM_SCALE_VERSION } from './bloom.js';
@@ -94,17 +95,6 @@ function cameraView(state) {
       roll: toRadians(state.roll),
     },
   };
-}
-
-/** Whether startup can place this photoreal share before restoring controls. */
-export function canPlacePhotorealShare(state) {
-  return (
-    state?.mapStack === 'photoreal' &&
-    !state.layerStateInvalid &&
-    !state.layerState?.enabledLayerIds?.length &&
-    !state.spotlight &&
-    state.shareView?.kind !== 'thing'
-  );
 }
 
 /** The destination of a camera-only photoreal URL, for the first scene draw. */

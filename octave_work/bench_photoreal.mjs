@@ -409,6 +409,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   // Orbit: drag across the scene, frame deltas by rAF; canvas size mid-drag.
   peak = 0;
   const motionStartIdx = tiles.length;
+  const traceStart = await page.evaluate(() => (globalThis.__gevAdaptiveTrace || []).length);
   const vp = scenario.viewport;
   const framesP = page.evaluate(
     () =>
@@ -442,7 +443,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   const afterCanvas = await canvasSize();
   if (args.shots) await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_${tag}_parked.png`) });
   const events = await page.evaluate(() => window.__pr.events);
-  const adaptiveTrace = await page.evaluate(() => (globalThis.__gevAdaptiveTrace || []).slice(-60));
+  const adaptiveTrace = await page.evaluate((start) => (globalThis.__gevAdaptiveTrace || []).slice(start, start + 70), traceStart);
   const pointer = events.filter((e) => /pointer|mouse/.test(e.name)).map((e) => e.duration);
   await page.close();
 

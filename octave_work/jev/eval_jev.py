@@ -65,6 +65,9 @@ def main() -> int:
     c.add_argument("--model", type=Path, required=True)
     c.add_argument("--tokens", type=Path, required=True)
     c.add_argument("--split", choices=["val", "calibration"], default="val")
+    c.add_argument("--direct-target", type=float, default=0.01)
+    c.add_argument("--min-tau-direct", type=float, default=0.30)
+    c.add_argument("--min-direct-recall", type=float, default=0.0)
     c.add_argument("--out", type=Path, required=True)
     h = sub.add_parser("heldout-once")
     h.add_argument("--model", type=Path, required=True)
@@ -86,15 +89,21 @@ def main() -> int:
         T = M.fit_temperature(lo, y)
         pr = M.softmax(lo, T)
         pred, conf = pr.argmax(-1), pr.max(-1)
-        grid = np.round(np.arange(0.30, 1.0, 0.01), 2)
-        tau_direct = next((float(g) for g in grid if M.false_direct_rate(y, pred, conf, g) <= 0.01), 0.99)
-        if a.split == "calibration" and M.false_direct_rate(y, pred, conf, tau_direct) > 0.01:
-            raise SystemExit("boundary validation failed the 0.01 false-direct target")
+        if not (0 <= a.direct_target <= 1 and 0 <= a.min_direct_recall <= 1
+                and 0.30 <= a.min_tau_direct <= 0.99):
+            raise SystemExit("invalid direct calibration targets")
+        grid = np.arange(30, 100) / 100
+        tau_direct = next((float(g) for g in grid if g >= a.min_tau_direct
+                           and M.false_direct_rate(y, pred, conf, g) <= a.direct_target), 0.99)
+        if a.split == "calibration" and M.false_direct_rate(y, pred, conf, tau_direct) > a.direct_target:
+            raise SystemExit("boundary validation failed the false-direct target")
         tau_any = 0.5
         cal = {"schema": "gev.jev.calibration.v1", "model_sha256": sha(a.model), "temperature": T,
                "tau_direct": tau_direct, "tau_any": tau_any, "labels": list(M.LABELS),
                "fit_split": a.split, "fit_tokens_sha256": sha(a.tokens),
                "val": metrics(lo, y, T, tau_direct, tau_any)}
+        if cal["val"]["direct_recall_at_tau"] < a.min_direct_recall:
+            raise SystemExit("boundary validation failed the minimum direct recall")
         (a.out / "calibration.json").write_text(json.dumps(cal, indent=1))
         print(json.dumps({k: cal[k] for k in ("temperature", "tau_direct")} | {
             "val_f1": cal["val"]["macro_f1_6class"], "val_fdr": cal["val"]["false_direct_rate"]}))

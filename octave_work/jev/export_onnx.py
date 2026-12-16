@@ -64,7 +64,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--params", type=Path, required=True)
     ap.add_argument("--tokens", type=Path, required=True)
-    ap.add_argument("--val-logits", type=Path, required=True)
+    ap.add_argument("--val-logits", type=Path,
+                    help="optional TPU diagnostic from the same checkpoint")
     ap.add_argument("--out-dir", type=Path, default=Path("export"))
     a = ap.parse_args()
     import torch
@@ -83,7 +84,6 @@ def main() -> int:
     # so they are reported as a diagnostic only (run 20261216T073700Z-0c325e: 0.083 / 0.123).
     jax_logits = np.concatenate([M.numpy_forward(params, ids[i:i + 250], mask[i:i + 250])
                                  for i in range(0, len(ids), 250)])
-    trainer_logits = np.load(a.val_logits)
     fp32 = a.out_dir / "jev_router.fp32.onnx"
     int8 = a.out_dir / "jev_router.int8.onnx"
     torch.onnx.export(model, (torch.from_numpy(ids[:2]), torch.from_numpy(mask[:2])), str(fp32),
@@ -107,8 +107,6 @@ def main() -> int:
             "torch_vs_cpu_fp32_max_abs": float(np.abs(t_logits - jax_logits[:256]).max()),
             "onnx_fp32_vs_cpu_fp32_max_abs": float(np.abs(l32 - jax_logits).max()),
             "int8_vs_fp32_argmax_agree": float((l8.argmax(-1) == l32.argmax(-1)).mean()),
-            "trainer_logits_vs_cpu_fp32_max_abs": float(np.abs(trainer_logits - jax_logits).max()),
-            "trainer_logits_vs_cpu_fp32_argmax_agree": float((trainer_logits.argmax(-1) == jax_logits.argmax(-1)).mean()),
         },
         "val": {
             "fp32_macro_f1": M.macro_f1(y, l32.argmax(-1)),
@@ -116,6 +114,12 @@ def main() -> int:
             "int8_false_direct_rate_argmax": M.false_direct_rate(y, l8.argmax(-1)),
         },
     }
+    if a.val_logits:
+        trainer_logits = np.load(a.val_logits)
+        rec["parity"].update({
+            "trainer_logits_vs_cpu_fp32_max_abs": float(np.abs(trainer_logits - jax_logits).max()),
+            "trainer_logits_vs_cpu_fp32_argmax_agree": float((trainer_logits.argmax(-1) == jax_logits.argmax(-1)).mean()),
+        })
     np.save(a.out_dir / "val_logits_int8.npy", l8.astype(np.float32))
     ok = rec["parity"]["onnx_fp32_vs_cpu_fp32_max_abs"] < 1e-2 and rec["parity"]["int8_vs_fp32_argmax_agree"] >= 0.99
     rec["parity"]["pass"] = bool(ok)

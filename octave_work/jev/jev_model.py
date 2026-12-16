@@ -139,9 +139,8 @@ def forward(p, ids, mask, *, jnp, erf, dropout_rng=None, rate=0.1):
 
 
 def numpy_forward(p, ids, mask):
-    from math import erf as _erf
-    verf = np.vectorize(_erf, otypes=[np.float32])
-    return forward(p, ids, mask, jnp=np, erf=verf)
+    from scipy.special import erf
+    return forward(p, ids, mask, jnp=np, erf=erf)
 
 
 # ------------------------------------------------------------------ metrics

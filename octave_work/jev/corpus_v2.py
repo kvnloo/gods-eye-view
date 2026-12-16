@@ -68,8 +68,8 @@ BOUNDARY = {
 def text_key(row: dict) -> str:
     return " ".join(re.findall(r"\w+", row["text"].casefold()))
 
-def sample(gen, split, count, labels, blocked, *, boundary=False, unique=True):
-    rng = random.Random(f"{SEED}/{split}/{boundary}")
+def sample(gen, split, count, labels, blocked, *, boundary=False, unique=True, seed=SEED):
+    rng = random.Random(f"{seed}/{split}/{boundary}")
     seen = set()
     rows = []
     for index, label in enumerate(labels):

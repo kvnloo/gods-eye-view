@@ -1,0 +1,3 @@
+install_s=11
+hum15_s=84
+usaciv_lod_s=20

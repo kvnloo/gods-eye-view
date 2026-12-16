@@ -23,6 +23,24 @@
  * - Scenes not in 3D refuse the field, as does a grid no path runs through.
  */
 import * as Cesium from 'cesium';
+
+const streamlineCesium = {
+  ArcType: Cesium.ArcType,
+  BoundingSphere: Cesium.BoundingSphere,
+  Cartesian3: Cesium.Cartesian3,
+  Color: Cesium.Color,
+  ComponentDatatype: Cesium.ComponentDatatype,
+  Ellipsoid: Cesium.Ellipsoid,
+  GeometryInstance: Cesium.GeometryInstance,
+  GeometryInstanceAttribute: Cesium.GeometryInstanceAttribute,
+  Intersect: Cesium.Intersect,
+  Material: Cesium.Material,
+  Occluder: Cesium.Occluder,
+  PolylineGeometry: Cesium.PolylineGeometry,
+  PolylineMaterialAppearance: Cesium.PolylineMaterialAppearance,
+  Primitive: Cesium.Primitive,
+  SceneMode: Cesium.SceneMode,
+};
 import {
   bakeWindStreamlines,
   groupWindPaths,
@@ -103,7 +121,7 @@ export function createWindStreamlines({
   scene,
   spec,
   report = uncaught,
-  cesium: C = Cesium,
+  cesium: C = streamlineCesium,
   requestFrame = (cb) => globalThis.requestAnimationFrame(cb),
   cancelFrame = (id) => globalThis.cancelAnimationFrame(id),
   onDispose = () => {},

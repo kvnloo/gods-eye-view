@@ -3597,8 +3597,11 @@ body.stories-mode
   *,
 body.stories-mode .gev-view > :not(#cesiumContainer):not(#gev-stories),
 body.stories-mode .gev-view > :not(#cesiumContainer):not(#gev-stories) *,
-body.stories-mode #cesiumContainer > :not(.cesium-viewer),
-body.stories-mode #cesiumContainer > :not(.cesium-viewer) * {
+body.stories-mode #cesiumContainer > :not(.cesium-viewer):not(.cesium-widget),
+body.stories-mode
+  #cesiumContainer
+  > :not(.cesium-viewer):not(.cesium-widget)
+  * {
   visibility: hidden !important;
   pointer-events: none !important;
 }

@@ -96,12 +96,10 @@ export async function createApplicationScene({
   // bound to the renderer.
   const scene = createSceneHost(renderer, { container });
   const viewer = scene.host;
-  // The governor keeps its holds on the renderer's frame port. The loop
-  // draws every frame until the application's tools are up (they release
-  // 'boot'), as it did before anything could hold it. A camera move holds
-  // it drawing every frame too.
+  // The governor keeps its holds on the renderer's frame port. The
+  // parked camera and its tile loads request frames as they need them.
   installRenderGovernor(renderer.frame, { camera: renderer.camera });
-  holdContinuousRender('boot');
+  governorRequestRender('startup');
   defer(() => {
     try {
       uninstallRenderGovernor(renderer.frame);
@@ -228,7 +226,10 @@ export async function createApplicationScene({
     onError: (message) => console.warn('[MapStack]', message),
   });
   defer(() => mapStackController.destroy());
-  await mapStackController.setStack('esri-imagery', { silent: true });
+  await mapStackController.setStack('esri-imagery', {
+    silent: true,
+    progressiveTerrain: true,
+  });
   // The hot swap. A provider can finish after cancellation, so its result is
   // released unless the scene is still up.
   const photoreal = photorealLoad.then(async (loaded) => {

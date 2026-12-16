@@ -47,11 +47,6 @@ export function createStandaloneApplication({
   // A failed load is the scene's to report, when it asks for the renderer.
   const rendererPlugin = renderer ?? loadDefaultRenderer();
   if (!renderer) Promise.resolve(rendererPlugin).catch(() => {});
-  // The tool modules (director, annotations, library, voice...) are chunks
-  // of their own; they stream while the scene, controls and data start. A
-  // failed load is tried again, and reported, when the tools phase asks.
-  startStandalonePhaseLoads();
-  preloadStandaloneTools().catch(() => {});
   // The page's locale is started (startPageLocale, awaited by the entry)
   // before this runs, so <html lang>/<html dir> and every catalog lookup
   // agree from the first painted frame. Module scripts execute after
@@ -73,15 +68,18 @@ export function createStandaloneApplication({
     createScene: async (context) => {
       // A language switch applies in place; the page's own markup follows.
       context.defer(followPageLocale(document));
-      placeSearch = await createStandalonePlaceSearch({
-        // The bundled city and landmark data the offline name provider reads.
-        // The search package takes it as plain data rather than importing it,
-        // so it stays free of application state.
-        presets: CITY_POIS,
-        ...geospatial,
-        resolveApiKey: () => googleApiKey,
-        signal: context.signal,
-      });
+      const search = Promise.resolve(
+        createStandalonePlaceSearch({
+          // The bundled city and landmark data the offline name provider reads.
+          // The search package takes it as plain data rather than importing it,
+          // so it stays free of application state.
+          presets: CITY_POIS,
+          ...geospatial,
+          resolveApiKey: () => googleApiKey,
+          signal: context.signal,
+        }),
+      );
+      search.catch(() => {});
       const scene = await createStandaloneScene({
         ...context,
         // The renderer plugin; the default (Cesium) when none is given.
@@ -93,6 +91,9 @@ export function createStandaloneApplication({
         cesiumToken,
         loaderStatus,
       });
+      startStandalonePhaseLoads();
+      preloadStandaloneTools().catch(() => {});
+      placeSearch = await search;
       catalog = await createStandaloneCatalog({
         sources,
         streetLevelProviders,

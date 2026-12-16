@@ -2,7 +2,7 @@ import * as Cesium from 'cesium';
 import { applyModelAtmosphereWorkaround } from '../../app/atmosphereCompat.js';
 import { frameRateCap } from '../../renderGovernor.js';
 import { preloadImageryAhead } from './imageryLookAhead.js';
-import { capGeometryWorkers } from './internals.js';
+import { capGeometryWorkers, globeTilesDrawn } from './internals.js';
 import { browserMemoryClass, isConstrainedMemoryClass } from './memoryClass.js';
 import { StarrySky } from './starrySky.js';
 
@@ -103,16 +103,16 @@ function capGeometryWorkersOnce() {
   if (geometryWorkersCapped || !isConstrainedMemoryClass(browserMemoryClass()))
     return;
   geometryWorkersCapped = true;
-  capGeometryWorkers(Cesium, 2);
+  capGeometryWorkers({ TaskProcessor: Cesium.TaskProcessor }, 2);
 }
 
 // Dev convenience: expose the app's Cesium instance for console/preview probing
 // (single shared module instance — avoids dual-Cesium state bugs when testing).
-if (typeof window !== 'undefined' && !window.__CESIUM__)
+if (import.meta.env?.DEV && typeof window !== 'undefined' && !window.__CESIUM__)
   window.__CESIUM__ = Cesium;
 
 /**
- * Cesium.Viewer options of the standard globe viewer. `showRenderLoopErrors`
+ * CesiumWidget options for the standard globe viewer. `showRenderLoopErrors`
  * false leaves render errors to the caller's own notice instead of Cesium's
  * panel; `msaa` is the multisampling to start with (0 off, 4 by default).
  * The drawing buffer is kept after presenting, for `capture` and
@@ -125,17 +125,6 @@ export function applicationViewerOptions(
   { showRenderLoopErrors = true, msaa = 4 } = {},
 ) {
   return {
-    timeline: false,
-    animation: false,
-    baseLayerPicker: false,
-    geocoder: false,
-    homeButton: false,
-    sceneModePicker: false,
-    navigationHelpButton: false,
-    fullscreenButton: false,
-    vrButton: false,
-    selectionIndicator: false,
-    infoBox: false,
     baseLayer: false,
     // Replaces the blocky Tycho-2 default. An option, not `skyBox: false`,
     // which would also stop CesiumWidget from creating the Sun and Moon.
@@ -175,6 +164,79 @@ export function applyGlobeStreaming(globe, device = browserMemoryClass()) {
 }
 
 /**
+ * Give the first terrain frame the shader and asset budget. Keep the scene's
+ * visibility settings writable while the environment waits for that frame.
+ */
+function deferEnvironment(scene) {
+  const sky = [scene.skyBox, scene.skyAtmosphere, scene.sun, scene.moon]
+    .filter(Boolean)
+    .map((part) => {
+      const update = part.update;
+      part.update = () => undefined;
+      return () => {
+        part.update = update;
+      };
+    });
+  const resume = () => {
+    offFrame();
+    if (scene.isDestroyed()) return;
+    for (const restore of sky) restore();
+    scene.requestRender();
+  };
+  // If the globe is hidden or imagery is slow, still restore the environment.
+  const backstop = setTimeout(resume, 750);
+  const offFrame = scene.postRender.addEventListener(() => {
+    if (!scene.globe.show || !globeTilesDrawn(scene.globe).length) return;
+    offFrame();
+    clearTimeout(backstop);
+    if (typeof globalThis.requestIdleCallback === 'function')
+      globalThis.requestIdleCallback(resume, { timeout: 300 });
+    else setTimeout(resume, 0);
+  });
+}
+
+const startupViewers = new WeakMap();
+
+/**
+ * Start the actual standalone viewer on its packaged Natural Earth imagery.
+ * The app adopts this same WebGL context and switches to its normal map stack.
+ */
+export function prepareApplicationViewer(container) {
+  const viewer = createApplicationViewer({
+    container,
+    creditContainer: document.createElement('div'),
+    showRenderLoopErrors: false,
+    msaa: 0,
+  });
+  try {
+    const imagery = viewer.imageryLayers.addImageryProvider(
+      new Cesium.UrlTemplateImageryProvider({
+        url:
+          Cesium.buildModuleUrl('Assets/Textures/NaturalEarthII/') +
+          '{z}/{x}/{reverseY}.jpg',
+        tilingScheme: new Cesium.GeographicTilingScheme(),
+        maximumLevel: 0,
+      }),
+    );
+    viewer.resolutionScale = 1 / Math.max(1, globalThis.devicePixelRatio || 1);
+    viewer.scene.globe.show = true;
+    viewer.scene.requestRenderMode = true;
+    viewer.scene.maximumRenderTimeChange = Infinity;
+    viewer.scene.requestRender();
+    const prepared = { viewer, imagery };
+    startupViewers.set(container, prepared);
+    return () => {
+      if (startupViewers.get(container) !== prepared) return;
+      startupViewers.delete(container);
+      viewer.destroy();
+    };
+  } catch (error) {
+    viewer.destroy();
+    throw error;
+  }
+}
+
+/**
  * Create the standard globe viewer in caller-owned, visible containers;
  * `msaa` as `applicationViewerOptions` takes it. On a device short of memory
  * (`isConstrainedMemoryClass`) the first call caps Cesium's primitive geometry
@@ -189,10 +251,20 @@ export function createApplicationViewer({
 }) {
   if (!container || !creditContainer)
     throw new TypeError('Viewer and credit containers are required');
+  const startup = startupViewers.get(container);
+  if (startup) {
+    startupViewers.delete(container);
+    const { viewer, imagery } = startup;
+    viewer.imageryLayers.remove(imagery);
+    viewer.useBrowserRecommendedResolution = false;
+    viewer.resolutionScale = 1;
+    viewer.scene.msaaSamples = (msaa ?? 4) || 1;
+    return viewer;
+  }
   // Before the first primitive: Cesium never stops a geometry worker it
   // has started.
   capGeometryWorkersOnce();
-  const viewer = new Cesium.Viewer(
+  const viewer = new Cesium.CesiumWidget(
     container,
     applicationViewerOptions(creditContainer, {
       showRenderLoopErrors,
@@ -204,11 +276,6 @@ export function createApplicationViewer({
     // by src/app/scene.js), tick at its cap (the Display panel's Frame rate;
     // undefined, the display's rate, when unlimited).
     viewer.targetFrameRate = frameRateCap() || undefined;
-    // No double-click follow or zoom: the Viewer's own (it tracked or
-    // zoomed to the entity picked) is off. Following is a layer's click.
-    viewer.screenSpaceEventHandler.removeInputAction(
-      Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK,
-    );
     // A phone pinch spans fewer screen pixels than desktop zoom gestures.
     // Keep Cesium's distance-aware zoom and collision limits, with less travel
     // required on touch-first screens. Mouse/trackpad sensitivity stays native.
@@ -231,6 +298,7 @@ export function createApplicationViewer({
     viewer.scene.skyAtmosphere.atmosphereLightIntensity = 18;
     viewer.scene.skyAtmosphere.saturationShift = -0.12;
     viewer.scene.skyAtmosphere.brightnessShift = -0.08;
+    deferEnvironment(viewer.scene);
     return viewer;
   } catch (error) {
     viewer.destroy();

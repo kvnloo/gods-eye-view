@@ -1,6 +1,5 @@
 import { toFunctionOutput } from '../tools/functions.js';
 import { GEV_ACTION_SCHEMAS } from './actionSchemas.js';
-import { createGevActionRunner } from './gevActions.js';
 import { createVoiceCommands } from './commands.js';
 import { cameraPoseKey, createPointerTracker } from './pointerContext.js';
 import { createPointerPicker } from './pointerPick.js';
@@ -76,6 +75,48 @@ async function withLiveFeedCounts(result, loadCatalog, options) {
   };
 }
 
+/** Load the action implementations on the first call, after the controls mount. */
+function lazyActionRunner(options) {
+  let loading;
+  let runner;
+  let generation = 0;
+  let disposed = false;
+  const cancelled = (action, error) => ({
+    ok: false,
+    action,
+    cancelled: true,
+    error,
+  });
+
+  async function run(name, args, callerOptions = {}) {
+    if (disposed) return cancelled(name, 'Voice ended.');
+    const callGeneration = generation;
+    loading ??= import('./gevActions.js')
+      .then(({ createGevActionRunner }) => {
+        if (!disposed) runner = createGevActionRunner(options);
+      })
+      .catch((error) => {
+        loading = undefined;
+        throw error;
+      });
+    await loading;
+    if (disposed) return cancelled(name, 'Voice ended.');
+    if (callGeneration !== generation || callerOptions.signal?.aborted)
+      return cancelled(name, 'This request was superseded.');
+    return runner(name, args, callerOptions);
+  }
+
+  run.resetConversation = () => {
+    generation += 1;
+    runner?.resetConversation();
+  };
+  run.dispose = () => {
+    disposed = true;
+    runner?.dispose();
+  };
+  return run;
+}
+
 /** Compose the standalone action runner with the voice controls. */
 export function initGevVoiceCommands(options) {
   const canvas = canvasOf(options.viewer);
@@ -102,7 +143,7 @@ export function initGevVoiceCommands(options) {
     pointer,
     referents,
     runner: withToolCatalog(
-      createGevActionRunner({
+      lazyActionRunner({
         ...options,
         deixis,
         readVoicePanelOperation: () => commands?.captureVoicePanelOperation?.(),

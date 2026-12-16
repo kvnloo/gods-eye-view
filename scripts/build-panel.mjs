@@ -21,7 +21,7 @@ import {
 const root = fileURLToPath(new URL('../', import.meta.url));
 const outDir = join(root, PANEL_OUT_DIR);
 
-const config = standaloneConfig({ command: 'build', mode: 'production' });
+const config = standaloneConfig({ command: 'build', mode: 'production' }, { panel: true });
 await build({
   configFile: false,
   root,

@@ -529,10 +529,6 @@ function buildApplicationTools(
   }
   if (startChrome)
     defer(startChrome({ loadingScreen, styleManager, dataManager, signal }));
-  // Idle render governor: the loop draws on demand whenever nothing animates
-  // per frame. It goes idle only now, after every module above has had its
-  // chance to hold.
-  releaseContinuousRender('boot');
   // The renderer may keep a turned-off layer's draw commands (and so all its
   // entities) alive; trim them after each disable.
   if (scene.trimStaleCommands)

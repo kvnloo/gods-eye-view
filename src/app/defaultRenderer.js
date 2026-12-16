@@ -21,3 +21,10 @@ export function loadDefaultRenderer() {
   });
   return load;
 }
+
+/** Prepare the standalone globe while the application modules are loading. */
+export async function prepareDefaultRenderer(container) {
+  const { prepareApplicationViewer } =
+    await import('../render/cesium/application.js');
+  return prepareApplicationViewer(container);
+}

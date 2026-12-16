@@ -18,7 +18,13 @@ export async function renderApplicationHtml(html) {
   for (const [host, name] of [...output.matchAll(HOST)]) {
     const view = APPLICATION_VIEWS[name];
     if (!view) throw new Error(`Unknown application view: ${name}`);
-    const markup = (await renderToString(createSSRApp(view).use(createPinia())))
+    const props =
+      name === 'scene-chrome'
+        ? { externalGlobe: /\sdata-standalone-globe[\s>]/.test(html) }
+        : undefined;
+    const markup = (
+      await renderToString(createSSRApp(view, props).use(createPinia()))
+    )
       // Hydration markers, empty-attribute values and escaped apostrophes
       // are SSR detail; the DOM is the same as the template's.
       .replace(/<!--\[-->|<!--\]-->|<!---->/g, '')

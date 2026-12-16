@@ -476,7 +476,16 @@ export function createCesiumQuality(
           // camera step lands between draws and `moving` read false (the
           // frame was classed idle and the ratio never stepped down).
           watchNavigationInput(widget.canvas ?? scene.canvas, () => {
-            inputAt = performance.now();
+            const t = performance.now();
+            const fresh = t - inputAt >= INPUT_ACTIVE_MS;
+            inputAt = t;
+            // First input of a move: a huge canvas drops straight to the
+            // floor rung (see MOTION_PIXEL_LIMIT) rather than drawing 3-4
+            // multi-hundred-ms frames first.
+            const c = widget.canvas ?? scene.canvas;
+            if (fresh && followsAdaptive && adaptiveRatio?.engage(t, c.width * c.height)) {
+              globalThis.__gevAdaptiveTrace?.push(['engage', Math.round(t), c.width * c.height]);
+            }
           }),
           scene.postRender.addEventListener(() => {
             if (!followsAdaptive) return;

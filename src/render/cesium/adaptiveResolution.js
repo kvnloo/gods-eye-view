@@ -63,6 +63,12 @@ export const HEAVY_SAMPLES = 3;
 export const UP_HOLD_MS = 3000;
 export const MAX_HOLD_MS = 60000;
 export const WARMUP_MS = 5000;
+/**
+ * A view this many backing pixels or more cannot hold 60 FPS while it moves
+ * (8K is 33 M; the Spot L4 draws it at ~300 ms), so the first input drops it
+ * to the floor rung at once instead of waiting for slow frames to prove it.
+ */
+export const MOTION_PIXEL_LIMIT = 16e6;
 
 /** The ladder for a display ratio: the display's own, then each step below. */
 export function ratioLadder(display, steps = RATIO_STEPS) {
@@ -219,6 +225,16 @@ export function createAdaptiveRatio({
       }
       if (decideHeavy(t)) return;
       if (t - windowStart >= windowMs) decide(t);
+    },
+    /**
+     * The user started moving the view at `t`, with `pixels` on the canvas.
+     * A canvas past MOTION_PIXEL_LIMIT drops to the floor rung now; any
+     * smaller one is left to the measured frames. True when it stepped.
+     */
+    engage(t, pixels) {
+      if (index !== 0 || ladder.length < 2 || !(pixels >= MOTION_PIXEL_LIMIT)) return false;
+      setIndex(ladder.length - 1, t, lastMedian ?? 0);
+      return true;
     },
     /** Forget the run (the loop went idle or the setting changed). */
     reset() {

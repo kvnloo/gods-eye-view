@@ -197,3 +197,13 @@ test('rungFor lands on the rung whose ratio² cost fits, never above the current
   assert.equal(ladder[rungFor(ladder, 0, FRAME_BUDGET_MS * 2, FRAME_BUDGET_MS)], 2);
   assert.ok(rungFor(ladder, 1, FRAME_BUDGET_MS * 5, FRAME_BUDGET_MS) > 1);
 });
+
+test("engage drops a 33 M-pixel view to the floor at once, and leaves a 2 M one alone", () => {
+  const big = createAdaptiveRatio({ display: () => 4 });
+  assert.equal(big.engage(1000, 7680 * 4320), true);
+  assert.equal(big.ratio(), 1);
+  assert.equal(big.engage(1100, 7680 * 4320), false, "already down");
+  const small = createAdaptiveRatio({ display: () => 2 });
+  assert.equal(small.engage(1000, 1920 * 1080), false);
+  assert.equal(small.ratio(), 2);
+});

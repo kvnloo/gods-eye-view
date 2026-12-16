@@ -410,6 +410,38 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
       }
     }
   });
+  // Diagnostic-only: GEV_BENCH_INIT_JS runs arbitrary JS before the page (ablation experiments).
+  if (process.env.GEV_BENCH_INIT_JS) await page.evaluateOnNewDocument(process.env.GEV_BENCH_INIT_JS);
+  // Diagnostic-only: GEV_BENCH_CANVAS=1 counts 2D-canvas draws and sync GL reads by site.
+  if (process.env.GEV_BENCH_CANVAS) {
+    await page.evaluateOnNewDocument(() => {
+      Error.stackTraceLimit = 40; const stats = (globalThis.__gevCanvasStats = new Map());
+      const bump = (kind, el) => {
+        const id = `${kind}|${el?.width}x${el?.height}|${el?.id || ''}|${(el?.className || '').toString().slice(0, 40)}|${el?.parentElement?.className?.toString().slice(0, 40) || ''}|${(new Error().stack || '').split('\n').slice(3, kind === 'gl.readPixels' ? 24 : 5).map((s) => s.trim().replace(/^at /, '').slice(-70)).join(' < ')}`;
+        stats.set(id, (stats.get(id) || 0) + 1);
+      };
+      const c2 = window.CanvasRenderingContext2D?.prototype;
+      for (const fn of ['drawImage', 'fillRect', 'fillText', 'putImageData', 'stroke', 'fill', 'clearRect', 'strokeText']) {
+        const orig = c2?.[fn];
+        if (!orig) continue;
+        c2[fn] = function (...a) {
+          bump(`2d.${fn}`, this.canvas);
+          return orig.apply(this, a);
+        };
+      }
+      for (const Ctor of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+        if (!Ctor?.prototype) continue;
+        for (const fn of ['readPixels', 'getBufferSubData', 'finish', 'getError', 'getProgramParameter', 'getShaderParameter']) {
+          const orig = Ctor.prototype[fn];
+          if (!orig) continue;
+          Ctor.prototype[fn] = function (...a) {
+            bump(`gl.${fn}`, this.canvas);
+            return orig.apply(this, a);
+          };
+        }
+      }
+    });
+  }
   await page.evaluateOnNewDocument((preset) => {
     try {
       if (preset) localStorage.setItem('godsEyeView.qualityPreset', preset);
@@ -565,6 +597,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   const perfMap = Object.fromEntries((perfMetrics.metrics || []).map((m) => [m.name, m.value]));
   const jsHeapUsedMb = round((perfMap.JSHeapUsedSize || 0) / (1024 * 1024), 2);
   if (args.shots) await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_${tag}_parked.png`) });
+  const canvasStats = process.env.GEV_BENCH_CANVAS ? await page.evaluate(() => [...(globalThis.__gevCanvasStats || [])].sort((a, b) => b[1] - a[1]).slice(0, 25)) : undefined;
   const events = await page.evaluate(() => window.__pr.events);
   const parkedTrace = await page.evaluate(() => (globalThis.__gevAdaptiveTrace || []).slice(-4));
   const adaptiveTrace = await page.evaluate((start) => (globalThis.__gevAdaptiveTrace || []).slice(start, start + 70), traceStart);
@@ -617,6 +650,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     input_latency_max_ms: round(pointer.length ? Math.max(...pointer) : 0),
     js_heap_used_mb: jsHeapUsedMb,
     idle_gpu_fps: idleGpuFps,
+    ...(canvasStats ? { canvas_stats: canvasStats } : {}),
     ...(scenario.entities ? { entity_count: scenario.entities, cpu_throttle: scenario.cpuThrottle || 1 } : {}),
   };
 }

@@ -13,6 +13,7 @@
  *
  *   node octave_work/trace_capture.mjs --dist dist_photoreal --out traces.jsonl \
  *     [--regimes bench,far,...] [--seed N] [--deadline-min 40] [--max-episodes N] [--dpr 4]
+ *     [--design random|factorial]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,6 +40,7 @@ const args = {
   maxEpisodes: Infinity,
   dpr: 4,
   repoRoot: path.resolve(__dirname, '..'),
+  design: 'random',
 };
 for (let i = 2; i < process.argv.length; i += 1) {
   const a = process.argv[i];
@@ -50,6 +52,7 @@ for (let i = 2; i < process.argv.length; i += 1) {
   else if (a === '--max-episodes') args.maxEpisodes = Number(process.argv[++i]);
   else if (a === '--dpr') args.dpr = Number(process.argv[++i]);
   else if (a === '--repo-root') args.repoRoot = path.resolve(process.argv[++i]);
+  else if (a === '--design') args.design = process.argv[++i];
   else throw new Error(`unknown arg ${a}`);
 }
 if (!args.dist || !args.out) throw new Error('--dist and --out are required');
@@ -116,6 +119,40 @@ function sampleKnobs(r) {
   return { design: 'multi', move, settle };
 }
 
+/**
+ * Two-level factorial: every factor is flipped to its alternative by its own
+ * fair coin, separately for the moving and the settling phase. Each main
+ * effect is then estimated from half the episodes against the other half,
+ * which the random design (many knobs, many levels, a few episodes each) could
+ * not separate from the cell-to-cell noise.
+ */
+const FACTORS = {
+  maximumScreenSpaceError: 32,
+  skipLevelOfDetail: false,
+  skipLevels: 2,
+  immediatelyLoadDesiredLevelOfDetail: true,
+  loadSiblings: true,
+  cullRequestsWhileMoving: false,
+  progressiveResolutionHeightFraction: 0,
+  foveatedScreenSpaceError: false,
+  dynamicScreenSpaceError: false,
+  maximumRequests: 96,
+  requestsByServer: 36,
+};
+
+function sampleFactorial(r) {
+  const move = {};
+  const settle = {};
+  for (const [k, v] of Object.entries(FACTORS)) {
+    if (r() < 0.5) move[k] = v;
+    if (k !== 'maximumScreenSpaceError' && r() < 0.5) settle[k] = v;
+  }
+  return { design: 'factorial', move, settle };
+}
+if (!['random', 'factorial'].includes(args.design))
+  throw new Error(`unknown design ${args.design}`);
+const sample = args.design === 'factorial' ? sampleFactorial : sampleKnobs;
+
 const t0 = Date.now();
 const deadline = t0 + args.deadlineMin * 60000;
 fs.mkdirSync(path.dirname(args.out), { recursive: true });
@@ -177,7 +214,7 @@ try {
       for (const [ei, cell] of cells.entries()) {
         if (Date.now() > deadline || total >= args.maxEpisodes) break;
         const scenario = SCENARIOS[Math.floor(r() * SCENARIOS.length)];
-        const knobs = sampleKnobs(r);
+        const knobs = sample(r);
         const mark = log.tiles.length;
         const before = consoleErrors.length;
         let res;

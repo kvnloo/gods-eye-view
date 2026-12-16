@@ -84,6 +84,7 @@ SCENARIOS = ["zoom_dive", "orbit", "pan", "fly_to"]
 DESCEND = {"zoom_dive", "fly_to"}  # vertical-dominant camera paths use the descend table
 TARGETS = ["stall", "settle", "heap"]
 OFFSET_MS = 100.0
+MAX_PER_SERVER = 18  # Cesium RequestScheduler.maximumRequestsPerServer
 
 
 def enc(k: str, v) -> float:
@@ -130,11 +131,14 @@ def load(paths):
         seen = [e["knobs_seen"][k] for e in eps if e.get("knobs_seen") and k in e["knobs_seen"]]
         vals, counts = np.unique([json.dumps(v) for v in seen], return_counts=True)
         defaults[k] = json.loads(vals[np.argmax(counts)])
+    # No entry for the tile host: Cesium's per-server limit applies.
+    if defaults["requestsByServer"] is None:
+        defaults["requestsByServer"] = MAX_PER_SERVER
     rows = []
     for e in eps:
         link = pages[(e["_src"], e["regime"], e["page"])]["link"]
-        full_move = {**defaults, **e["move"]}
-        full_settle = {**defaults, **e["settle"]}
+        full_move = {**defaults, **{k: v for k, v in e["move"].items() if v is not None}}
+        full_settle = {**defaults, **{k: v for k, v in e["settle"].items() if v is not None}}
         me = [enc(k, full_move[k]) - enc(k, defaults[k]) for k in KNOBS]
         se = [enc(k, full_settle[k]) - enc(k, defaults[k]) for k in SETTLE_KNOBS]
         heap = (e.get("heap_bytes") or 0) / 2**20
@@ -155,87 +159,102 @@ def load(paths):
 
 
 # ---------------------------------------------------------------- model
-H = 64
+# A ridge-shrunk log-additive model. Every episode was captured on its own
+# camera cell, so most variance is regime x scenario x cell, not knobs: a free
+# MLP fits that noise as knob effects (it lost to a knob-blind baseline on
+# held-out episodes). Here the baseline is regime x scenario terms, knob main
+# effects (+ a curvature term) and knob x context interactions are shrunk
+# toward zero with penalties picked by cross-validation, and bootstrap members
+# carry the uncertainty the search penalises. Linear in its parameters, so each
+# member is a closed-form float64 solve; predictions are JAX on any backend.
+N_KNOB = len(KNOBS) + len(SETTLE_KNOBS)
+N_CTX = len(SCENARIOS) + 4
 
 
-def init_member(key, n_in, n_out):
-    k1, k2, k3 = jax.random.split(key, 3)
-    s1, s2, s3 = 1 / math.sqrt(n_in), 1 / math.sqrt(H), 1 / math.sqrt(H)
-    return (
-        jax.random.normal(k1, (n_in, H)) * s1,
-        jnp.zeros(H),
-        jax.random.normal(k2, (H, H)) * s2,
-        jnp.zeros(H),
-        jax.random.normal(k3, (H, n_out)) * s3 * 0.1,
-        jnp.zeros(n_out),
-    )
+def phi(xn, np_=jnp):
+    """Basis for normalized features xn [N, F] -> [N, D]."""
+    k = xn[:, :N_KNOB]
+    c = xn[:, N_KNOB:]
+    oh, reg = c[:, : len(SCENARIOS)], c[:, len(SCENARIOS) :]
+    n = xn.shape[0]
+    parts = [
+        np_.ones((n, 1), xn.dtype),
+        c,
+        (oh[:, :, None] * reg[:, None, :]).reshape(n, -1),
+        k,
+        k * k,
+        (k[:, :, None] * c[:, None, :]).reshape(n, -1),
+    ]
+    return np_.concatenate(parts, axis=1)
 
 
-def mlp(p, x):
-    w1, b1, w2, b2, w3, b3 = p
-    h = jnp.tanh(x @ w1 + b1)
-    h = jnp.tanh(h @ w2 + b2)
-    return h @ w3 + b3
+PHI_SIZES = [1, N_CTX, len(SCENARIOS) * 4, N_KNOB, N_KNOB, N_KNOB * N_CTX]
 
 
-def train_ensemble(X, Y, mask, weights, key, steps=3000, lr=3e-3, wd=3e-3):
-    """Full-batch Adam on M bootstrap-weighted members in parallel (vmap)."""
-    M = weights.shape[0]
-    params = jax.vmap(lambda k: init_member(k, X.shape[1], Y.shape[1]))(jax.random.split(key, M))
+def penalty(lam_main, gamma):
+    """Ridge weight per basis column: context terms barely, knob terms by CV."""
+    pen = [0.0, 1e-3, 1e-1, lam_main, lam_main * gamma, lam_main * gamma]
+    return np.concatenate([np.full(s, p) for s, p in zip(PHI_SIZES, pen)])
 
-    def loss(p, w):
-        r = (mlp(p, X) - Y) * mask
-        mse = jnp.sum(w[:, None] * r * r) / jnp.maximum(jnp.sum(w[:, None] * mask), 1.0)
-        l2 = sum(jnp.sum(a * a) for a in (p[0], p[2], p[4]))
-        return mse + wd * l2
 
-    grad = jax.vmap(jax.grad(loss))
-    b1, b2, eps = 0.9, 0.999, 1e-8
+def ridge(P, Y, mask, w, pen):
+    """Per-target weighted ridge: P [N, D], Y [N, T] -> [D, T] (float64)."""
+    out = []
+    for j in range(Y.shape[1]):
+        ww = w * mask[:, j]
+        A = (P * ww[:, None]).T @ P + np.diag(pen)
+        out.append(np.linalg.solve(A, (P * ww[:, None]).T @ Y[:, j]))
+    return np.stack(out, axis=1)
 
-    def step(carry, i):
-        p, m, v = carry
-        g = grad(p, weights)
-        m = jax.tree_util.tree_map(lambda a, b: b1 * a + (1 - b1) * b, m, g)
-        v = jax.tree_util.tree_map(lambda a, b: b2 * a + (1 - b2) * b * b, v, g)
-        t = i + 1.0
-        lr_t = lr * jnp.minimum(1.0, t / 200.0) * 0.5 * (1 + jnp.cos(jnp.pi * t / steps))
-        p = jax.tree_util.tree_map(
-            lambda a, mm, vv: a - lr_t * (mm / (1 - b1**t)) / (jnp.sqrt(vv / (1 - b2**t)) + eps), p, m, v
-        )
-        return (p, m, v), None
 
-    zeros = jax.tree_util.tree_map(jnp.zeros_like, params)
-    (params, _, _), _ = jax.lax.scan(step, (params, zeros, zeros), jnp.arange(steps, dtype=jnp.float32))
-    return params
+def predict_lin(params, xn):
+    """params [M, D, T], xn [N, F] -> [M, N, T] (normalized targets)."""
+    return jnp.einsum("nd,mdt->mnt", phi(xn), params)
 
 
 class Surrogate:
+    GRID = [(lm, g) for lm in (1.0, 3.0, 10.0, 30.0, 100.0, 300.0, 1000.0) for g in (1.0, 4.0, 16.0)]
+
     def __init__(self, rows, idx, key, members=16):
         X = np.stack([rows[i]["x"] for i in idx])
         Y = np.stack([rows[i]["y"] for i in idx])
         mask = np.stack([[1.0, 1.0, 1.0 if rows[i]["has_heap"] else 0.0] for i in idx])
         self.xmu, self.xsd = X.mean(0), X.std(0) + 1e-6
         # Knob deltas are already zero-centred on the control; keep 0 == control.
-        self.xmu[: len(KNOBS) + len(SETTLE_KNOBS)] = 0.0
+        self.xmu[:N_KNOB] = 0.0
         self.ymu = (Y * mask).sum(0) / mask.sum(0)
         self.ysd = np.sqrt((((Y - self.ymu) * mask) ** 2).sum(0) / mask.sum(0)) + 1e-6
+        P = phi((X - self.xmu) / self.xsd, np)
+        Yn = (Y - self.ymu) / self.ysd
         rng = np.random.default_rng(int(jax.random.randint(key, (), 0, 2**31 - 1)))
         n = len(idx)
-        w = np.stack([np.bincount(rng.integers(0, n, n), minlength=n) for _ in range(members)]).astype(np.float32)
+        # Penalties by 5-fold CV on stall + settle squared error.
+        folds = rng.permutation(n) % 5
+        cv = {}
+        for lm, g in self.GRID:
+            pen = penalty(lm, g)
+            err = 0.0
+            for f in range(5):
+                tr, te = folds != f, folds == f
+                Wt = ridge(P[tr], Yn[tr], mask[tr], np.ones(tr.sum()), pen)
+                err += float(np.sum((P[te] @ Wt[:, :2] - Yn[te, :2]) ** 2))
+            cv[(lm, g)] = err / n
+        self.lam = min(cv, key=cv.get)
+        self.cv = {f"{lm:g}/{g:g}": v for (lm, g), v in cv.items()}
+        pen = penalty(*self.lam)
+        w = np.stack([np.bincount(rng.integers(0, n, n), minlength=n) for _ in range(members)]).astype(np.float64)
         w[0] = 1.0  # member 0 sees every row once
-        Xn = jnp.asarray((X - self.xmu) / self.xsd, jnp.float32)
-        Yn = jnp.asarray((Y - self.ymu) / self.ysd, jnp.float32)
-        self.params = train_ensemble(Xn, Yn, jnp.asarray(mask, jnp.float32), jnp.asarray(w), key)
+        self.W64 = np.stack([ridge(P, Yn, mask, w[m], pen) for m in range(members)])
+        self.params = jnp.asarray(self.W64, jnp.float32)
         self.members = members
 
     def predict_all(self, X):
         """[M, N, 3] predictions in log space."""
         Xn = jnp.asarray((np.asarray(X) - self.xmu) / self.xsd, jnp.float32)
-        out = jax.vmap(lambda p: mlp(p, Xn))(self.params)
-        return np.asarray(out) * self.ysd + self.ymu
+        return np.asarray(predict_lin(self.params, Xn)) * self.ysd + self.ymu
 
     def numpy_params(self):
-        return [np.asarray(a, dtype=np.float64) for a in self.params]
+        return self.W64
 
 
 def metrics(rows, idx, pred):
@@ -348,7 +367,7 @@ class Search:
 
         def predict(x):  # x [W, F] -> [M, W, 3] in log space
             xn = (x - xmu) / xsd
-            return jax.vmap(lambda p: mlp(p, xn))(params) * ysd + ymu
+            return predict_lin(params, xn) * ysd + ymu
 
         P = d_move.shape[0]
         W = reg.shape[0]
@@ -433,13 +452,8 @@ class Search:
         xmu, xsd, ymu, ysd = self.sur.xmu, self.sur.xsd, self.sur.ymu, self.sur.ysd
 
         def pred(x):
-            xn = (x - xmu) / xsd
-            outs = []
-            for m in range(p[0].shape[0]):
-                h = np.tanh(xn @ p[0][m] + p[1][m])
-                h = np.tanh(h @ p[2][m] + p[3][m])
-                outs.append(h @ p[4][m] + p[5][m])
-            return np.stack(outs) * ysd + ymu
+            P = phi((x - xmu) / xsd, np)
+            return np.einsum("nd,mdt->mnt", P, p) * ysd + ymu
 
         ctx = np.concatenate([self.oh_np, self.reg_np], axis=1)
         W = ctx.shape[0]
@@ -551,6 +565,10 @@ def main():
         "knob_blind_baseline": baseline,
         "leave_one_regime_out": loro,
         "members": a.members,
+        "model": "ridge log-additive: regime x scenario baseline + shrunk knob main, curvature and knob x context terms",
+        "basis_size": int(sum(PHI_SIZES)),
+        "ridge_main_gamma": list(sur.lam),
+        "ridge_cv_mse": sur.cv,
         "fit_seconds": fit_s,
     }
     (out / "fit.json").write_text(json.dumps(fit, indent=1) + "\n")

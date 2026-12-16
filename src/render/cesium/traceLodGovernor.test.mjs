@@ -152,6 +152,26 @@ test('an orbit or pan takes the lateral table', () => {
   assert.equal(scheduler.requestsByServer[TILE_HOST], 18);
 });
 
+test('a tile host with no entry is limited per server, and gets that back', () => {
+  const ts = tileset();
+  const scheduler = {
+    maximumRequests: 50,
+    maximumRequestsPerServer: 18,
+    requestsByServer: {},
+  };
+  let t = 0;
+  attachTraceLodGovernor(ts, { scheduler, tables: TABLES, now: () => t });
+  const tick = (f) => {
+    t += 16;
+    ts.prePassesUpdate(f);
+  };
+  tick(frame(250));
+  tick(frame(250, { east: 20 }));
+  assert.equal(scheduler.requestsByServer[TILE_HOST], 36);
+  tick(frame(250, { east: 20 }));
+  assert.equal(scheduler.requestsByServer[TILE_HOST], 18);
+});
+
 test('turning in place counts as lateral motion', () => {
   const { gov, tick } = rig();
   tick(frame(250));

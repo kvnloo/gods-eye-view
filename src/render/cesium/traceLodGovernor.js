@@ -139,9 +139,11 @@ export function attachTraceLodGovernor(
   if (typeof tileset?.prePassesUpdate !== 'function') return none;
   if (!['descend', 'lateral', 'settle'].some((s) => tables[s])) return none;
 
+  // With no entry for the tile host, Cesium limits it per server.
   const readKnob = (knob) =>
     knob === 'requestsByServer'
-      ? scheduler?.requestsByServer?.[TILE_HOST]
+      ? (scheduler?.requestsByServer?.[TILE_HOST] ??
+        scheduler?.maximumRequestsPerServer)
       : knob === 'maximumRequests'
         ? scheduler?.maximumRequests
         : tileset[knob];

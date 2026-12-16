@@ -168,7 +168,8 @@ def main():
         return measurement
 
     print(f"=== Running Core n={args.blocks} ABBA (frozen bench_gev.mjs) ===", flush=True)
-    run_tier_b(run_core("A"), run_core("B"), cfg)
+    exclude_seeds = (0, *evidence.get("excluded_seeds", []))
+    core_res = run_tier_b(run_core("A"), run_core("B"), True, cfg, exclude_seeds=exclude_seeds)
 
     # Extra companion n=8 ABBA for mobile_4g_warm + mobile_4g_field_lite (?fieldLite=1)
     def run_extra(arm):
@@ -211,7 +212,7 @@ def main():
         return measurement
 
     print(f"=== Running Extra n={args.blocks} ABBA (mobile_4g_warm + ?fieldLite=1) ===", flush=True)
-    run_tier_b(run_extra("A"), run_extra("B"), cfg)
+    run_tier_b(run_extra("A"), run_extra("B"), True, cfg, exclude_seeds=(*exclude_seeds, *core_res.seeds))
 
     # Offline reload smoke test on candidate B (3 independent seeds)
     print("=== Running Offline Reload Smoke Test (CDP offline: true) on Candidate B ===", flush=True)

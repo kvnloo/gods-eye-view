@@ -26,7 +26,7 @@ import puppeteer from 'puppeteer';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // ---------- args ----------
-const args = { label: 'run', dist: null, repoRoot: path.resolve(__dirname, '..'), scenario: 'desktop', runs: 1, shots: null };
+const args = { label: 'run', dist: null, repoRoot: path.resolve(__dirname, '..'), scenario: 'desktop', runs: 1, shots: null, warmup: true, maxAttempts: 3 };
 for (let i = 2; i < process.argv.length; i += 1) {
   const a = process.argv[i];
   if (a === '--label') args.label = process.argv[++i];
@@ -35,6 +35,8 @@ for (let i = 2; i < process.argv.length; i += 1) {
   else if (a === '--scenario') args.scenario = process.argv[++i];
   else if (a === '--runs') args.runs = Number(process.argv[++i]) || 1;
   else if (a === '--screenshot-dir') args.shots = path.resolve(process.argv[++i]);
+  else if (a === '--no-warmup') args.warmup = false;
+  else if (a === '--max-attempts') args.maxAttempts = Number(process.argv[++i]) || 3;
 }
 if (!args.dist) throw new Error('--dist required');
 
@@ -245,7 +247,12 @@ async function waitForServer(url, ms = 30000) {
 const PNG_1x1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 // ---------- one run ----------
-async function runOnce(browser, baseUrl) {
+/** Thrown when a run never streamed a tile: a cold Chromium/Vulkan start, not a measurement. */
+class ColdStartError extends Error {}
+/** No glb requested this long after root.json = a stalled cold start, ms. */
+const COLD_START_LIMIT_MS = 25000;
+
+async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   const page = await browser.newPage();
   await page.setViewport(scenario.viewport);
   const cdp = await page.createCDPSession();
@@ -357,6 +364,11 @@ async function runOnce(browser, baseUrl) {
   let quietSince = Date.now();
   while (Date.now() < deadline) {
     await sleep(250);
+    if (firstRootAt !== null && !tiles.some((t) => t.kind === 'glb') && performance.now() - t0.wall - firstRootAt > COLD_START_LIMIT_MS) {
+      await page.close().catch(() => {});
+      throw new ColdStartError(`no glb requested ${COLD_START_LIMIT_MS} ms after root.json`);
+    }
+    if (quick && tiles.some((t) => t.kind === 'glb' && t.depth >= 7 && t.end !== null)) break;
     const done = tiles.filter((t) => t.end !== null).length;
     if (done !== lastCount || inflight > 0) {
       lastCount = done;
@@ -380,9 +392,13 @@ async function runOnce(browser, baseUrl) {
     const el = [...document.querySelectorAll('*')].filter((n) => /CAMERA HEIGHT/i.test(n.textContent || '') && n.children.length < 6).pop();
     return el ? (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40) : null;
   });
+  if (quick) {
+    await page.close();
+    return { warmup: true, settled_ms: round(settledAt), glb: tiles.filter((t) => t.kind === 'glb').length };
+  }
   if (args.shots) {
     fs.mkdirSync(args.shots, { recursive: true });
-    await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_settled.png`) });
+    await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_${tag}_settled.png`) });
   }
   const bootTiles = tiles.filter((t) => t.end !== null);
   const bootPeak = peak;
@@ -421,6 +437,7 @@ async function runOnce(browser, baseUrl) {
   // After motion: idle long enough for the adaptive ratio to snap back.
   await sleep(5000);
   const afterCanvas = await canvasSize();
+  if (args.shots) await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_${tag}_parked.png`) });
   const events = await page.evaluate(() => window.__pr.events);
   const pointer = events.filter((e) => /pointer|mouse/.test(e.name)).map((e) => e.duration);
   await page.close();
@@ -503,12 +520,39 @@ try {
   const exe = [process.env.PUPPETEER_EXECUTABLE_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find((p) => fs.existsSync(p));
   browser = await puppeteer.launch({ headless: 'new', executablePath: exe, args: chromeArgs, protocolTimeout: 240000 });
   const runs = [];
+  // Cold-start determinism: the first page in a fresh Chromium on a GPU box
+  // can stall before requesting any tile (cold shader/pipeline compile). One
+  // discarded warmup page absorbs it; a measured run that still never streams
+  // is retried on a fresh page rather than recorded as a 77 s "settle".
+  if (args.warmup) {
+    for (let a = 0; a < args.maxAttempts; a += 1) {
+      try {
+        const w = await runOnce(browser, baseUrl, { tag: 'warmup', quick: true });
+        process.stderr.write(`[${args.label}/${args.scenario} warmup] ${JSON.stringify(w)}\n`);
+        break;
+      } catch (err) {
+        if (!(err instanceof ColdStartError)) throw err;
+        process.stderr.write(`[${args.label}/${args.scenario} warmup] cold start (${err.message}), retry ${a + 1}\n`);
+      }
+    }
+  }
+  let coldRetries = 0;
   for (let i = 0; i < args.runs; i += 1) {
-    const r = await runOnce(browser, baseUrl);
+    let r = null;
+    for (let a = 0; a < args.maxAttempts && !r; a += 1) {
+      try {
+        r = await runOnce(browser, baseUrl, { tag: `r${i}` });
+      } catch (err) {
+        if (!(err instanceof ColdStartError)) throw err;
+        coldRetries += 1;
+        process.stderr.write(`[${args.label}/${args.scenario} #${i}] cold start (${err.message}), attempt ${a + 1}\n`);
+      }
+    }
+    if (!r) throw new Error(`run #${i}: no tile streamed in ${args.maxAttempts} attempts`);
     process.stderr.write(`[${args.label}/${args.scenario} #${i}] ${JSON.stringify(r)}\n`);
     runs.push(r);
   }
-  console.log(JSON.stringify({ label: args.label, scenario: args.scenario, runs }));
+  console.log(JSON.stringify({ label: args.label, scenario: args.scenario, cold_retries: coldRetries, runs }));
 } finally {
   await browser?.close();
   await preview.stop();

@@ -5174,9 +5174,12 @@
       "src/voice/voiceCard.js",
       "src/voice/voiceCardPresentation.js",
       "src/voice/voiceCost.js",
-      "src/voice/voiceMiniPreview.js"
+      "src/voice/voiceMiniPreview.js",
+      "src/voice/jevShadowRouter.js",
+      "src/voice/jevShadowRouter.worker.js",
+      "src/voice/rippleIntentBridge.js"
     ],
-    "external": ["pinia", "vue", "vue-i18n"]
+    "external": ["onnxruntime-web", "pinia", "vue", "vue-i18n"]
   },
   "application-components": {
     "exports": [
@@ -6858,7 +6861,10 @@
       "src/ui/dataAge.js",
       "src/ui/ageTick.js",
       "src/layers/flights/trackedCues.js",
-      "src/ui/worldAgeWatch.js"
+      "src/ui/worldAgeWatch.js",
+      "src/voice/jevShadowRouter.js",
+      "src/voice/jevShadowRouter.worker.js",
+      "src/voice/rippleIntentBridge.js"
     ],
     "external": [
       "@jtarrio/signals",
@@ -6875,6 +6881,7 @@
       "kdbush",
       "mapillary-js",
       "mgrs",
+      "onnxruntime-web",
       "pbf",
       "pinia",
       "satellite.js",
@@ -8688,9 +8695,12 @@
       "src/voice/textProtocol.js",
       "src/voice/voiceCard.js",
       "src/voice/voiceCardPresentation.js",
-      "src/voice/voiceMiniPreview.js"
+      "src/voice/voiceMiniPreview.js",
+      "src/voice/jevShadowRouter.js",
+      "src/voice/jevShadowRouter.worker.js",
+      "src/voice/rippleIntentBridge.js"
     ],
-    "external": ["pinia", "vue", "vue-i18n"]
+    "external": ["onnxruntime-web", "pinia", "vue", "vue-i18n"]
   },
   "alpr-source": {
     "exports": ["./layers/alpr/source"],

@@ -1,0 +1,32 @@
+{
+  "schema": "gev.jev.export.receipt.v1",
+  "params_sha256": "41425c386479cceb79ef8659f7f56ea524529f33071b3d41c5fac35bcf70eec0",
+  "param_count": 22567686,
+  "fp32": {
+    "path": "jev_router.fp32.onnx",
+    "bytes": 90387500,
+    "sha256": "bcee94035f3d4d599d3b348405239016761cd6a06555ebc6c79af23dca5e6d16"
+  },
+  "int8": {
+    "path": "jev_router.int8.onnx",
+    "bytes": 22973272,
+    "sha256": "40ad995cac09d16a19874fb3fcbc9937a7552006d1c7c5cdce0489460ed0e911"
+  },
+  "parity": {
+    "torch_vs_cpu_fp32_max_abs": 1.430511474609375e-06,
+    "onnx_fp32_vs_cpu_fp32_max_abs": 1.8477439880371094e-06,
+    "int8_vs_fp32_argmax_agree": 0.995,
+    "pass": true
+  },
+  "val": {
+    "fp32_macro_f1": 0.9770442845529116,
+    "int8_macro_f1": 0.9775511011846496,
+    "int8_false_direct_rate_argmax": 0.010804321728691477
+  },
+  "quantization": {
+    "per_channel": true,
+    "reduce_range": true,
+    "original_int8_sha256": "eae4002becfccbf0f85c9ce28858088ab5fefeb6736dafddf5b47a95578d97f0",
+    "original_argmax_agreement": 0.9945
+  }
+}

@@ -10,6 +10,7 @@ import { bindVoiceMiniPreview } from './voiceMiniPreview.js';
 import { createVoiceControl, voiceStatusLabel } from './control.js';
 import { createVoiceSession, isStoppable } from './session.js';
 import { VoiceCardControls } from './voiceCard.js';
+import { startJevShadow } from './jevShadowRouter.js';
 import { PointerReticle } from './pointerReticle.js';
 import { VOICE_PROVIDERS } from './providerCapabilities.js';
 import { t, translateKnown } from '../i18n/index.js';
@@ -268,6 +269,8 @@ export function createVoiceCommands({
   const forwardEvents = onSessionEvent
     ? session.subscribe(onSessionEvent)
     : null;
+  // UX-08 shadow intent router: opt-in (?jevShadow=1), observes only.
+  const jevShadow = startJevShadow(session);
   const annotationUnsubscribe = annotations?.onOutlineEvent?.((event) => {
     card?.outline(event);
     session.sendMapEvent({ type: 'map_annotation_outline', ...event });
@@ -395,6 +398,7 @@ export function createVoiceCommands({
     actionObserver?.dispose();
     updatePointer();
     forwardEvents?.();
+    jevShadow?.dispose();
     reticle?.destroy();
     card?.destroy();
     if (disposeRunner) runner.dispose?.();

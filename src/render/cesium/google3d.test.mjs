@@ -5,18 +5,22 @@ import { holdOpening } from '../../app/openingState.js';
 import {
   browserMemoryClass,
   collideAfterOpening,
+  configureTileRequests,
   createGoogleDirectTileset,
   createGoogleIonTileset,
   createGoogleTokenTileset,
   loadPhotorealisticTileset,
   photorealCacheBudget,
   photorealStreamingOptions,
+  HIGH_RESOLUTION_TILE_REQUEST_LIMITS,
   PHOTOREAL_STREAMING_OPTIONS,
   TILE_RETRY_MAX_MS,
   TILE_RETRY_MS,
   TOKEN_REFRESH_MS,
   TOKEN_REFUSED_MS,
 } from './google3d.js';
+import { prefetchGoogleRoot, takeGoogleRoot } from '../../maps/googleRoot.js';
+import { isHighResolution } from './memoryClass.js';
 
 const MIB = 1024 * 1024;
 const DESKTOP = {
@@ -508,4 +512,85 @@ test('the tiles stop the camera except while an opening plays', async () => {
   assert.equal(other.enableCollision, true);
   other.enableCollision = false;
   assert.equal(other.enableCollision, false);
+});
+
+test('a 4K-or-larger desktop viewport skips intermediate tile levels', () => {
+  assert.equal(isHighResolution(3840, 2160, 1), true);
+  assert.equal(isHighResolution(1920, 1080, 2), true);
+  assert.equal(isHighResolution(1920, 1080, 1), false);
+  const standard = photorealStreamingOptions();
+  const large = photorealStreamingOptions({ highResolution: true });
+  assert.equal('skipLevelOfDetail' in standard, false);
+  assert.equal(large.skipLevelOfDetail, true);
+  assert.equal(large.skipLevels, 2);
+  assert.equal(large.loadSiblings, false);
+  assert.deepEqual(
+    photorealStreamingOptions({ highResolution: true, deviceMemory: 4 }),
+    photorealStreamingOptions({ deviceMemory: 4 }),
+    'a constrained device keeps the standard options',
+  );
+});
+
+test('tile request limits are raised, never lowered', () => {
+  function RequestScheduler() {}
+  RequestScheduler.maximumRequests = 50;
+  RequestScheduler.maximumRequestsPerServer = 18;
+  RequestScheduler.requestsByServer = { 'tile.googleapis.com:443': 40 };
+  assert.equal(
+    configureTileRequests(
+      { RequestScheduler },
+      HIGH_RESOLUTION_TILE_REQUEST_LIMITS,
+    ),
+    true,
+  );
+  assert.equal(RequestScheduler.maximumRequests, 50);
+  assert.equal(RequestScheduler.priorityHeapLength, 36);
+  assert.equal(
+    RequestScheduler.requestsByServer['tile.googleapis.com:443'],
+    40,
+  );
+  assert.equal(
+    configureTileRequests({}, HIGH_RESOLUTION_TILE_REQUEST_LIMITS),
+    false,
+  );
+});
+
+test('the direct root takes the startup prefetch once, across Resource copies', async () => {
+  const url = 'https://tile.googleapis.com/v1/3dtiles/root.json?key=key';
+  const root = { asset: { version: '1.1' } };
+  const Cesium = fakeCesium();
+  Cesium.Resource = class {
+    constructor(init) {
+      Object.assign(this, init);
+    }
+    clone(result = new this.constructor({ url: this.url })) {
+      return Object.assign(result, this);
+    }
+    async fetchJson() {
+      return { fromNetwork: this.url };
+    }
+  };
+  prefetchGoogleRoot('key', async () => ({ ok: true, json: async () => root }));
+  const { tileset } = await loadPhotorealisticTileset(Cesium, {
+    googleApiKey: 'key',
+  });
+  assert.equal(tileset.route, 'url');
+  assert.equal(await tileset.resource.clone().clone().fetchJson(), root);
+  assert.deepEqual(await tileset.resource.fetchJson(), { fromNetwork: url });
+  assert.equal(takeGoogleRoot(url), null, 'consumed once');
+});
+
+test('without a matching or successful prefetch the Google helper loads the root', async () => {
+  prefetchGoogleRoot('other-key', async () => ({ ok: false }));
+  const direct = await loadPhotorealisticTileset(fakeCesium(), {
+    googleApiKey: 'key',
+  });
+  assert.equal(direct.tileset.route, 'direct');
+  prefetchGoogleRoot('', async () => assert.fail('no key, no fetch'));
+  assert.equal(takeGoogleRoot('anything'), null);
+  prefetchGoogleRoot('key', async () => {
+    throw new Error('offline');
+  });
+  const url = 'https://tile.googleapis.com/v1/3dtiles/root.json?key=key';
+  assert.equal(await takeGoogleRoot(url), null, 'a failed fetch yields null');
 });

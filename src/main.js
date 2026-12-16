@@ -3,6 +3,9 @@ import { startPageLocale } from './i18n/page.js';
 import { describeError } from './app/errors.js';
 import { t } from './i18n/index.js';
 import { PHOTON_SETTING as photonSetting } from './search/photonSetting.js';
+import { prefetchGoogleRoot } from './maps/googleRoot.js';
+
+prefetchGoogleRoot(import.meta.env.GOOGLE_MAPS_API_KEY);
 
 // The page's language loads before any view renders: its catalog, then the
 // application that renders in it.

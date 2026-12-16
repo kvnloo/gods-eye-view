@@ -4,7 +4,12 @@
  * the routes `selectMapStartupRoute` (`src/maps/startupRoute.js`) names.
  */
 import { unloadFailedTiles } from './internals.js';
-import { browserMemoryClass, isConstrainedMemoryClass } from './memoryClass.js';
+import {
+  browserMemoryClass,
+  isConstrainedMemoryClass,
+  isHighResolution,
+} from './memoryClass.js';
+import { takeGoogleRoot } from '../../maps/googleRoot.js';
 import { attachTileTreePruning } from './photorealTilePruning.js';
 import { openingPlaying } from '../../app/openingState.js';
 
@@ -37,7 +42,17 @@ export function photorealCacheBudget(device = {}) {
 }
 
 const browserBudget = () => photorealCacheBudget(browserMemoryClass());
-const browserStreaming = () => photorealStreamingOptions(browserMemoryClass());
+const highResolutionViewport = () =>
+  isHighResolution(
+    globalThis.innerWidth,
+    globalThis.innerHeight,
+    globalThis.devicePixelRatio ?? 1,
+  );
+const browserStreaming = () =>
+  photorealStreamingOptions({
+    ...browserMemoryClass(),
+    highResolution: highResolutionViewport(),
+  });
 
 /** The wait before failed tiles are asked for again, doubled up to the most. */
 export const TILE_RETRY_MS = 5_000;
@@ -91,17 +106,80 @@ export const PHOTOREAL_STREAMING_OPTIONS = Object.freeze({
   dynamicScreenSpaceError: true,
 });
 
+const HIGH_RESOLUTION_STREAMING = Object.freeze({
+  skipLevelOfDetail: true,
+  baseScreenSpaceError: 8192,
+  skipScreenSpaceErrorFactor: 32,
+  skipLevels: 2,
+  immediatelyLoadDesiredLevelOfDetail: false,
+  loadSiblings: false,
+  preferLeaves: true,
+  cullRequestsWhileMoving: true,
+  progressiveResolutionHeightFraction: 0.35,
+});
+
+/**
+ * Concurrent requests a 4K-or-larger viewport asks of Cesium's scheduler:
+ * Google's tile host serves HTTP/2, so many requests share one connection.
+ */
+export const HIGH_RESOLUTION_TILE_REQUEST_LIMITS = Object.freeze({
+  maximumRequests: 48,
+  priorityHeapLength: 36,
+  requestsByServer: Object.freeze({ 'tile.googleapis.com:443': 32 }),
+});
+
+/**
+ * Raise Cesium's request scheduler to at least `limits`; a limit already
+ * higher stays. A Cesium without a scheduler is left alone.
+ * @param {{RequestScheduler?: object}} Cesium
+ * @param {typeof HIGH_RESOLUTION_TILE_REQUEST_LIMITS} limits
+ * @returns {boolean} Whether there was a scheduler to configure.
+ */
+export function configureTileRequests(Cesium, limits) {
+  const scheduler = Cesium?.RequestScheduler;
+  if (
+    !scheduler ||
+    (typeof scheduler !== 'object' && typeof scheduler !== 'function')
+  )
+    return false;
+  const atLeast = (current, floor) =>
+    Number.isFinite(current) && current > floor ? current : floor;
+  scheduler.maximumRequests = atLeast(
+    scheduler.maximumRequests,
+    limits.maximumRequests,
+  );
+  scheduler.priorityHeapLength = atLeast(
+    scheduler.priorityHeapLength,
+    limits.priorityHeapLength,
+  );
+  scheduler.requestsByServer ??= {};
+  for (const [server, floor] of Object.entries(limits.requestsByServer))
+    scheduler.requestsByServer[server] = atLeast(
+      scheduler.requestsByServer[server] ?? scheduler.maximumRequestsPerServer,
+      floor,
+    );
+  return true;
+}
+
 /**
  * Streaming options for a device memory class. Constrained devices (touch-only
  * or <= 4 GB memory) disable `preloadFlightDestinations` so camera flights do
  * not prefetch a second city's 3D Tiles into memory while already in flight.
  *
- * @param {{touchOnly?: boolean, deviceMemory?: number}} [device]
+ * A desktop drawing at 4K or more pixels (`highResolution`) also skips the
+ * intermediate levels: Cesium loads a coarse base, then jumps toward the
+ * leaves the view needs, and does not load sibling tiles, so a close view at
+ * that size reaches its detail without fetching every level between. Other
+ * viewports keep Cesium's defaults.
+ *
+ * @param {{touchOnly?: boolean, deviceMemory?: number, highResolution?: boolean}} [device]
  */
 export function photorealStreamingOptions(device = {}) {
+  const constrained = isConstrainedMemoryClass(device);
   return {
     ...PHOTOREAL_STREAMING_OPTIONS,
-    preloadFlightDestinations: !isConstrainedMemoryClass(device),
+    preloadFlightDestinations: !constrained,
+    ...(device.highResolution && !constrained ? HIGH_RESOLUTION_STREAMING : {}),
   };
 }
 
@@ -138,6 +216,11 @@ export async function loadPhotorealisticTileset(
   const googleKey = clean(googleApiKey);
   const ionToken = clean(cesiumToken);
   const errors = [];
+  if (
+    highResolutionViewport() &&
+    !isConstrainedMemoryClass(browserMemoryClass())
+  )
+    configureTileRequests(Cesium, HIGH_RESOLUTION_TILE_REQUEST_LIMITS);
 
   const attempts = [];
   if (googleKey)
@@ -205,16 +288,61 @@ export function createGoogleDirectTileset(
   if (!key) throw new Error('Google 3D requires an explicit browser key');
   // Tiles keep drawing their own texture while draped weather loads, and
   // clamped marks land on them, as on the token routes' tiles.
+  const options = {
+    ...streaming,
+    ...budget,
+    asynchronouslyLoadImagery: true,
+    enableCollision: true,
+    showCreditsOnScreen: true,
+  };
+  const root = prefetchedRootResource(Cesium, key);
+  if (root) return Cesium.Cesium3DTileset.fromUrl(root, options);
   return Cesium.createGooglePhotorealistic3DTileset(
     { key, onlyUsingWithGoogleGeocoder: true },
-    {
-      ...streaming,
-      ...budget,
-      asynchronouslyLoadImagery: true,
-      enableCollision: true,
-      showCreditsOnScreen: true,
-    },
+    options,
   );
+}
+
+/**
+ * The root resource Cesium's Google helper would build for `key`, answered
+ * from the response `maps/googleRoot.js` fetched during startup. Cesium
+ * copies the resource before loading it, so the response rides across the
+ * copies, and only a request for the root itself takes it, once. Null
+ * without a matching prefetch (or in a Cesium that lacks the helpers).
+ */
+function prefetchedRootResource(Cesium, key) {
+  const { mapTilesApiEndpoint, getDefaultCredit } = Cesium.GoogleMaps ?? {};
+  if (!Cesium.Resource || !mapTilesApiEndpoint) return null;
+  const url = new URL('v1/3dtiles/root.json', String(mapTilesApiEndpoint));
+  url.searchParams.set('key', key);
+  let prefetched = takeGoogleRoot(url.href);
+  if (!prefetched) return null;
+  class StartupRootResource extends Cesium.Resource {
+    clone(result) {
+      return super.clone(
+        result ??
+          new StartupRootResource({
+            url: this.url,
+            credits: this.credits?.slice(),
+          }),
+      );
+    }
+
+    async fetchJson() {
+      if (this.url === url.href && prefetched) {
+        const response = prefetched;
+        prefetched = null;
+        const json = await response;
+        if (json) return json;
+      }
+      return super.fetchJson();
+    }
+  }
+  const credit = getDefaultCredit?.();
+  return new StartupRootResource({
+    url: url.href,
+    credits: credit ? [credit] : undefined,
+  });
 }
 
 /** How often the token route asks its source for the current token. */

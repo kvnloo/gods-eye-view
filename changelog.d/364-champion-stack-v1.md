@@ -1,0 +1,1 @@
+- Combine the lazy Cesium startup, the faster photoreal 8K settle, the JEV voice router, the HUM-15 relief lens and the Synergy ripple flow in one reviewed stack, with an L4 certification of the compounded start-up and 8K timings (kvnloo, #364).

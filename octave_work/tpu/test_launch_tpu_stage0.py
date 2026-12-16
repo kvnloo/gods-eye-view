@@ -64,7 +64,10 @@ def _make_valid_results(res_dir: Path, *, run_id: str = "20261216T060000Z-abc123
         "schema": "gev.tpu.usaciv_lod.receipt.v1",
         "device": {"backend": "tpu", "device_count": chips, "device_kind": "TPU v6 lite"},
         "civ": {"parity": {"pass": True, "max_abs_diff": 1e-7}},
-        "lod": {"parity": {"pass": True, "max_rel_diff": 1e-5}},
+        "lod": {"parity": {"pass": True, "max_rel_diff": 1e-5},
+                "holdout": {"regime_gate": {"pass": True, "regimes": {
+                    k: {"pass": True, "baseline_objective": 10.7, "optimised_objective": 1.5}
+                    for k in ("orbit", "zoom_dive", "pan_sweep", "fly_to")}}}},
         "artifacts": [civ_art, lod_art],
     }
     (res_dir / "usaciv_lod_receipt.json").write_text(json.dumps(usaciv), encoding="utf-8")
@@ -103,6 +106,9 @@ class TestStage0ReceiptVerifier(unittest.TestCase):
             ("hum15_aa_false", lambda d: _mutate_json(d / "hum15_receipt.json", lambda x: x.__setitem__("aa_identical_all", False))),
             ("civ_parity_false", lambda d: _mutate_json(d / "usaciv_lod_receipt.json", lambda x: x["civ"]["parity"].__setitem__("pass", False))),
             ("lod_parity_false", lambda d: _mutate_json(d / "usaciv_lod_receipt.json", lambda x: x["lod"]["parity"].__setitem__("pass", False))),
+            ("zoom_dive_regression", lambda d: _mutate_json(d / "usaciv_lod_receipt.json", lambda x: (
+                x["lod"]["holdout"]["regime_gate"]["regimes"]["zoom_dive"].__setitem__("pass", False)))),
+            ("regime_gate_missing", lambda d: _mutate_json(d / "usaciv_lod_receipt.json", lambda x: x["lod"].pop("holdout"))),
             ("tampered_artifact", lambda d: (d / "lodPrefetchPolicy.js").write_text("tampered\n")),
             ("missing_receipt", lambda d: (d / "usaciv_lod_receipt.json").unlink()),
             ("nonzero_done", lambda d: _mutate_json(d / "DONE.json", lambda x: x.__setitem__("exit_code", 7))),

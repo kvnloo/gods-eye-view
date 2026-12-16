@@ -17,6 +17,10 @@ Part 2  MATH-GEV-13 LOD governor
   policy (lookahead, margin, LOD bias, hysteresis, skip-LOD, directional widening) is searched on
   8,000 training trajectories (Sobol + cross-entropy refinement), judged on 2,000 held-out ones, and
   exported as a pure-JS module with float64 golden vectors.
+  Stage-1 objective: minimax over camera regimes. Each regime (orbit, zoom-dive, pan-sweep, fly-to)
+  gets its own penalised objective with its own quality-loss ceiling, and the search minimises the
+  worst regime-to-baseline objective ratio. A policy that wins on the pooled mean by trading away one
+  regime (Stage-0: zoom-dive 10.7 -> 19.5) scores worse than the baseline and is never selected.
 """
 
 from __future__ import annotations
@@ -181,8 +185,13 @@ def civ_step(state, E_t, t, theta, static, xp):
     g = xp.maximum(g * (1.0 + growth) - loss + spill, 0.02)
     B = B * 1.025 + tax * gm - spend - 0.14 * gm - 0.5 * xp.mean(loss)
     disc = 1.03 ** (-t)
-    return {"g": g, "R": R, "F": F, "C": C, "K": K, "A": A, "B": B, "npv": state["npv"] + disc * xp.mean(g),
-            "co2": state["co2"] + xp.mean(fossil), "loss": state["loss"] + xp.mean(loss), "bo": state["bo"] + bo_frac}
+    out = {"g": g, "R": R, "F": F, "C": C, "K": K, "A": A, "B": B, "npv": state["npv"] + disc * xp.mean(g),
+           "co2": state["co2"] + xp.mean(fossil), "loss": state["loss"] + xp.mean(loss), "bo": state["bo"] + bo_frac}
+    if "cell_co2" in state:  # opt-in per-cell accumulators (usaciv_cells.py); the TPU sweep never sets them
+        out["cell_co2"] = state["cell_co2"] + fossil
+        out["cell_loss"] = state["cell_loss"] + loss
+        out["cell_short"] = state["cell_short"] + short / e
+    return out
 
 
 def civ_outputs(state, static, xp):
@@ -354,6 +363,8 @@ LOD_LO = np.array([0.0, 0.0, -1.0, 0.0, 0.0, 0.0])
 LOD_HI = np.array([1.5, 0.6, 0.5, 0.8, 1.0, 1.0])
 LOD_BASELINE = np.zeros(6)  # no prefetch, no skip-LOD, no hysteresis: Cesium-default-like
 TRAJ_TYPES = ("orbit", "zoom_dive", "pan_sweep", "fly_to")
+LOD_QUAL_CEIL = 0.35  # mean quality loss (levels) allowed per regime before the 200x penalty
+POOLED_TIEBREAK = 0.01  # weight of the pooled objective ratio inside the minimax score
 
 
 def make_trajectories(n: int, seed: int, frames: int | None = None) -> dict:
@@ -468,7 +479,36 @@ LOD_OUT = ("stall_ms_per_frame", "vram_over_frac", "quality_loss_levels", "tiles
 
 def lod_objective(s, xp):
     """Penalised objective (lower is better) from per-trajectory summary means."""
-    return s[0] + 200.0 * xp.maximum(s[1] - 0.01, 0.0) + 200.0 * xp.maximum(s[2] - 0.35, 0.0) + 0.5 * xp.maximum(s[4] / LOD["B"] - 5.0, 0.0)
+    return (s[0] + 200.0 * xp.maximum(s[1] - 0.01, 0.0) + 200.0 * xp.maximum(s[2] - LOD_QUAL_CEIL, 0.0)
+            + 0.5 * xp.maximum(s[4] / LOD["B"] - 5.0, 0.0))
+
+
+def regime_weights(kind: np.ndarray) -> np.ndarray:
+    """(n, R) averaging weights: column r is 1/n_r on trajectories of regime r, else 0."""
+    W = (np.asarray(kind)[:, None] == np.arange(len(TRAJ_TYPES))[None]).astype(np.float64)
+    counts = W.sum(0)
+    if (counts == 0).any():
+        missing = [TRAJ_TYPES[r] for r in np.where(counts == 0)[0]]
+        raise ValueError(f"trajectory set has no {missing} regime; minimax objective undefined")
+    return W / counts
+
+
+# Layout of one per-policy evaluation row: pooled summary means, pooled objective, per-regime objectives.
+COL_POOLED_OBJ = 6
+COL_REGIME_OBJ = slice(7, 7 + len(TRAJ_TYPES))
+
+
+def minimax_score(rows: np.ndarray, base_row: np.ndarray) -> np.ndarray:
+    """Worst regime objective relative to the baseline policy, plus a small pooled tie-break.
+
+    1.0 + POOLED_TIEBREAK is the baseline itself. Any policy that makes some regime worse than the
+    baseline scores above 1.0 in that term, so it can only be chosen over the baseline if it is
+    no worse in every regime.
+    """
+    rows = np.atleast_2d(rows)
+    base_r = np.maximum(base_row[COL_REGIME_OBJ], 1e-9)
+    ratio = rows[:, COL_REGIME_OBJ] / base_r
+    return ratio.max(1) + POOLED_TIEBREAK * rows[:, COL_POOLED_OBJ] / max(base_row[COL_POOLED_OBJ], 1e-9)
 
 
 def lod_reference(X: np.ndarray, theta) -> np.ndarray:
@@ -489,10 +529,12 @@ def make_lod_kernel():
         st, _ = jax.lax.scan(lambda c, x: (lod_step(c, x, theta, jnp), None), st, X)
         return lod_summary(st, X.shape[0], jnp)
 
-    def per_policy(theta, Xs):  # mean over trajectories + objective
+    def per_policy(theta, Xs, W):  # pooled means, pooled objective, per-regime objectives
         s = jax.vmap(one, in_axes=(None, 0))(theta, Xs)
         m = s.mean(0)
-        return jnp.concatenate([m, lod_objective(m, jnp)[None]])
+        mr = W.T @ s  # (R, 6) per-regime means
+        jr = jax.vmap(lambda v: lod_objective(v, jnp))(mr)
+        return jnp.concatenate([m, lod_objective(m, jnp)[None], jr])
 
     return one, per_policy
 
@@ -507,14 +549,15 @@ def run_lod(cfg, dev, timings) -> dict:
     tr = make_trajectories(ntr, seed=2026, frames=cfg["lod_frames"])
     ho = make_trajectories(nho, seed=777_001, frames=cfg["lod_frames"])
     Xtr = jnp.asarray(tr["X"], jnp.float32)
+    Wtr = jnp.asarray(regime_weights(tr["kind"]), jnp.float32)
     one, per_policy = make_lod_kernel()
-    batch_eval = jax.pmap(jax.vmap(per_policy, in_axes=(0, None)), in_axes=(0, None))
+    batch_eval = jax.pmap(jax.vmap(per_policy, in_axes=(0, None, None)), in_axes=(0, None, None))
 
     def evaluate(thetas):
         n = len(thetas)
         pad = (-n) % ndev
         th = np.concatenate([thetas, thetas[:pad]]) if pad else thetas
-        out = batch_eval(tc.shard_batch(jnp.asarray(th, jnp.float32), ndev), Xtr)
+        out = batch_eval(tc.shard_batch(jnp.asarray(th, jnp.float32), ndev), Xtr, Wtr)
         return np.asarray(tc.unshard(out), np.float64)[:n]
 
     sob = LOD_LO + (LOD_HI - LOD_LO) * qmc.Sobol(6, scramble=True, seed=11).random(cfg["lod_candidates"])
@@ -527,19 +570,22 @@ def run_lod(cfg, dev, timings) -> dict:
     timings["lod_sweep_steady_s"] = round(time.perf_counter() - t0, 3)
     timings["lod_traj_policy_evals_per_s"] = round(len(sob) * ntr / max(timings["lod_sweep_steady_s"], 1e-9), 0)
     aa = bool(np.array_equal(res, res_rerun))
+    base_row = res[0]  # sob[0] is LOD_BASELINE
     allth, allres = [sob], [res]
     rng = np.random.default_rng(5)
-    mu, sd = sob[np.argmin(res[:, -1])], (LOD_HI - LOD_LO) / 4
     with tc.timed(timings, "lod_cem_s"):
         for _ in range(cfg["lod_cem_rounds"]):
             th_all, r_all = np.concatenate(allth), np.concatenate(allres)
-            elite = th_all[np.argsort(r_all[:, -1])[: max(4, cfg["lod_cem_samples"] // 8)]]
+            score = minimax_score(r_all, base_row)
+            elite = th_all[np.argsort(score, kind="stable")[: max(4, cfg["lod_cem_samples"] // 8)]]
             mu, sd = elite.mean(0), np.maximum(elite.std(0), (LOD_HI - LOD_LO) * 0.01)
             cand = np.clip(mu + sd * rng.standard_normal((cfg["lod_cem_samples"], 6)), LOD_LO, LOD_HI)
             allth.append(cand)
             allres.append(evaluate(cand))
     th_all, r_all = np.concatenate(allth), np.concatenate(allres)
-    best = th_all[np.argmin(r_all[:, -1])]
+    score = minimax_score(r_all, base_row)
+    ibest = int(np.argmin(score))
+    best = th_all[ibest]
 
     # held-out evaluation on device, per trajectory, then float64 parity on a subset
     Xho = jnp.asarray(ho["X"], jnp.float32)
@@ -562,15 +608,32 @@ def run_lod(cfg, dev, timings) -> dict:
                            for j, name in enumerate(TRAJ_TYPES)}}
     b0, b1 = holdout["baseline"]["stall_ms_per_frame"], holdout["optimised"]["stall_ms_per_frame"]
     holdout["stall_reduction_pct"] = float(100 * (b0 - b1) / max(b0, 1e-12))
+    gate = {name: {"baseline_objective": holdout["by_type"][name]["baseline"]["objective"],
+                   "optimised_objective": holdout["by_type"][name]["optimised"]["objective"],
+                   "quality_loss_levels": holdout["by_type"][name]["optimised"]["quality_loss_levels"],
+                   "vram_over_frac": holdout["by_type"][name]["optimised"]["vram_over_frac"]}
+            for name in TRAJ_TYPES}
+    for g in gate.values():
+        g["pass"] = bool(g["optimised_objective"] <= g["baseline_objective"])
+    holdout["regime_gate"] = {"rule": "optimised objective <= baseline objective in every regime (held-out)",
+                              "quality_ceiling_per_regime": LOD_QUAL_CEIL, "regimes": gate,
+                              "worst_ratio": float(max(g["optimised_objective"] / max(g["baseline_objective"], 1e-12)
+                                                       for g in gate.values())),
+                              "pass": bool(all(g["pass"] for g in gate.values()))}
     return {"best": best, "holdout": holdout, "aa_identical": aa,
             "parity": {"n_traj": k, "max_rel_diff": float(rel.max()), "tolerance": 5e-4, "pass": bool(rel.max() <= 5e-4)},
-            "n_evaluated": len(th_all), "train_best_objective": float(r_all[:, -1].min()),
-            "train_baseline_objective": float(res[0, -1])}
+            "n_evaluated": len(th_all), "search_objective": "minimax_regime_ratio",
+            "train_best_score": float(score[ibest]), "train_baseline_score": float(score[0]),
+            "train_best_regime_objectives": dict(zip(TRAJ_TYPES, r_all[ibest, COL_REGIME_OBJ].tolist())),
+            "train_baseline_regime_objectives": dict(zip(TRAJ_TYPES, base_row[COL_REGIME_OBJ].tolist())),
+            "train_best_objective": float(r_all[ibest, COL_POOLED_OBJ]),
+            "train_baseline_objective": float(base_row[COL_POOLED_OBJ])}
 
 
 JS_TEMPLATE = """// Generated by octave_work/tpu/usaciv_lod_jax.py (MATH-GEV-13). Do not edit by hand.
 // Pure ES module, no dependencies. Policy searched on {ntr} synthetic camera trajectories on {device};
 // held-out tile-miss stall {b0:.3f} -> {b1:.3f} ms/frame ({red:.1f}% lower) under the VRAM/bandwidth ceiling.
+// Minimax over camera regimes: held-out objective no worse than baseline in every regime ({gate}).
 
 export const LOD_MODEL = Object.freeze({model});
 
@@ -660,6 +723,8 @@ def export_js(path: Path, best, lod: dict, dev: dict, cfg: dict) -> dict:
     src = JS_TEMPLATE.format(
         ntr=cfg["lod_train"], device=f"{dev['device_count']}x {dev['device_kind']}",
         b0=h["baseline"]["stall_ms_per_frame"], b1=h["optimised"]["stall_ms_per_frame"], red=h["stall_reduction_pct"],
+        gate=", ".join(f"{k} {v['baseline_objective']:.2f}->{v['optimised_objective']:.2f}"
+                       for k, v in h["regime_gate"]["regimes"].items()),
         model=json.dumps(model), policy=json.dumps({k: float(v) for k, v in zip(LOD_KEYS, best)}),
         baseline=json.dumps({k: float(v) for k, v in zip(LOD_KEYS, LOD_BASELINE)}),
         golden=json.dumps(golden, separators=(",", ":")),
@@ -702,6 +767,9 @@ def run(cfg) -> dict:
          "n_traj": cfg["lod_holdout"], "vram_over_frac": h["optimised"]["vram_over_frac"]},
         {"id": "lod.parity", "metric": "max_rel_diff_vs_float64", "value": lod["parity"]["max_rel_diff"], "tolerance": 5e-4,
          "verified": lod["parity"]["pass"]},
+        {"id": "lod.regime_gate", "metric": "worst_regime_objective_ratio_vs_baseline", "value": h["regime_gate"]["worst_ratio"],
+         "threshold": 1.0, "split": "holdout", "verified": h["regime_gate"]["pass"],
+         "regimes": {k: [v["baseline_objective"], v["optimised_objective"]] for k, v in h["regime_gate"]["regimes"].items()}},
     ]
     bundle = tc.claim_bundle("gev.usaciv_lod.stage0", "USACiv policy sweep + LOD prefetch governor (L0)", claims,
                              [art_civ, art_js, rec], str(Path(__file__).resolve()), {"device": dev, "timings_s": timings})
@@ -735,5 +803,6 @@ def parse(argv=None):
 if __name__ == "__main__":
     r = run(parse())
     print(json.dumps({"timings": r["timings_s"], "civ_parity": r["civ"]["parity"], "lod_parity": r["lod"]["parity"],
-                      "lod_holdout": {k: r["lod"]["holdout"][k] for k in ("baseline", "optimised", "stall_reduction_pct")}},
+                      "lod_holdout": {k: r["lod"]["holdout"][k]
+                                      for k in ("baseline", "optimised", "stall_reduction_pct", "regime_gate")}},
                      indent=1))

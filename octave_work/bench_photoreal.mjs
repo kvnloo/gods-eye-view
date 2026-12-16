@@ -527,7 +527,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     fs.mkdirSync(profileDir, { recursive: true });
     await page.tracing.start({
       path: path.join(profileDir, `${args.label}_${args.scenario}.trace.json`),
-      categories: ['-*', 'toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'blink', 'gpu', 'viz'],
+      categories: ['-*', 'toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'blink', 'gpu', 'viz', ...(process.env.GEV_BENCH_TRACE === 'cpu' ? ['disabled-by-default-v8.cpu_profiler'] : [])],
     });
   } else if (profileDir) {
     await cdp.send('Profiler.enable');

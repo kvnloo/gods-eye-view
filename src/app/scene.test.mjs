@@ -136,7 +136,7 @@ test('with credentials, the photoreal base loads through the globe port', async 
     capabilities: ['photoreal', 'globeVisibility'],
     googleApiKey: 'stub-key',
   });
-  assert.ok(scene.tileset, 'a photoreal base');
+  assert.ok((await scene.photoreal).tileset, 'a photoreal base');
   assert.equal(scene.mapStackController.getActiveId(), 'photoreal');
   assert.equal(renderer.globe.isGlobeVisible(), false, 'the globe is hidden');
   const photoreal = renderer.testing.calls.filter(

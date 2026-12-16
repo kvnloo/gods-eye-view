@@ -93,6 +93,17 @@ export class MapSourceController {
       if (source.tileset) markBaseTileset(source.tileset);
   }
 
+  /** Swap in a photoreal tileset that finished loading after start-up, and show it. */
+  async attachPhotoreal(tileset) {
+    const source = this._sources.get('photoreal');
+    if (!source || this._destroyed) return false;
+    source.tileset = tileset;
+    source.available = true;
+    markBaseTileset(tileset);
+    await this.setStack('photoreal', { silent: true });
+    return true;
+  }
+
   getStack(id) {
     return this._sources.get(id)?.descriptor || null;
   }

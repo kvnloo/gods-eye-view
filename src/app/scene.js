@@ -183,42 +183,17 @@ export async function createApplicationScene({
   // The map stacks, and the photoreal base among them, switch through the
   // scene's map engine: the renderer's own, or its globe port.
   const engine = mapOptions.engine ?? mapEngineFor(viewer);
-  const photoreal = (await engine.loadPhotoreal?.(viewer, {
-    googleApiKey,
-    googleTokens,
-    cesiumToken,
-  })) ?? { tileset: null, route: 'none', errors: [] };
-  const tileset = photoreal.tileset;
-  // A provider can finish after cancellation; retain ownership of its result.
-  defer(() => {
-    if (!tileset || engine.isDestroyed(tileset)) return;
-    engine.removeTileset(viewer, tileset);
-    engine.release(tileset);
-  });
-  signal.throwIfAborted();
-  if (tileset) {
-    engine.addTileset(viewer, tileset);
-    // NOTE: Cesium World Terrain intentionally disabled — conflicts with Google 3D Tiles at high zoom.
-    // Google Photorealistic 3D Tiles provide their own terrain/elevation.
-    renderer.globe.setGlobeVisible(false);
-    console.info(`[Init] Google 3D Tiles loaded via ${photoreal.route}.`);
-  } else {
-    if (photoreal.errors.length) {
-      const tileError = photoreal.errors.at(-1);
-      console.warn(
-        '[Init] Google 3D Tiles unavailable, using the keyless globe:',
-        tileError,
-      );
-      const tileErrorDetail = describeError(tileError);
-      loaderStatus.textContent = t(
-        'Google 3D Tiles unavailable ({detail}). Loading the keyless globe...',
-        {
-          detail: tileErrorDetail,
-        },
-      );
-    }
-    renderer.globe.setGlobeVisible(true);
-  }
+  // Keyless first: the globe starts on the keyless stack at once and the
+  // photoreal tileset, when a key is set, is swapped in as it arrives. Boot
+  // never waits on the Google handshake.
+  const photorealLoad = Promise.resolve(
+    engine.loadPhotoreal?.(viewer, { googleApiKey, googleTokens, cesiumToken }),
+  ).then(
+    (result) => result ?? { tileset: null, route: 'none', errors: [] },
+    (error) => ({ tileset: null, route: 'none', errors: [error] }),
+  );
+  const tileset = null;
+  renderer.globe.setGlobeVisible(true);
 
   loaderStatus.textContent = t('Initializing systems...');
 
@@ -226,9 +201,9 @@ export async function createApplicationScene({
     requestRender: governorRequestRender,
     ...mapOptions,
     engine,
-    googleTileset: tileset,
+    googleTileset: null,
     cesiumToken,
-    initialStack: tileset ? 'photoreal' : 'esri-imagery',
+    initialStack: 'esri-imagery',
     // Rebroadcast stack changes as 'gev:map-stack-changed' (subscribeMapStack
     // in mapStackEvents.js) so layers react without coupling MapStackController
     // to them. Fires on 'switching'/'ready'/'error'; listeners derive the
@@ -242,15 +217,43 @@ export async function createApplicationScene({
     onError: (message) => console.warn('[MapStack]', message),
   });
   defer(() => mapStackController.destroy());
-  await mapStackController.setStack(tileset ? 'photoreal' : 'esri-imagery', {
-    silent: true,
+  await mapStackController.setStack('esri-imagery', { silent: true });
+  // The hot swap. A provider can finish after cancellation, so its result is
+  // released unless the scene is still up.
+  const photoreal = photorealLoad.then(async (loaded) => {
+    const loadedTileset = loaded.tileset;
+    if (loadedTileset) {
+      defer(() => {
+        if (engine.isDestroyed(loadedTileset)) return;
+        engine.removeTileset(viewer, loadedTileset);
+        engine.release(loadedTileset);
+      });
+    }
+    if (signal.aborted) return loaded;
+    if (!loadedTileset) {
+      if (loaded.errors.length)
+        console.warn(
+          '[Init] Google 3D Tiles unavailable, using the keyless globe:',
+          loaded.errors.at(-1),
+        );
+      return loaded;
+    }
+    engine.addTileset(viewer, loadedTileset);
+    // NOTE: Cesium World Terrain intentionally disabled — conflicts with Google 3D Tiles at high zoom.
+    // Google Photorealistic 3D Tiles provide their own terrain/elevation.
+    renderer.globe.setGlobeVisible(false);
+    await mapStackController.attachPhotoreal(loadedTileset);
+    console.info(`[Init] Google 3D Tiles loaded via ${loaded.route}.`);
+    return loaded;
   });
+  photoreal.catch((error) => console.warn('[Init] Photoreal hot swap failed:', error));
 
   signal.throwIfAborted();
   return {
     renderer,
     viewer,
     tileset,
+    photoreal,
     mapStackController,
     operations,
     input,

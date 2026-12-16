@@ -150,6 +150,7 @@ def load(paths):
                 group=f'{e["_src"]}|{e["regime"]}|{e["page"]}',
                 scenario=e["scenario"],
                 design=e["design"],
+                episode=int(e.get("episode", 0)),
                 blank=e.get("blank", 0),
                 has_heap=heap > 0,
             )
@@ -212,19 +213,41 @@ def predict_lin(params, xn):
     return jnp.einsum("nd,mdt->mnt", phi(xn), params)
 
 
+def base_keys(r):
+    return ["rs:" + r["regime"] + "|" + r["scenario"], "pg:" + r["group"]]
+
+
 class Surrogate:
+    """Bootstrap ensemble of ridge fits. The knob basis (phi) is what the search
+    scores; a nuisance baseline of regime x scenario and capture-page dummies
+    plus the episode's index on its page absorbs drift that is not a knob's.
+    It is additive, so it cancels in every candidate-minus-control delta."""
+
     GRID = [(lm, g) for lm in (1.0, 3.0, 10.0, 30.0, 100.0, 300.0, 1000.0) for g in (1.0, 4.0, 16.0)]
+
+    def base(self, rows, idx):
+        B = np.zeros((len(idx), len(self.vocab) + 1))
+        for n, i in enumerate(idx):
+            for k in base_keys(rows[i]):
+                if k in self.vocab:
+                    B[n, self.vocab[k]] = 1.0
+            B[n, -1] = (rows[i]["episode"] - 24.0) / 24.0
+        return B
 
     def __init__(self, rows, idx, key, members=16):
         X = np.stack([rows[i]["x"] for i in idx])
         Y = np.stack([rows[i]["y"] for i in idx])
         mask = np.stack([[1.0, 1.0, 1.0 if rows[i]["has_heap"] else 0.0] for i in idx])
+        self.vocab = {k: j for j, k in enumerate(sorted({k for i in idx for k in base_keys(rows[i])}))}
         self.xmu, self.xsd = X.mean(0), X.std(0) + 1e-6
         # Knob deltas are already zero-centred on the control; keep 0 == control.
         self.xmu[:N_KNOB] = 0.0
         self.ymu = (Y * mask).sum(0) / mask.sum(0)
         self.ysd = np.sqrt((((Y - self.ymu) * mask) ** 2).sum(0) / mask.sum(0)) + 1e-6
-        P = phi((X - self.xmu) / self.xsd, np)
+        Pk = phi((X - self.xmu) / self.xsd, np)
+        P = np.concatenate([Pk, self.base(rows, idx)], axis=1)
+        self.D = Pk.shape[1]
+        self.bpen = bpen = np.array([0.1 if k.startswith("rs:") else 1.0 for k in sorted(self.vocab, key=self.vocab.get)] + [0.01])
         Yn = (Y - self.ymu) / self.ysd
         rng = np.random.default_rng(int(jax.random.randint(key, (), 0, 2**31 - 1)))
         n = len(idx)
@@ -232,7 +255,7 @@ class Surrogate:
         folds = rng.permutation(n) % 5
         cv = {}
         for lm, g in self.GRID:
-            pen = penalty(lm, g)
+            pen = np.concatenate([penalty(lm, g), bpen])
             err = 0.0
             for f in range(5):
                 tr, te = folds != f, folds == f
@@ -241,17 +264,29 @@ class Surrogate:
             cv[(lm, g)] = err / n
         self.lam = min(cv, key=cv.get)
         self.cv = {f"{lm:g}/{g:g}": v for (lm, g), v in cv.items()}
-        pen = penalty(*self.lam)
+        pen = np.concatenate([penalty(*self.lam), bpen])
         w = np.stack([np.bincount(rng.integers(0, n, n), minlength=n) for _ in range(members)]).astype(np.float64)
         w[0] = 1.0  # member 0 sees every row once
-        self.W64 = np.stack([ridge(P, Yn, mask, w[m], pen) for m in range(members)])
+        Wall = np.stack([ridge(P, Yn, mask, w[m], pen) for m in range(members)])
+        self.W64, self.Wbase = Wall[:, : self.D], Wall[:, self.D :]
         self.params = jnp.asarray(self.W64, jnp.float32)
         self.members = members
 
-    def predict_all(self, X):
-        """[M, N, 3] predictions in log space."""
-        Xn = jnp.asarray((np.asarray(X) - self.xmu) / self.xsd, jnp.float32)
-        return np.asarray(predict_lin(self.params, Xn)) * self.ysd + self.ymu
+    def predict_all(self, rows, idx):
+        """[M, N, 3] predictions in log space for rows[idx] (baseline included)."""
+        X = np.stack([rows[i]["x"] for i in idx])
+        Xn = jnp.asarray((X - self.xmu) / self.xsd, jnp.float32)
+        knob = np.asarray(predict_lin(self.params, Xn))
+        base = np.einsum("nb,mbt->mnt", self.base(rows, idx), self.Wbase)
+        return (knob + base) * self.ysd + self.ymu
+
+    def knob_effects(self):
+        """Member-0 main effects (log units per unit of encoded knob delta)."""
+        lo = sum(PHI_SIZES[:3])
+        names = [f"move.{k}" for k in KNOBS] + [f"settle.{k}" for k in SETTLE_KNOBS]
+        coef = self.W64[:, lo : lo + N_KNOB, :2] / self.xsd[:N_KNOB, None] * self.ysd[None, None, :2]
+        mu, sd = coef.mean(0), coef.std(0)
+        return {n: {"stall": [float(mu[j, 0]), float(sd[j, 0])], "settle": [float(mu[j, 1]), float(sd[j, 1])]} for j, n in enumerate(names)}
 
     def numpy_params(self):
         return self.W64
@@ -528,7 +563,7 @@ def main():
     train = sorted(perm[n // 5 :].tolist())
     t = time.perf_counter()
     sur = Surrogate(rows, train, key, a.members)
-    pred = sur.predict_all(np.stack([rows[i]["x"] for i in test])).mean(0)
+    pred = sur.predict_all(rows, test).mean(0)
     fit_s = time.perf_counter() - t
     holdout = metrics(rows, test, pred)
     holdout_within = within_group_r2(rows, train, test, pred)
@@ -540,8 +575,16 @@ def main():
     glob = np.mean([rows[i]["y"] for i in train], 0)
     base_pred = np.stack([gm.get((rows[i]["regime"], rows[i]["scenario"]), glob) for i in test])
     baseline = metrics(rows, test, base_pred)
+    # The same page, episode and regime x scenario terms with no knobs: what
+    # the knob terms add over them is what the search can use.
+    Btr, Bte = sur.base(rows, train), sur.base(rows, test)
+    Ytr = (np.stack([rows[i]["y"] for i in train]) - sur.ymu) / sur.ysd
+    mtr = np.stack([[1.0, 1.0, 1.0 if rows[i]["has_heap"] else 0.0] for i in train])
+    Wn = ridge(Btr, Ytr, mtr, np.ones(len(train)), sur.bpen)
+    nuisance = metrics(rows, test, (Bte @ Wn) * sur.ysd + sur.ymu)
     print("holdout:", json.dumps(holdout), "within-group R2:", json.dumps(holdout_within), flush=True)
     print("knob-blind baseline:", json.dumps(baseline), flush=True)
+    print("knob-blind nuisance model:", json.dumps(nuisance), flush=True)
 
     loro = {}
     if not a.skip_cv:
@@ -551,7 +594,7 @@ def main():
             if len(te) < 5 or len(tr) < 20:
                 continue
             s = Surrogate(rows, tr, jax.random.fold_in(key, len(loro) + 1), max(4, a.members // 4))
-            loro[r] = metrics(rows, te, s.predict_all(np.stack([rows[i]["x"] for i in te])).mean(0))
+            loro[r] = metrics(rows, te, s.predict_all(rows, te).mean(0))
             print(f"leave-out {r}:", json.dumps(loro[r]), flush=True)
 
     fit = {
@@ -563,13 +606,15 @@ def main():
         "holdout": holdout,
         "holdout_within_group_r2": holdout_within,
         "knob_blind_baseline": baseline,
+        "knob_blind_nuisance_model": nuisance,
         "leave_one_regime_out": loro,
         "members": a.members,
-        "model": "ridge log-additive: regime x scenario baseline + shrunk knob main, curvature and knob x context terms",
+        "model": "ridge log-additive: regime x scenario, page and episode baseline + shrunk knob main, curvature and knob x context terms",
         "basis_size": int(sum(PHI_SIZES)),
         "ridge_main_gamma": list(sur.lam),
         "ridge_cv_mse": sur.cv,
         "fit_seconds": fit_s,
+        "knob_effects_per_unit": sur.knob_effects(),
     }
     (out / "fit.json").write_text(json.dumps(fit, indent=1) + "\n")
 

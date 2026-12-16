@@ -160,8 +160,9 @@ test('build helper does not discover environment values or construct local provi
 
 test('root config keeps the standalone provider order', () => {
   const config = standaloneConfig({ mode: 'test' }, { nominatimStorageDir });
+  assert.equal(config.plugins[5].name, 'gev-synergy');
   const standaloneProviders = config.plugins
-    .slice(5, -10)
+    .slice(6, -10)
     .map((plugin) => plugin.name);
   assert.equal(
     standaloneProviders.filter((name) => name === 'gemini-live-proxy').length,

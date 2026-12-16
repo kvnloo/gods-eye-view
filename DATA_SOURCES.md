@@ -883,3 +883,10 @@ of 50 or more, which cannot be mg/m³ and keeps its label. Each view colours, ra
 legend on one scale (the US AQI, or the pollutant's EEA hourly bands). It is the
 one index everywhere: no network's own index is used or shown, and Canada's
 AQHI is retired.
+
+## Synergy relief desk (opt-in)
+
+The offline examples in `public/synergy/` are the [HUM-15 policy and provenance receipt](https://github.com/kvnloo/gods-eye-view/tree/1bdfac7fcdf3e72514200867ee2cd8d21313205c/public/hum-relief).
+Roads © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+(ODbL 1.0, via Geofabrik). Harris County flood geometry uses [FEMA NFHL](https://www.fema.gov/flood-maps/national-flood-hazard-layer) (public domain).
+Demand, outages and policy outcomes are simulations. No key or field data is required.

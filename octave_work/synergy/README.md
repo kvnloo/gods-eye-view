@@ -2,16 +2,17 @@
 
 Ledger entries 9–15 and `receipt.json` describe v1. Reproduce that panel
 or the original `settled.sh` diagnostic at d1e8426f0. Entries 16–19 cover
-the v2 panel. Entry 20 preregisters the same panel for v3 after folding
-query routing into the existing static server. Use a separate GPU guest without a checkout and keep both
-production builds in independent directories.
+the v2 panel. Entries 20–21 cover the same panel for v3 after folding
+query routing into the existing static server. Use a separate GPU guest
+without a checkout and keep both production builds in independent directories.
 
 1. In Boat run `npm ci` and `npm run build` on bab2cc08e and on the candidate
    with the same lockfile and no provider keys. Save their respective
    `dist/` directories as `base/` and `candidate/`. Save the matching
    `server/standalone/vite.config.js` files beside them as `base.config` and
    `candidate.config`. Copy each arm’s `build/delivery.js` and `build/vite.js`
-   to `base.build/` and `candidate.build/` respectively. Save the full candidate Git revision in `SCORING_COMMIT`.
+   to `base.build/` and `candidate.build/` respectively. Save the full
+   candidate Git revision in `SCORING_COMMIT`.
 2. Check the gate in `../gcp/watchdog.py --validate-launch` for each launch
    attempt. Use the project Spot-only launcher safeguards and a unique run
    prefix. The guest needs the public repository files, installed dependencies,
@@ -55,3 +56,30 @@ has its own Vue host. Check all eleven host identities, ten nonempty views,
 two rendered site primitives, a corridor, five evidence tiers, panel bounds,
 actual camera movement and the renderer on Cesium's own WebGL2 canvas.
 A renderer string from a blank page alone cannot certify the workload.
+
+## Results
+
+Both follow-ups are **discard** under the preregistered rules. See
+`receipt-v2.json` and `receipt-v3.json` for all 16 active and 64 cold
+observations, with the GCS directories for the original PNGs and raw JSON.
+
+- V2 passed all eight active runs. The local and 4G cold medians rose by
+  54.70 and 18.90 ms respectively.
+- V3 reused the static server's parsed URL, eliminating a separate
+  middleware pass. The local cold median rose by 13.35 ms and 4G fell by
+  52.45 ms. The first orbit had one interval above 33.4 ms, a 183.4 ms
+  p99 and 54.4 FPS. The other seven reached at least 59.4 FPS. The
+  available traces do not isolate the cause of that long frame.
+- Both builds preserved the default HTML and assets byte for byte. V3's
+  four local block mean differences ranged from −41.85 to +95.80 ms.
+  This spread does not establish a causal effect of query parsing.
+
+The diagnostics in the v2 GCS directory separate three effects. Waiting
+15 seconds with the old fixture still left a blank canvas. The flight
+layers continued to request frames after welcome closed. With the new
+geometry and fixture, ANGLE Vulkan still reported software compositing
+and WebGL readback at 7.7 FPS. Hardware-composited EGL reached 59.4 FPS
+on the same guest. Shortening camera coasting moved the last observed
+draw from 882 ms to 400 ms after input. These measurements combine
+application and test environment changes. They do not predict a universal
+speedup for users already running hardware-composited browsers.

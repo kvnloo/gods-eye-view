@@ -1,0 +1,468 @@
+{
+  "commit": "170b5bdb8b77a2f3de6a382c4ccc685af8d9d0cc",
+  "cold_medians_base_candidate": {
+    "desktop_local": {
+      "cover_hidden_ms": [
+        3767.3500000000004,
+        3780.7
+      ],
+      "fcp_ms": [
+        82.0,
+        76.0
+      ],
+      "tbt_ms": [
+        1315.5,
+        1350.5
+      ],
+      "transfer_kb_js": [
+        3902.4,
+        3902.4
+      ]
+    },
+    "desktop_4g": {
+      "cover_hidden_ms": [
+        5790.799999999999,
+        5738.35
+      ],
+      "fcp_ms": [
+        210.0,
+        208.0
+      ],
+      "tbt_ms": [
+        1379.0,
+        1322.0
+      ],
+      "transfer_kb_js": [
+        2185.0,
+        2185.0
+      ]
+    }
+  },
+  "active_min_median_max": {
+    "orbit_frame_p95_ms": [
+      16.7,
+      16.8,
+      16.8
+    ],
+    "orbit_fps": [
+      54.4,
+      59.4,
+      59.5
+    ],
+    "js_heap_used_mb": [
+      54.5,
+      72.365,
+      75.27
+    ],
+    "idle_gpu_fps": [
+      0,
+      0.0,
+      0
+    ],
+    "console_errors": [
+      0,
+      0.0,
+      0
+    ],
+    "page_errors": [
+      0,
+      0.0,
+      0
+    ],
+    "hud_mounted_views": [
+      10,
+      10.0,
+      10
+    ],
+    "canvas_non_blank": [
+      1,
+      1.0,
+      1
+    ],
+    "failed_local_requests": [
+      0,
+      0.0,
+      0
+    ]
+  },
+  "settle_ms": [
+    77,
+    3,
+    2,
+    2,
+    3,
+    2,
+    3,
+    2
+  ],
+  "failures": [
+    "1-active1 orbit_fps",
+    "desktop_local median cover_hidden_ms"
+  ],
+  "raw": "gs://kraj-gpu-credits-phase0/gev-opt/receipts/gev-opt-s4v2-gaxjzjw2-c/results/",
+  "backend": "gl-egl --enable-gpu --ignore-gpu-blocklist --disable-gpu-sandbox --disable-software-rasterizer",
+  "entry_js": {
+    "bytes": 5323959,
+    "delta_bytes": 0,
+    "sha256": "c8a562c203821fc76df14ca45fe5e0c711ca14d3c8e9584b5a32364b475214b8"
+  },
+  "active": [
+    {
+      "sample": "1-active1",
+      "screenshot": "1-active1/desktop_local.png",
+      "mounted_at_boot": 10,
+      "vue_hosts": 11,
+      "sites": 2,
+      "routes": 1,
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA L4/PCIe/SSE2, OpenGL ES 3.2)",
+      "tiles_loaded": true,
+      "orbit_frame_p95_ms": 16.8,
+      "orbit_frame_p99_ms": 183.4,
+      "orbit_jank_count": 1,
+      "orbit_fps": 54.4,
+      "idle_gpu_fps": 0,
+      "js_heap_used_mb": 75.27,
+      "hud_mounted_views": 10,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 1
+    },
+    {
+      "sample": "1-active2",
+      "screenshot": "1-active2/desktop_local.png",
+      "mounted_at_boot": 10,
+      "vue_hosts": 11,
+      "sites": 2,
+      "routes": 1,
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA L4/PCIe/SSE2, OpenGL ES 3.2)",
+      "tiles_loaded": true,
+      "orbit_frame_p95_ms": 16.8,
+      "orbit_frame_p99_ms": 16.8,
+      "orbit_jank_count": 0,
+      "orbit_fps": 59.4,
+      "idle_gpu_fps": 0,
+      "js_heap_used_mb": 72.32,
+      "hud_mounted_views": 10,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 1
+    },
+    {
+      "sample": "2-active1",
+      "screenshot": "2-active1/desktop_local.png",
+      "mounted_at_boot": 10,
+      "vue_hosts": 11,
+      "sites": 2,
+      "routes": 1,
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA L4/PCIe/SSE2, OpenGL ES 3.2)",
+      "tiles_loaded": true,
+      "orbit_frame_p95_ms": 16.8,
+      "orbit_frame_p99_ms": 16.8,
+      "orbit_jank_count": 1,
+      "orbit_fps": 59.5,
+      "idle_gpu_fps": 0,
+      "js_heap_used_mb": 72.41,
+      "hud_mounted_views": 10,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 1
+    },
+    {
+      "sample": "2-active2",
+      "screenshot": "2-active2/desktop_local.png",
+      "mounted_at_boot": 10,
+      "vue_hosts": 11,
+      "sites": 2,
+      "routes": 1,
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA L4/PCIe/SSE2, OpenGL ES 3.2)",
+      "tiles_loaded": true,
+      "orbit_frame_p95_ms": 16.7,
+      "orbit_frame_p99_ms": 16.8,
+      "orbit_jank_count": 0,
+      "orbit_fps": 59.4,
+      "idle_gpu_fps": 0,
+      "js_heap_used_mb": 73.83,
+      "hud_mounted_views": 10,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 1
+    },
+    {
+      "sample": "3-active1",
+      "screenshot": "3-active1/desktop_local.png",
+      "mounted_at_boot": 10,
+      "vue_hosts": 11,
+      "sites": 2,
+      "routes": 1,
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA L4/PCIe/SSE2, OpenGL ES 3.2)",
+      "tiles_loaded": true,
+      "orbit_frame_p95_ms": 16.8,
+      "orbit_frame_p99_ms": 16.8,
+      "orbit_jank_count": 0,
+      "orbit_fps": 59.4,
+      "idle_gpu_fps": 0,
+      "js_heap_used_mb": 54.5,
+      "hud_mounted_views": 10,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 1
+    },
+    {
+      "sample": "3-active2",
+      "screenshot": "3-active2/desktop_local.png",
+      "mounted_at_boot": 10,
+      "vue_hosts": 11,
+      "sites": 2,
+      "routes": 1,
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA L4/PCIe/SSE2, OpenGL ES 3.2)",
+      "tiles_loaded": true,
+      "orbit_frame_p95_ms": 16.7,
+      "orbit_frame_p99_ms": 16.8,
+      "orbit_jank_count": 0,
+      "orbit_fps": 59.4,
+      "idle_gpu_fps": 0,
+      "js_heap_used_mb": 54.73,
+      "hud_mounted_views": 10,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 1
+    },
+    {
+      "sample": "4-active1",
+      "screenshot": "4-active1/desktop_local.png",
+      "mounted_at_boot": 10,
+      "vue_hosts": 11,
+      "sites": 2,
+      "routes": 1,
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA L4/PCIe/SSE2, OpenGL ES 3.2)",
+      "tiles_loaded": true,
+      "orbit_frame_p95_ms": 16.8,
+      "orbit_frame_p99_ms": 16.8,
+      "orbit_jank_count": 0,
+      "orbit_fps": 59.4,
+      "idle_gpu_fps": 0,
+      "js_heap_used_mb": 73,
+      "hud_mounted_views": 10,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 1
+    },
+    {
+      "sample": "4-active2",
+      "screenshot": "4-active2/desktop_local.png",
+      "mounted_at_boot": 10,
+      "vue_hosts": 11,
+      "sites": 2,
+      "routes": 1,
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA L4/PCIe/SSE2, OpenGL ES 3.2)",
+      "tiles_loaded": true,
+      "orbit_frame_p95_ms": 16.7,
+      "orbit_frame_p99_ms": 16.8,
+      "orbit_jank_count": 0,
+      "orbit_fps": 59.4,
+      "idle_gpu_fps": 0,
+      "js_heap_used_mb": 54.75,
+      "hud_mounted_views": 10,
+      "console_errors": 0,
+      "page_errors": 0,
+      "canvas_non_blank": 1
+    }
+  ],
+  "cold": [
+    {
+      "sample": "1-A1",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 4120,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "1-A1",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5689.8,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "1-A2",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3756.3,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "1-A2",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5795.2,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "1-B1",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3899.9,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "1-B1",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5785.2,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "1-B2",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3892.7,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "1-B2",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5737.3,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "2-A1",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3778.4,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "2-A1",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5759.4,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "2-A2",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3627.6,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "2-A2",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5861.9,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "2-B1",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3791.6,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "2-B1",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5675,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "2-B2",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3616.1,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "2-B2",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5697.1,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "3-A1",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3783.3,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "3-A1",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5799.4,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "3-A2",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3614.8,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "3-A2",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5801.3,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "3-B1",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3837.8,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "3-B1",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5656.8,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "3-B2",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3751.9,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "3-B2",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5739.4,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "4-A1",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3609.9,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "4-A1",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5786.4,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "4-A2",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3789.6,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "4-A2",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5751.3,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "4-B1",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3766.3,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "4-B1",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5821.5,
+      "transfer_kb_js": 2185
+    },
+    {
+      "sample": "4-B2",
+      "scenario": "desktop_local",
+      "cover_hidden_ms": 3769.8,
+      "transfer_kb_js": 3902.4
+    },
+    {
+      "sample": "4-B2",
+      "scenario": "desktop_4g",
+      "cover_hidden_ms": 5801.6,
+      "transfer_kb_js": 2185
+    }
+  ],
+  "base": "bab2cc08e971fd6b8fcd0bacc2ea7d4161f63356",
+  "device": "us-west1-a Spot NVIDIA L4, g2-standard-16, ANGLE EGL",
+  "verdict": "discard"
+}

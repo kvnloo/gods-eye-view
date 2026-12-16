@@ -522,7 +522,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   );
   // Diagnostic-only: GEV_BENCH_PROFILE=<dir> captures a CDP CPU profile of the orbit window.
   const profileDir = process.env.GEV_BENCH_PROFILE || '';
-  const traceMode = process.env.GEV_BENCH_TRACE === '1';
+  const traceMode = ['1', 'cpu'].includes(process.env.GEV_BENCH_TRACE);
   if (profileDir && traceMode) {
     fs.mkdirSync(profileDir, { recursive: true });
     await page.tracing.start({

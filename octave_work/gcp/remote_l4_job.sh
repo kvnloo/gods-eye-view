@@ -52,8 +52,9 @@ cd "${WORK}/gev"
 git checkout --quiet "${REF}"
 PUPPETEER_SKIP_DOWNLOAD=true npm ci --no-audit --no-fund --loglevel=error
 npx puppeteer browsers install chrome >/dev/null
-export PUPPETEER_EXECUTABLE_PATH="$(node -e "import('puppeteer').then(p=>console.log(p.default.executablePath()))")"
+export PUPPETEER_EXECUTABLE_PATH="$(node -e "import('puppeteer').then(async (p)=>console.log(await p.default.executablePath()))")"
 echo "chrome: ${PUPPETEER_EXECUTABLE_PATH}"
+[[ -x "${PUPPETEER_EXECUTABLE_PATH}" ]] || { echo "no chrome binary at ${PUPPETEER_EXECUTABLE_PATH}"; exit 3; }
 
 cat > "${WORK}/probe.mjs" <<'PROBE'
 import puppeteer from 'puppeteer';

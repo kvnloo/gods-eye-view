@@ -452,6 +452,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   const afterCanvas = await canvasSize();
   if (args.shots) await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_${tag}_parked.png`) });
   const events = await page.evaluate(() => window.__pr.events);
+  const parkedTrace = await page.evaluate(() => (globalThis.__gevAdaptiveTrace || []).slice(-4));
   const adaptiveTrace = await page.evaluate((start) => (globalThis.__gevAdaptiveTrace || []).slice(start, start + 70), traceStart);
   const pointer = events.filter((e) => /pointer|mouse/.test(e.name)).map((e) => e.duration);
   await page.close();
@@ -489,6 +490,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     canvas_idle: idleCanvas,
     canvas_motion: motionCanvas,
     adaptive_trace_tail: adaptiveTrace,
+    parked_trace: parkedTrace,
     diag,
     canvas_after_idle: afterCanvas,
     orbit_p50_ms: round(pct(deltas, 50)),

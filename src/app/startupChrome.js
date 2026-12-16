@@ -21,6 +21,7 @@ export function startApplicationChrome({
   initializeWelcome = initFirstRunExperience,
   initializeSettings,
   playOpening = null,
+  waitForPresentation = null,
   // How long the cover stays at least; 0 hides it as soon as the app is ready.
   minimumDelayMs = 1000,
 }) {
@@ -57,8 +58,12 @@ export function startApplicationChrome({
     .catch(() => {
       /* Restoration reports its own outcome through the controls. */
     })
-    .then(([restored] = []) => {
+    .then(async ([restored] = []) => {
       if (disposed || signal.aborted) return;
+      if (waitForPresentation) {
+        await waitForPresentation();
+        if (disposed || signal.aborted) return;
+      }
       // A bare address, or a share of only a view, opens with the opening
       // unless a newer navigation took the camera or the link was refused.
       // Hold the restored address through the flight so a reload or a copied

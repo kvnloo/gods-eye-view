@@ -214,6 +214,14 @@ def fmt(v, digits=1):
     return "n/a" if v is None else f"{v:,.{digits}f}"
 
 
+def pct(s):
+    return "n/a (control 0)" if s["change_pct"] is None else f"{s['change_pct']:+.1f}%"
+
+
+def ci(s):
+    return "n/a" if s["ci95_pct"] is None else f"[{s['ci95_pct'][0]:+.1f}, {s['ci95_pct'][1]:+.1f}]%"
+
+
 def md_table(report) -> str:
     st, g, ph = report["static"], report["gev"], report["photo"]
     rows = ["| Metric | Genesis | Champion | Change | 95% CI (pct of genesis) | p |",
@@ -226,12 +234,12 @@ def md_table(report) -> str:
         m = g["metrics"].get(key)
         if m:
             s = m["gen_vs_champ"]
-            rows.append(f"| {m['label']} | {fmt(s['control_mean'])} | {fmt(s['candidate_mean'])} | {s['change_pct']:+.1f}% | [{s['ci95_pct'][0]:+.1f}, {s['ci95_pct'][1]:+.1f}]% | {s['p_value']:.4f} |")
+            rows.append(f"| {m['label']} | {fmt(s['control_mean'])} | {fmt(s['candidate_mean'])} | {pct(s)} | {ci(s)} | {s['p_value']:.4f} |")
     gc = ph["pairs"].get("gc", {}).get("metrics", {})
     for key, label in PHOTO_METRICS:
         s = gc.get(key)
         if s:
-            rows.append(f"| {label} | {fmt(s['control_mean'], 2)} | {fmt(s['candidate_mean'], 2)} | {s['change_pct']:+.1f}% | [{s['ci95_pct'][0]:+.1f}, {s['ci95_pct'][1]:+.1f}]% | {s['p_value']:.4f} |")
+            rows.append(f"| {label} | {fmt(s['control_mean'], 2)} | {fmt(s['candidate_mean'], 2)} | {pct(s)} | {ci(s)} | {s['p_value']:.4f} |")
     pk = ph["parked_8k"].get("gc")
     if pk:
         rows.append(f"| Parked 8K count (runs at 7680x4320 with settled leaves / total) | {pk['A_control'][0]}/{pk['A_control'][1]} | {pk['B_candidate'][0]}/{pk['B_candidate'][1]} | | | |")

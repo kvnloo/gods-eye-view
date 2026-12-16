@@ -5,6 +5,8 @@
 #   octave_work/tpu/launch_tpu_stage0.sh --dry-run            # build + validate + print plan, zero cloud calls
 #   octave_work/tpu/launch_tpu_stage0.sh --mode queued        # queued Dallas v6e / Iowa v5e (default)
 #   octave_work/tpu/launch_tpu_stage0.sh --print-guest-script /tmp/g.sh 4
+#   octave_work/tpu/launch_tpu_stage0.sh --hum15-args "--theaters rasuwa,harvey,darfur --holdout 10000"
+#     (Stage-1: extra hum15_relief_jax.py args; octave_work/tpu/graphs/*.graph.json ship in the bundle)
 #
 # Safety invariants (fail-closed):
 # 1. Unique per-run, per-candidate resource names matching ^gev-opt-[a-z0-9][a-z0-9-]{0,54}$.
@@ -23,11 +25,13 @@ MODE="queued"
 DRY_RUN=0
 PRINT_GUEST_OUT=""
 PRINT_GUEST_CHIPS="4"
+HUM15_ARGS=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
     --mode) MODE="${2:?--mode requires queued|direct}"; shift 2 ;;
+    --hum15-args) HUM15_ARGS="${2?--hum15-args requires a value}"; shift 2 ;;
     --print-guest-script) PRINT_GUEST_OUT="${2:?path required}"; PRINT_GUEST_CHIPS="${3:-4}"; shift 3 ;;
     -h|--help)
       sed -n '2,18p' "${BASH_SOURCE[0]}"
@@ -37,6 +41,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 case "$MODE" in queued|direct) ;; *) echo "invalid --mode $MODE (use queued|direct)" >&2; exit 2 ;; esac
+# Rendered verbatim into the root guest script: allow only flag/number/name characters (no shell metachars).
+if [[ ! "$HUM15_ARGS" =~ ^[A-Za-z0-9_.,=\ -]*$ ]]; then echo "invalid --hum15-args (allowed: A-Za-z0-9_.,= -)" >&2; exit 2; fi
 
 # zone|accelerator|runtime|chips|usd_per_chip_hr|short_tag
 # Live Cloud Billing Catalog 6F81-5844-456A (effective 2026-12-15T08:00:00Z).
@@ -239,7 +245,7 @@ PY
 
 PHASE="hum15"
 T1=$(date +%s)
-"$PY" hum15_relief_jax.py --out-dir "$W/out"
+"$PY" hum15_relief_jax.py --out-dir "$W/out" __HUM15_ARGS__
 echo "hum15_s=$(( $(date +%s) - T1 ))" >> "$W/out/phase_times.txt"
 
 PHASE="usaciv_lod"
@@ -261,6 +267,7 @@ render_startup() { # $1=zone $2=chips $3=qr_name $4=node_name
     -e "s#__CHIPS__#$2#g" \
     -e "s#__QR_NAME__#$3#g" \
     -e "s#__NODE_NAME__#$4#g" \
+    -e "s#__HUM15_ARGS__#${HUM15_ARGS}#g" \
     "$WORK/startup.tmpl" >"$WORK/startup.sh"
 }
 
@@ -290,6 +297,10 @@ PY
   mkdir -p "$WORK/bundle/.cache"
   cp "$HERE"/tpu_common.py "$HERE"/hum15_relief_jax.py "$HERE"/usaciv_lod_jax.py "$WORK/bundle/"
   cp "$WORLD_CACHE" "$WORK/bundle/.cache/"
+  if compgen -G "$HERE/graphs/*.graph.json" >/dev/null; then  # Stage-1 pinned road/hazard graphs (T0 public)
+    mkdir -p "$WORK/bundle/graphs"
+    cp "$HERE"/graphs/*.graph.json "$WORK/bundle/graphs/"
+  fi
   tar -C "$WORK/bundle" -czf "$WORK/bundle.tgz" .
 fi
 

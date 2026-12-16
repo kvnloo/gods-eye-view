@@ -1,7 +1,7 @@
 import { createStandaloneApplication } from './standalone/application.js';
 import { startPageLocale } from './i18n/page.js';
 import { startDeferredStyles } from './standalone/deferredStyles.js';
-import { loadDefaultRenderer } from './app/scene.js';
+import { loadDefaultRenderer } from './app/defaultRenderer.js';
 import { describeError } from './app/errors.js';
 import { t } from './i18n/index.js';
 import { PHOTON_SETTING as photonSetting } from './search/photonSetting.js';

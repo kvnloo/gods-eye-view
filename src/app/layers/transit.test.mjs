@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSurfaceServices } from '../surfaceServices.js';
 import { createApplicationTransit } from './transit.js';
-import { createApplicationCatalog } from '../constructCatalog.js';
+import { createApplicationCatalog } from '../eagerCatalog.js';
 import { createStandaloneLayerSources } from '../../standalone/layerSources.js';
 
 /** A terrain source that answers every point with one ellipsoidal height. */

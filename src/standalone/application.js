@@ -1,13 +1,17 @@
-import { createStandaloneCatalog } from './catalog.js';
-import { createStandalonePlaceSearch } from './placeSearch.js';
 import { CITY_POIS } from '../cityPois.js';
 import { createApplication } from '../app/application.js';
+import { loadDefaultRenderer } from '../app/defaultRenderer.js';
+import {
+  createStandaloneCatalog,
+  createStandaloneControls,
+  createStandaloneData,
+  createStandalonePlaceSearch,
+  createStandaloneScene,
+  createStandaloneTools,
+  preloadStandaloneTools,
+  startStandalonePhaseLoads,
+} from './lazyPhases.js';
 import { holdBootGate, releaseBootGate } from '../app/bootGate.js';
-import { createStandaloneScene } from './scene.js';
-import { loadDefaultRenderer } from '../app/scene.js';
-import { createStandaloneControls } from './controls.js';
-import { createStandaloneData } from './data.js';
-import { createStandaloneTools, preloadStandaloneTools } from './tools.js';
 import { applyDocumentTranslations, followPageLocale } from '../i18n/page.js';
 import { mountApplicationViews } from '../ui/views/index.js';
 import { createGoogleTokenSource } from '../maps/googleTokens.js';
@@ -46,6 +50,7 @@ export function createStandaloneApplication({
   // The tool modules (director, annotations, library, voice...) are chunks
   // of their own; they stream while the scene, controls and data start. A
   // failed load is tried again, and reported, when the tools phase asks.
+  startStandalonePhaseLoads();
   preloadStandaloneTools().catch(() => {});
   // The page's locale is started (startPageLocale, awaited by the entry)
   // before this runs, so <html lang>/<html dir> and every catalog lookup
@@ -68,7 +73,7 @@ export function createStandaloneApplication({
     createScene: async (context) => {
       // A language switch applies in place; the page's own markup follows.
       context.defer(followPageLocale(document));
-      placeSearch = createStandalonePlaceSearch({
+      placeSearch = await createStandalonePlaceSearch({
         // The bundled city and landmark data the offline name provider reads.
         // The search package takes it as plain data rather than importing it,
         // so it stays free of application state.
@@ -88,7 +93,7 @@ export function createStandaloneApplication({
         cesiumToken,
         loaderStatus,
       });
-      catalog = createStandaloneCatalog({
+      catalog = await createStandaloneCatalog({
         sources,
         streetLevelProviders,
         nepalBoundaryResolver: (signal) =>

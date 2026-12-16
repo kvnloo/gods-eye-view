@@ -24,10 +24,10 @@ run() {
   upload_log
 }
 for block in 1 2 3 4; do
-  run base "$block-A1" bench_gev desktop_local,desktop_4g
-  run candidate "$block-B1" bench_gev desktop_local,desktop_4g
-  run candidate "$block-B2" bench_gev desktop_local,desktop_4g
-  run base "$block-A2" bench_gev desktop_local,desktop_4g
+  run base "$block-A1" cold desktop_local,desktop_4g
+  run candidate "$block-B1" cold desktop_local,desktop_4g
+  run candidate "$block-B2" cold desktop_local,desktop_4g
+  run base "$block-A2" cold desktop_local,desktop_4g
   run candidate "$block-active1" active desktop_local
   run candidate "$block-active2" active desktop_local
   gcloud storage cp -r results "$RECEIPTS/" >/dev/null

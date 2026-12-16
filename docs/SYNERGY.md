@@ -78,7 +78,7 @@ four cold ABBA blocks and two active samples per block. See
 `octave_work/synergy/run.sh` for the expected layout. The active profile
 checks the 1080p canvas, map features, camera movement and provenance rows.
 It permits the NASA CMR Client-Id preflight in the synthetic external API
-fixture. The stock cold profile is unchanged. Run
+fixture. Each browser identifies its GPU on an empty page before cold navigation. Run
 `python3 octave_work/synergy/score.py results` on downloaded samples, and
 verify package boundaries and the entry comparison separately before
 interpreting the report.

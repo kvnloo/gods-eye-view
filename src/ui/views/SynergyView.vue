@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { deskText } from '../../synergy/messages.js';
 import UiButton from '../kit/UiButton.vue';
+import UiSelect from '../kit/UiSelect.js';
 import { connectRoom } from '../../synergy/rippleGroupFlow.js';
 import {
   claimLease,
@@ -247,12 +248,17 @@ onBeforeUnmount(() => {
         <section>
           <label
             >{{ deskText('Room') }}
-            <select v-model="mode" @change="connect"
+            <UiSelect
+              :model-value="mode"
+              @update:model-value="
+                mode = $event;
+                connect();
+              "
               ><option value="local">{{ deskText('Offline demo') }}</option
               ><option value="tabs">{{ deskText('Shared tabs') }}</option
               ><option value="relay">{{
                 deskText('WebSocket relay')
-              }}</option></select
+              }}</option></UiSelect
             ></label
           >
           <UiButton

@@ -32,7 +32,8 @@ def report(folder):
                     probe = row["probe"]
                     if ("NVIDIA" not in probe["renderer"] or "L4" not in probe["renderer"]
                             or probe["canvas"] != [1920, 1080] or probe["tiers"] != 5
-                            or probe["sites"] < 2 or probe["routes"] < 1
+                            or probe["contextLost"] or probe["mountedAtBoot"] != 10
+                            or probe["heading"] != "Kingwood" or probe["sites"] < 2 or probe["routes"] < 1
                             or abs(probe["end"] - probe["start"]) < 1e-6):
                         raise ValueError(f"Invalid renderer or view at {name}")
                     if not 0 < row["orbit_frame_p95_ms"] <= 16.7:

@@ -19,7 +19,7 @@ the guest workspace. Keep the two dist directories independent.
    containing the unpacked repository files, source
    `octave_work/synergy/run.sh` after the probe in place of guest builds.
    The script swaps the preview server configuration as well as the dist
-   symlink for each run. A/B always use the unmodified cold harness.
+   symlink for each run. Both arms initialize WebGL on a blank diagnostic page first. Each measured navigation gets a fresh context, with the original timers and guards.
 4. Download the `results/` directory. Run
    `python3 octave_work/synergy/score.py results` in Boat. Cross-check the
    printed commit, the build comparison, the probe and the separately run

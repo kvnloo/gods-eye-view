@@ -1,0 +1,15 @@
+{
+  "schema": "gev.jev.browser-latency.v1",
+  "runtime": "onnxruntime-web 1.22.0 wasm",
+  "threads": 1,
+  "batch": 1,
+  "runs": 200,
+  "warmup": 20,
+  "sequence_length": 32,
+  "includes": "tokenize + session.run",
+  "p50_ms": 21.6,
+  "p99_ms": 66.7,
+  "gate_p50_lt_250ms": true,
+  "browser": "Chrome/151.0.7922.108",
+  "model_sha256": "0709806316c7bd76cfbb223d1ec6cb9408178366c99f87d0e4b1c1bab3188fe5"
+}

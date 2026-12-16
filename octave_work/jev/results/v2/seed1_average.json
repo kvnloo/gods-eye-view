@@ -1,0 +1,10 @@
+{
+  "schema": "gev.jev.weight-average.v1",
+  "checkpoint_sha256": [
+    "70451801e055d1ef1553bd0ae5d0412f80c98e0d0fa86300745ce90051c93694",
+    "1e7878ef1d9ff3185606298518b6b9a03d1bca129e0d3deea714b5a7cda2d544",
+    "1844336801ee1a6659b74cbe424db0ad441efd05ea60e008efe0d75d557a4f60",
+    "d3d78457d2b91b4bbadaa79954d98bcc03e8da4145d024a24c6a8ea5d6d668fb"
+  ],
+  "params_sha256": "41425c386479cceb79ef8659f7f56ea524529f33071b3d41c5fac35bcf70eec0"
+}

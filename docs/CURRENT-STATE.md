@@ -9858,6 +9858,8 @@ down | auth-failed` (plus `missing-key`/`unsupported`) with
 
 ### Voice Control
 
+- **JEV shadow routing** classifies final user transcripts in a Web Worker with the certified INT8 ONNX model. Enable it with `?jevShadow=1` and a model base URL from `?jevModel=` or `gev.jevShadow.modelUrl` in local storage. A mirror serves the ONNX file, vocabulary and calibration from the private Hugging Face revision listed in the manifest. Set `?jevRevision=` to that revision for SHA-256 verification of all three files. The worker publishes shadow decisions for observation.
+
 `GEV MIC` button (bottom UI) starts an OpenAI Realtime session over WebRTC:
 
 - **Token flow**: browser fetches a short-lived client secret from `/api/realtime/token`; the Vite middleware uses `OPENAI_API_KEY` by default, or the signed-in local ChatGPT/Codex OAuth access token when OAuth was explicitly selected in Provider Settings, and posts the full session config (instructions, tool schemas, VAD, truncation) to `api.openai.com/v1/realtime/client_secrets`. Both long-lived credentials stay server-side; OAuth minting is loopback-only. SDP exchange goes directly to `api.openai.com/v1/realtime/calls` with the ephemeral token. With no OpenAI key the token route answers `503` with code `API_KEY_MISSING`, and the voice control shows `Needs OPENAI_API_KEY — add it in Provider Settings` in the interface language, reworded on a language change, without the microphone-permission hint.

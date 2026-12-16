@@ -9,6 +9,8 @@ import {
   createGoogleIonTileset,
   createGoogleTokenTileset,
   loadPhotorealisticTileset,
+  hasPhotorealPreview,
+  isPhotorealTileset,
   photorealCacheBudget,
   photorealStreamingOptions,
   PHOTOREAL_STREAMING_OPTIONS,
@@ -32,6 +34,7 @@ function fakeTileset(props) {
   return {
     ...props,
     tileFailed: new RealCesium.Event(),
+    tileVisible: new RealCesium.Event(),
     allTilesLoaded: new RealCesium.Event(),
     root: { _contentState: 3, children: [] },
     destroy() {},
@@ -50,6 +53,12 @@ function fakeCesium() {
     Resource: class {
       constructor(init) {
         Object.assign(this, init);
+      }
+      clone(result = new this.constructor({ url: this.url })) {
+        return Object.assign(result, this);
+      }
+      async fetchJson() {
+        return { fromNetwork: this.url };
       }
     },
     async createGooglePhotorealistic3DTileset(api, tilesetOptions) {
@@ -567,4 +576,75 @@ test('a Cesium without a request scheduler is left alone', async (t) => {
   });
   assert.equal(route, 'google-direct');
   assert.ok(!('RequestScheduler' in Cesium));
+});
+
+test('high-resolution desktop skips more intermediate tiles without taking sibling requests', () => {
+  const standard = photorealStreamingOptions();
+  const large = photorealStreamingOptions({ highResolution: true });
+  assert.ok(large.baseScreenSpaceError > standard.baseScreenSpaceError);
+  assert.ok(
+    large.skipScreenSpaceErrorFactor > standard.skipScreenSpaceErrorFactor,
+  );
+  assert.ok(large.skipLevels > standard.skipLevels);
+  assert.equal(large.loadSiblings, false);
+  assert.equal(large.foveatedMinimumScreenSpaceErrorRelaxation, 0);
+  assert.deepEqual(
+    photorealStreamingOptions({ highResolution: true, deviceMemory: 4 }),
+    photorealStreamingOptions({ deviceMemory: 4 }),
+  );
+});
+
+test('Google tilesets become preview-ready when Cesium first draws their content', async () => {
+  const { tileset } = await loadPhotorealisticTileset(fakeCesium(), {
+    googleApiKey: 'fixture-key',
+  });
+  assert.equal(isPhotorealTileset(tileset), true);
+  assert.equal(hasPhotorealPreview(tileset), false);
+  tileset.tileVisible.raiseEvent({});
+  assert.equal(hasPhotorealPreview(tileset), true);
+  assert.equal(tileset.tileVisible.numberOfListeners, 0);
+  assert.equal(isPhotorealTileset(fakeTileset()), false);
+  tileset.destroy();
+});
+
+test('tile request floors apply to the function-valued Cesium scheduler', () => {
+  function RequestScheduler() {}
+  RequestScheduler.maximumRequests = 50;
+  RequestScheduler.maximumRequestsPerServer = 18;
+  RequestScheduler.requestsByServer = {};
+  assert.equal(configureTileRequests({ RequestScheduler }), true);
+  assert.equal(
+    RequestScheduler.requestsByServer['tile.googleapis.com:443'],
+    18,
+  );
+  assert.equal(RequestScheduler.maximumRequests, 50);
+});
+
+test('the direct root consumes a matching prefetch once across Resource copies', async () => {
+  const Cesium = fakeCesium();
+  const url = 'https://tile.googleapis.com/v1/3dtiles/root.json?key=key';
+  const root = { asset: { version: '1.1' } };
+  const result = await loadPhotorealisticTileset(Cesium, {
+    googleApiKey: 'key',
+    googleRoot: { url, take: () => Promise.resolve(root) },
+  });
+  const resource = result.tileset.resource;
+  assert.equal(await resource.clone().clone().fetchJson(), root);
+  assert.deepEqual(await resource.fetchJson(), { fromNetwork: url });
+});
+
+test('an unsuccessful or mismatched prefetch leaves the direct root available', async () => {
+  const url = 'https://tile.googleapis.com/v1/3dtiles/root.json?key=key';
+  const result = await loadPhotorealisticTileset(fakeCesium(), {
+    googleApiKey: 'key',
+    googleRoot: { url, take: () => Promise.resolve(null) },
+  });
+  assert.deepEqual(await result.tileset.resource.clone().fetchJson(), {
+    fromNetwork: url,
+  });
+  const mismatch = await loadPhotorealisticTileset(fakeCesium(), {
+    googleApiKey: 'key',
+    googleRoot: { url: url + '2', take: () => Promise.resolve({}) },
+  });
+  assert.equal(mismatch.tileset.route, 'direct');
 });

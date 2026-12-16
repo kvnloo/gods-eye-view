@@ -156,3 +156,16 @@ test('with credentials, the photoreal base loads through the globe port', async 
   await scene.mapStackController.setStack('photoreal');
   assert.equal(renderer.globe.isGlobeVisible(), false);
 });
+
+test('the scene starts with the initial shared camera', async (t) => {
+  const initialCamera = {
+    destination: { lat: 37.7955, lon: -122.3937, height: 250 },
+    orientation: { heading: 0, pitch: -0.6, roll: 0 },
+  };
+  const { renderer, scene } = await startOnStub(t, { initialCamera });
+  const pose = renderer.camera.pose();
+  assert.ok(Math.abs(pose.lat - initialCamera.destination.lat) < 1e-6);
+  assert.ok(Math.abs(pose.lon - initialCamera.destination.lon) < 1e-6);
+  assert.ok(Math.abs(pose.height - initialCamera.destination.height) < 0.01);
+  assert.equal(scene.initialCamera, initialCamera);
+});

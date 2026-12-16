@@ -12,7 +12,8 @@
  *   ratio of 0, or the display's own ratio asked for by number, follows
  *   `adaptiveResolution.js`: stepped down the ladder (3, 2, 1.5, 1) while
  *   the median frame runs over budget during motion, straight back to the
- *   display's ratio once the view settles.
+ *   display's ratio once the view settles. A native drawing buffer of at
+ *   least 4K uses a smaller preview during startup and camera movement.
  * - `msaa`: the scene's `msaaSamples` (0 is Cesium's 1, off), listed only
  *   when the context can multisample.
  * - `shadows`: the scene's shadow map, on or off.
@@ -26,8 +27,8 @@
  *   it apart from the rate the application sets there, and draw at the
  *   lower of the two).
  *
- * Building the port changes nothing in the scene; each setting is applied
- * when it is first set, and a detail set back to 1 hands each tileset and
+ * The port applies the high-resolution preview before the first draw.
+ * Other settings apply when first set, and a detail set back to 1 hands each tileset and
  * the globe the error it had (or was given since). Frame signals carry the
  * CPU time of each drawn tick, from the tick's start (before any frame
  * listener) to the end of its draw. Where the context has
@@ -40,7 +41,13 @@
 import * as Cesium from 'cesium';
 import { listenerList } from './common.js';
 import { webglContext } from './internals.js';
-import { createAdaptiveRatio } from './adaptiveResolution.js';
+import {
+  createAdaptiveRatio,
+  interactivePixelRatio,
+} from './adaptiveResolution.js';
+import { hasPhotorealPreview, isPhotorealTileset } from './google3d.js';
+
+const STARTUP_RESOLUTION_LIMIT_MS = 8000;
 
 /** Timer queries kept waiting at most: past it, the oldest is dropped. */
 const MAX_PENDING_QUERIES = 8;
@@ -196,7 +203,8 @@ export function createCesiumQuality(
   // Cesium clamps the count to the context's only when it is set.
   const toContractMsaa = (samples) =>
     samples > 1 ? Math.min(samples, limits.maximumSamples) : 0;
-  const builtMsaa = () => msaaAtBuild ?? toContractMsaa(scene.msaaSamples);
+  const builtMsaa = () =>
+    msaaAtBuild ?? toContractMsaa(parkedMsaa ?? scene.msaaSamples);
   const builtShadows = () =>
     shadowsAtBuild ?? Boolean(scene.shadowMap?.enabled);
 
@@ -205,14 +213,39 @@ export function createCesiumQuality(
    *  display's own ratio asked for by number (Ultra on any display, High on
    *  a 2x one). */
   let followsAdaptive = true;
+  let booting = adaptive;
+  let cameraMoving = false;
+  let cameraHeld = false;
+  const activePointers = new Set();
+  const moving = () => cameraMoving || activePointers.size > 0;
+  let nativeTimer;
+  let parkedMsaa;
+  let compact = false;
+  let startupTileset;
+  const compactRatio = () =>
+    interactivePixelRatio(
+      scene.canvas?.clientWidth,
+      scene.canvas?.clientHeight,
+      devicePixelRatio(),
+      !booting && moving(),
+    );
 
   /** Draws at `ratio` drawing-buffer pixels per CSS pixel, from the display's. */
   function applyNative(ratio) {
     if (gone()) return;
-    const scale = ratio / devicePixelRatio();
+    const budget = booting || moving() ? compactRatio() : null;
+    if (budget !== null && scene.msaaSupported) {
+      parkedMsaa ??= scene.msaaSamples;
+      if (scene.msaaSamples !== 1) scene.msaaSamples = 1;
+    } else restoreMsaa();
+    compact = budget !== null;
+    const scale = (budget ?? ratio) / devicePixelRatio();
     if (widget.useBrowserRecommendedResolution !== false)
       widget.useBrowserRecommendedResolution = false;
-    if (widget.resolutionScale !== scale) widget.resolutionScale = scale;
+    if (widget.resolutionScale !== scale) {
+      widget.resolutionScale = scale;
+      if (startupTileset) applyTiles();
+    }
     frame.requestRender?.('quality');
   }
   const adaptiveRatio = adaptive
@@ -223,6 +256,79 @@ export function createCesiumQuality(
         },
       })
     : null;
+
+  function restoreMsaa() {
+    if (parkedMsaa === undefined) return;
+    scene.msaaSamples = parkedMsaa;
+    parkedMsaa = undefined;
+  }
+
+  function finishStartup() {
+    if (!booting) return;
+    booting = false;
+    clearTimeout(nativeTimer);
+    nativeTimer = undefined;
+    if (startupTileset) {
+      startupTileset = undefined;
+      applyTiles();
+    }
+    if (followsAdaptive && compact) {
+      adaptiveRatio.reset();
+      applyNative(devicePixelRatio());
+    }
+  }
+
+  function applyStartupRatio() {
+    if (booting && compactRatio() !== null)
+      nativeTimer ??= setTimeout(finishStartup, STARTUP_RESOLUTION_LIMIT_MS);
+    applyNative(adaptiveRatio?.ratio() ?? devicePixelRatio());
+  }
+
+  function applyMotionRatio() {
+    if (!followsAdaptive || (!compact && compactRatio() === null)) return;
+    adaptiveRatio.reset();
+    applyNative(devicePixelRatio());
+  }
+
+  function setCameraMoving(value) {
+    if (cameraMoving === value) return;
+    cameraMoving = value;
+    applyMotionRatio();
+  }
+
+  // Start with the first drag sample, before Cesium's camera event. A
+  // still pointer continues to hold the smaller buffer until release.
+  const pointerWindow = adaptive && scene.canvas?.ownerDocument?.defaultView;
+  const inputLifetime = pointerWindow ? new AbortController() : null;
+  if (inputLifetime) {
+    const options = {
+      capture: true,
+      passive: true,
+      signal: inputLifetime.signal,
+    };
+    scene.canvas.addEventListener(
+      'pointerdown',
+      ({ pointerId }) => {
+        activePointers.add(pointerId);
+        applyMotionRatio();
+      },
+      options,
+    );
+    const release = ({ pointerId }) => {
+      if (activePointers.delete(pointerId)) applyMotionRatio();
+    };
+    pointerWindow.addEventListener('pointerup', release, options);
+    pointerWindow.addEventListener('pointercancel', release, options);
+    pointerWindow.addEventListener(
+      'blur',
+      () => {
+        if (!activePointers.size) return;
+        activePointers.clear();
+        applyMotionRatio();
+      },
+      { ...options, capture: false },
+    );
+  }
 
   // Each detail and the errors it was applied over.
   const detail = { tiles: 1, terrain: 1 };
@@ -264,9 +370,13 @@ export function createCesiumQuality(
       else if (target.isDestroyed?.()) {
         errors.delete(target);
       } else if (!live.has(target)) restoreError(target);
-    for (const tileset of tilesets)
-      if (detail.tiles === 1) restoreError(tileset);
-      else applyError(tileset, errorFactor(detail.tiles));
+    const factor = errorFactor(detail.tiles);
+    for (const tileset of tilesets) {
+      if (tileset === startupTileset)
+        applyError(tileset, factor * widget.resolutionScale);
+      else if (detail.tiles === 1) restoreError(tileset);
+      else applyError(tileset, factor);
+    }
     // Tilesets come and go: while tile detail is lowered, each drawn frame
     // looks, before the tilesets update.
     const lowered = detail.tiles !== 1;
@@ -351,21 +461,25 @@ export function createCesiumQuality(
       followsAdaptive =
         ratio === 0 || (adaptiveRatio !== null && ratio === devicePixelRatio());
       if (followsAdaptive) {
-        applyNative(adaptiveRatio?.ratio() ?? devicePixelRatio());
+        applyStartupRatio();
         return;
       }
+      finishStartup();
+      restoreMsaa();
+      compact = false;
       widget.useBrowserRecommendedResolution = true;
       widget.resolutionScale = ratio;
     },
     msaa(value) {
       const options = msaaOptions();
       if (options.length <= 1) return false;
-      msaaAtBuild ??= toContractMsaa(scene.msaaSamples);
+      msaaAtBuild ??= toContractMsaa(parkedMsaa ?? scene.msaaSamples);
       // The most samples the context has, up to the count asked for.
       const asked = inRange(value, 0, Infinity);
       if (asked === null) return;
       const samples = options.filter((n) => n <= asked).pop() ?? 0;
-      scene.msaaSamples = samples || 1;
+      if (parkedMsaa !== undefined) parkedMsaa = samples || 1;
+      else scene.msaaSamples = samples || 1;
     },
     shadows(value) {
       if (!scene.shadowMap) return false;
@@ -395,7 +509,7 @@ export function createCesiumQuality(
     };
     if (scene.shadowMap) settings.shadows = Boolean(scene.shadowMap.enabled);
     if (msaaOptions().length > 1)
-      settings.msaa = toContractMsaa(scene.msaaSamples);
+      settings.msaa = toContractMsaa(parkedMsaa ?? scene.msaaSamples);
     return settings;
   }
 
@@ -434,8 +548,45 @@ export function createCesiumQuality(
     }),
     ...(adaptiveRatio
       ? [
+          scene.camera?.moveStart?.addEventListener(() =>
+            setCameraMoving(true),
+          ),
+          scene.camera?.moveEnd?.addEventListener(() => setCameraMoving(false)),
+          frame.onHoldsChange?.(() => {
+            // The governor releases the hold after the camera has rested
+            // even when Cesium's rounding drift prevents a moveEnd event.
+            const held =
+              frame.diagnostics?.().holds?.includes('camera') ?? false;
+            if (held === cameraHeld) return;
+            cameraHeld = held;
+            setCameraMoving(held);
+          }),
+          scene.preUpdate.addEventListener(() => {
+            if (!booting || !compact || !scene.primitives) return;
+            const tileset = tilesetsIn(
+              scene.primitives,
+              isPhotorealTileset,
+              isCollection,
+            ).find((tile) => tile.show);
+            if (startupTileset !== tileset) {
+              startupTileset = tileset;
+              // Preserve the native-resolution traversal while the smaller
+              // buffer is drawing: both SSE and its threshold scale with height.
+              applyTiles();
+            }
+          }),
           scene.postRender.addEventListener(() => {
             if (!followsAdaptive) return;
+            if (compactRatio() !== null) {
+              if (
+                booting &&
+                (scene.globe?.show ||
+                  (startupTileset?.tilesLoaded &&
+                    hasPhotorealPreview(startupTileset)))
+              )
+                finishStartup();
+              return;
+            }
             const now = performance.now();
             const started = tickStarted ? tickStarted() : drawStart;
             // The draw's own time tells a slow frame from an idle gap.
@@ -462,6 +613,10 @@ export function createCesiumQuality(
       });
     }),
   ];
+
+  // The widget can draw while the root tileset is still on the wire. Set
+  // the temporary size before that first draw, ahead of preset restoration.
+  if (adaptiveRatio && compactRatio() !== null) applyStartupRatio();
 
   const port = {
     knobs,
@@ -520,7 +675,12 @@ export function createCesiumQuality(
       if (disposed) return;
       disposed = true;
       signalListeners.clear();
-      for (const off of removers) off();
+      for (const off of removers) off?.();
+      clearTimeout(nativeTimer);
+      inputLifetime?.abort();
+      restoreMsaa();
+      if (startupTileset && !startupTileset.isDestroyed?.())
+        restoreError(startupTileset);
       gpuTimer?.dispose();
       offWatch?.();
       offWatch = null;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applySpotlight, clearSpotlight, getSpotlightState, isSpotlightHidden } from './data/spotlight.js';
-import { ShareLinkManager } from './sharelink.js';
+import { initialPhotorealCamera, ShareLinkManager } from './sharelink.js';
 import { ShareRestoration } from './ui/shareRestoration.js';
 import { DataLayerManager } from './testSupport/dataLayerManager.mjs';
 import {
@@ -822,4 +822,14 @@ test('tankers, military helicopters and Starlink Spotlights survive copy, open a
     assert.equal(isSpotlightHidden(layer, 'a', hidden), true, layer);
     assert.equal(isSpotlightHidden(layer, 'b', shown), false, layer);
   }
+});
+
+test('only camera-only photoreal links seed the first scene camera', () => {
+  const base = 'https://example.test/#v=2&lat=37.7955&lon=-122.3937&alt=250';
+  const camera = initialPhotorealCamera(new URL(base));
+  assert.deepEqual(camera.destination, { lat: 37.7955, lon: -122.3937, height: 250 });
+  assert.equal(initialPhotorealCamera(new URL(base + '&map=osm')), null);
+  assert.equal(initialPhotorealCamera(new URL(base + '&l=e')), null);
+  assert.equal(initialPhotorealCamera(new URL(base + '&sl=google')), null);
+  assert.equal(initialPhotorealCamera(new URL('https://example.test/#lat=Infinity&lon=20')), null);
 });

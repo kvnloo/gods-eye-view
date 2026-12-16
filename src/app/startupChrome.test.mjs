@@ -248,6 +248,10 @@ for (const [name, restored] of [
   ['a followed target', { ...VIEW_ONLY, tracking: { status: 'restored' } }],
   ['a shared thing', { ...VIEW_ONLY, thing: true }],
   [
+    'a camera placed directly during startup',
+    { ...VIEW_ONLY, placedAtBoot: true },
+  ],
+  [
     'a camera the person moved first',
     { ...VIEW_ONLY, share: { camera: 'superseded' } },
   ],

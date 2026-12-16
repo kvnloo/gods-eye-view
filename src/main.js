@@ -1,5 +1,10 @@
 import { startStartupGlobe } from './standalone/startupGlobe.js';
 import { prepareDefaultRenderer } from './app/defaultRenderer.js';
+import { prefetchGoogleRoot } from './maps/googleRoot.js';
+
+// The directly configured Google root streams beside the application and
+// renderer; it is null without a key.
+const googleRoot = prefetchGoogleRoot(import.meta.env.GOOGLE_MAPS_API_KEY);
 
 const globe = startStartupGlobe(
   document.getElementById('startup-globe-host'),
@@ -27,7 +32,7 @@ const prepareViewer =
 const bootstrapGrace = new Promise((resolve) => setTimeout(resolve, 200));
 Promise.race([globe.ready, bootstrapGrace])
   .then(() => import('./standalone/bootApplication.js'))
-  .then(({ bootApplication }) => bootApplication(prepareViewer))
+  .then(({ bootApplication }) => bootApplication(prepareViewer, googleRoot))
   .then((started) => {
     discardPreparedViewer?.();
     return started ? globe.release() : globe.dismiss();

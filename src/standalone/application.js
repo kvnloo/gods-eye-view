@@ -14,6 +14,7 @@ import {
 import { holdBootGate, releaseBootGate } from '../app/bootGate.js';
 import { applyDocumentTranslations, followPageLocale } from '../i18n/page.js';
 import { mountApplicationViews } from '../ui/views/index.js';
+import { initialPhotorealCamera } from '../sharelink.js';
 import { createGoogleTokenSource } from '../maps/googleTokens.js';
 
 // The existing controls and layer catalog contain page-scoped state.
@@ -33,6 +34,7 @@ const BOOT_GATE_BACKSTOP_MS = 8000;
 export function createStandaloneApplication({
   renderer,
   googleApiKey,
+  googleRoot,
   cesiumToken,
   geospatial = {},
   voice = {},
@@ -84,7 +86,9 @@ export function createStandaloneApplication({
         ...context,
         // The renderer plugin; the default (Cesium) when none is given.
         renderer: rendererPlugin,
+        initialCamera: initialPhotorealCamera(globalThis.location),
         googleApiKey,
+        googleRoot,
         // Without a key, Google 3D can still load with tokens from the
         // app's server when it offers them.
         googleTokens: googleApiKey ? null : createGoogleTokenSource(),

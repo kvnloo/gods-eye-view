@@ -56,11 +56,13 @@ export async function createApplicationScene({
   renderer: givenPlugin,
   requestServices,
   googleApiKey,
+  googleRoot,
   googleTokens = null,
   cesiumToken,
   credits,
   MapController = MapStackController,
   mapOptions = {},
+  initialCamera = null,
   loaderStatus,
   signal,
   defer,
@@ -86,6 +88,7 @@ export async function createApplicationScene({
   const renderer = await rendererPlugin.create({
     container,
     googleApiKey: googleApiKey || undefined,
+    googleRoot,
     googleTokens: googleTokens
       ? (options) => googleTokens.token(options)
       : undefined,
@@ -96,6 +99,7 @@ export async function createApplicationScene({
   // bound to the renderer.
   const scene = createSceneHost(renderer, { container });
   const viewer = scene.host;
+  if (initialCamera) renderer.camera.setView(initialCamera);
   // The governor keeps its holds on the renderer's frame port. The
   // parked camera and its tile loads request frames as they need them.
   installRenderGovernor(renderer.frame, { camera: renderer.camera });
@@ -265,6 +269,7 @@ export async function createApplicationScene({
       return tileset;
     },
     photoreal,
+    initialCamera,
     mapStackController,
     operations,
     input,

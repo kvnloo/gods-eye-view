@@ -6,7 +6,7 @@ import { describeError } from '../app/errors.js';
 import { t } from '../i18n/index.js';
 import { PHOTON_SETTING as photonSetting } from '../search/photonSetting.js';
 
-export function bootApplication(prepareViewer) {
+export function bootApplication(prepareViewer, googleRoot = null) {
   // Critical CSS already painted the cover; the panel styles and the async
   // sheets (Cesium widgets, fonts) load beside the app from here.
   startDeferredStyles(document);
@@ -24,6 +24,7 @@ export function bootApplication(prepareViewer) {
     createStandaloneApplication({
       renderer,
       googleApiKey: import.meta.env.GOOGLE_MAPS_API_KEY,
+      googleRoot,
       cesiumToken: import.meta.env.CESIUM_ION_TOKEN,
       geospatial:
         photonSetting === undefined

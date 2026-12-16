@@ -43,6 +43,7 @@ export function createApplicationControls({
   scene: {
     viewer,
     renderer,
+    initialCamera,
     mapStackController,
     operations,
     viewerDrawsEntity,
@@ -62,7 +63,7 @@ export function createApplicationControls({
   startLayers = [],
 }) {
   // Every boot starts from the same view, before share restoration flies on.
-  applyStartView(viewer, startView);
+  if (!initialCamera) applyStartView(viewer, startView);
   // Initialize the style manager (post-processing, HUD, locations, share links)
   const styleManager = new Controls(viewer, {
     services: {

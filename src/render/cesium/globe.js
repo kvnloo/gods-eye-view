@@ -142,7 +142,7 @@ export function cesiumPhotorealOf(scene) {
  *   requestRender: (reason: string) => void,
  *   report?: (error: unknown) => void,
  *   credits?: import('../contract/credits').CreditsPort | null,
- *   credentials?: {googleApiKey?: string, googleTokens?: () => Promise<string>,
+ *   credentials?: {googleApiKey?: string, googleRoot?: {url: string, take: () => Promise<object|null>|null}, googleTokens?: () => Promise<string>,
  *     worldDataToken?: string},
  *   loadPhotoreal?: typeof loadPhotorealisticTileset}} options
  * @returns {{port: import('../contract/globe').GlobePort, dispose: () => void}}
@@ -362,6 +362,7 @@ export function createCesiumGlobe(
       photorealCesium,
       {
         googleApiKey,
+        googleRoot: credentials.googleRoot,
         // A renewal names the token it replaces.
         googleTokens: token ? { token: (options) => token(options) } : null,
         cesiumToken: spec.fallback ? (credentials.worldDataToken ?? '') : '',

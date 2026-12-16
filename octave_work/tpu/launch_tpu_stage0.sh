@@ -61,17 +61,25 @@ CLEANUP_MAX_POLLS="${CLEANUP_MAX_POLLS:-8}"
 BUCKET="${GCS_BUCKET_URI:-gs://kraj-gpu-credits-phase0}"
 XLA_CACHE="${BUCKET}/xla-cache"
 ONLY="${ONLY_CANDIDATE:-}"   # optional "zone|accel" filter, e.g. ONLY_CANDIDATE=us-south1-a|v6e-4
+# WORKLOAD=stage0 (default: hum15 + usaciv_lod) | jev (UX-08 router; needs BUNDLE_TGZ_OVERRIDE)
+WORKLOAD="${WORKLOAD:-stage0}"
+case "$WORKLOAD" in
+  stage0) NAME_TAG="s0"; EXTRA_PIP="" ;;
+  jev) NAME_TAG="jev"; EXTRA_PIP="optax" ;;
+  *) echo "invalid WORKLOAD $WORKLOAD (use stage0|jev)" >&2; exit 2 ;;
+esac
 
 RUN_RAND="$(python3 -c 'import secrets; print(secrets.token_hex(3))')"
 RUN_ID="${RUN_ID_OVERRIDE:-$(date -u +%Y%m%dT%H%M%SZ)-${RUN_RAND}}"
 RUN_ID_LABEL="$(printf '%s' "$RUN_ID" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-' | cut -c1-63)"
 NAME_SUFFIX="$(printf '%s' "$RUN_ID_LABEL" | sed -E 's/^20//; s/t/-/; s/z//' | cut -c1-24)"
-RUN_URI="${BUCKET}/gev-opt/tpu-stage0/${RUN_ID}"
+RUN_URI="${BUCKET}/gev-opt/tpu-${WORKLOAD}/${RUN_ID}"
 LABELS="sprint=gev-opt,owner=kvnloo,budget-cap=500,ttl-min=${HARD_CAP_MIN},run-id=${RUN_ID_LABEL}"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WATCHDOG="${HERE}/../gcp/watchdog.py"
 VERIFIER="${HERE}/verify_stage0_receipts.py"
+if [[ "$WORKLOAD" == "jev" ]]; then VERIFIER="${HERE}/../jev/verify_jev_receipts.py"; fi
 RESULTS="${RESULTS_DIR:-${HERE}/results}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/gev-tpu-stage0.XXXXXX")"
 WORLD_CACHE="${WORLD_CACHE_PATH:-${HERE}/.cache/usaciv_world_442ee79.json}"
@@ -91,8 +99,8 @@ PY
 
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
 
-node_name_for() { printf 'gev-opt-s0-%s-%s' "$1" "$NAME_SUFFIX"; }
-qr_name_for() { printf 'gev-opt-s0-qr-%s-%s' "$1" "$NAME_SUFFIX"; }
+node_name_for() { printf 'gev-opt-%s-%s-%s' "$NAME_TAG" "$1" "$NAME_SUFFIX"; }
+qr_name_for() { printf 'gev-opt-%s-qr-%s-%s' "$NAME_TAG" "$1" "$NAME_SUFFIX"; }
 
 # ---- upfront candidate & watchdog validation --------------------------------------------------
 for c in "${CANDIDATES[@]}"; do
@@ -195,13 +203,13 @@ PHASE="install_jax"
 PY="${GEV_GUEST_PYTHON:-}"
 if [[ -z "$PY" ]]; then
   if curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/opt/uv sh; then
-    if /opt/uv/uv venv -p 3.12 "$W/venv" && /opt/uv/uv pip install -p "$W/venv/bin/python" "jax[tpu]" numpy scipy; then
+    if /opt/uv/uv venv -p 3.12 "$W/venv" && /opt/uv/uv pip install -p "$W/venv/bin/python" "jax[tpu]" numpy scipy __EXTRA_PIP__; then
       PY="$W/venv/bin/python"
     fi
   fi
 fi
 if [[ -z "$PY" ]]; then
-  python3 -m pip install -q "jax[tpu]" scipy -f https://storage.googleapis.com/jax-releases/libtpu_releases.html
+  python3 -m pip install -q "jax[tpu]" scipy __EXTRA_PIP__ -f https://storage.googleapis.com/jax-releases/libtpu_releases.html
   PY=python3
 fi
 echo "install_s=$(( $(date +%s) - T0 ))" > "$W/out/phase_times.txt"
@@ -237,6 +245,13 @@ if backend.lower() != "tpu" or len(devs) != expected_chips or "tpu" not in kind.
     sys.exit(7)
 PY
 
+if [[ "__WORKLOAD__" == "jev" ]]; then
+PHASE="jev_train"
+T1=$(date +%s)
+"$PY" train_jev.py --tokens tokens_trainval.npz --base-manifest base_manifest.json \
+  --base-cache .cache/minilm.safetensors --out-dir "$W/out"
+echo "jev_train_s=$(( $(date +%s) - T1 ))" >> "$W/out/phase_times.txt"
+else
 PHASE="hum15"
 T1=$(date +%s)
 "$PY" hum15_relief_jax.py --out-dir "$W/out"
@@ -246,6 +261,7 @@ PHASE="usaciv_lod"
 T2=$(date +%s)
 "$PY" usaciv_lod_jax.py --cache-dir .cache --out-dir "$W/out"
 echo "usaciv_lod_s=$(( $(date +%s) - T2 ))" >> "$W/out/phase_times.txt"
+fi
 
 PHASE="complete"
 GUEST
@@ -261,6 +277,8 @@ render_startup() { # $1=zone $2=chips $3=qr_name $4=node_name
     -e "s#__CHIPS__#$2#g" \
     -e "s#__QR_NAME__#$3#g" \
     -e "s#__NODE_NAME__#$4#g" \
+    -e "s#__WORKLOAD__#${WORKLOAD}#g" \
+    -e "s#__EXTRA_PIP__#${EXTRA_PIP}#g" \
     "$WORK/startup.tmpl" >"$WORK/startup.sh"
 }
 
@@ -274,6 +292,9 @@ if [[ -n "$PRINT_GUEST_OUT" ]]; then
 fi
 
 # ---- bundle -----------------------------------------------------------------------------------
+if [[ "$WORKLOAD" != "stage0" && ! -f "${BUNDLE_TGZ_OVERRIDE:-}" ]]; then
+  echo "WORKLOAD=$WORKLOAD requires BUNDLE_TGZ_OVERRIDE=<bundle.tgz>" >&2; exit 2
+fi
 if [[ -n "${BUNDLE_TGZ_OVERRIDE:-}" && -f "${BUNDLE_TGZ_OVERRIDE}" ]]; then
   cp "$BUNDLE_TGZ_OVERRIDE" "$WORK/bundle.tgz"
 else

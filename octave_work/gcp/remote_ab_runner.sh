@@ -190,6 +190,8 @@ upload_log
 PLAN_N="${GEV_AB_N:-8}"
 SCENARIOS="${GEV_AB_SCENARIOS:-8k}"
 SHOTS="${WORK}/shots"
+PROF_DIR=""  # opt-in diagnostic CPU profiles (GEV_AB_PROFILE=1); never set for scored runs
+[[ -n "${GEV_AB_PROFILE:-}" ]] && { PROF_DIR="${WORK}/prof"; mkdir -p "${PROF_DIR}"; }
 mkdir -p "${SHOTS}" "${WORK}/ab"
 
 mkdir -p "${WORK}/base"
@@ -209,7 +211,7 @@ run_arm() { # arm scenario idx
   if [[ "${arm}" == "A" ]]; then root="${WORK}/base"; dist="${WORK}/dist_A"; else root="${WORK}/gev"; dist="${WORK}/dist_B"; fi
   local out="${WORK}/ab/${sc}_${arm}_${idx}.json"
   local diag=""; [[ "${sc}" == *+* ]] && diag="${sc#*+}"
-  (cd "${root}" && GEV_BENCH_DIAG="${diag}" node octave_work/bench_photoreal.mjs --label "${arm}${idx}" --dist "${dist}" --repo-root "${root}" \
+  (cd "${root}" && GEV_BENCH_PROFILE="${PROF_DIR}" GEV_BENCH_DIAG="${diag}" node octave_work/bench_photoreal.mjs --label "${arm}${idx}" --dist "${dist}" --repo-root "${root}" \
       --scenario "${sc%%+*}" --runs 1 --screenshot-dir "${SHOTS}" 2> "${WORK}/ab/${sc}_${arm}_${idx}.err" | tail -n1 > "${out}") || echo "{\"error\":\"bench_failed\",\"arm\":\"${arm}\",\"idx\":${idx}}" > "${out}"
   echo "[AB] ${sc} ${arm}${idx}: $(jq -c 'if .runs then {orbit_p50:.runs[0].orbit_p50_ms,orbit_p95:.runs[0].orbit_p95_ms,in_p95:.runs[0].input_latency_p95_ms,heap_mb:.runs[0].js_heap_used_mb,idle_fps:.runs[0].idle_gpu_fps,mot_w:.runs[0].canvas_motion.w,park_w:.runs[0].canvas_after_idle.w} else . end' "${out}" 2>/dev/null || head -c 300 "${out}")"
 }
@@ -262,6 +264,7 @@ PY
 SHOTS_GCS="${RECEIPT_GCS%/receipt.json}/shots"
 gcloud storage cp -r "${SHOTS}/*" "${SHOTS_GCS}/" || true
 gcloud storage cp "${WORK}/ab/"*.err "${SHOTS_GCS}/../logs/" || true
+[[ -n "${PROF_DIR}" ]] && gcloud storage cp "${PROF_DIR}/"* "${SHOTS_GCS}/../prof/" || true
 echo "=== [REMOTE] Uploading receipt.json to ${RECEIPT_GCS} ==="
 gcloud storage cp "${WORK}/receipt.json" "${RECEIPT_GCS}"
 echo "=== [REMOTE] Completed successfully ==="

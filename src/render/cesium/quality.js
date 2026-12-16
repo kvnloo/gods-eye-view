@@ -505,6 +505,10 @@ export function createCesiumQuality(
               Math.round(tickStarted ? started : now),
               started === null ? null : Math.round(now - started),
               moving,
+              scene.drawingBufferWidth,
+              scene.msaaSamples,
+              scene.postProcessStages?.fxaa?.enabled === true,
+              scene.shadowMap?.enabled === true,
             ]);
             adaptiveRatio.frame(
               tickStarted ? started : now,

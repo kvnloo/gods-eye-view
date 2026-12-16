@@ -466,6 +466,8 @@ export function createCesiumPorts(
     },
     time: () => msOf(widget.clock.currentTime),
   };
+  // Bench-only: the harness sets `__gevBenchProbe` before boot to bisect GPU cost.
+  if (globalThis.__gevBenchProbe) Object.assign(globalThis.__gevBenchProbe, { scene, frame });
 
   // --- Draw ------------------------------------------------------------------
 

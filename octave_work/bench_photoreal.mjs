@@ -349,6 +349,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   const perfMetrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
   await page.evaluateOnNewDocument(() => {
     globalThis.__gevAdaptiveTrace = [];
+    globalThis.__gevBenchProbe = {};
     // A GPU frame is a rAF tick in which any WebGL draw call was issued since the last tick.
     const d = { draws: 0, frames: 0, seen: 0 };
     globalThis.__gevDraw = d;
@@ -441,6 +442,25 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     'no-anim': '*{animation:none!important;transition:none!important}',
   };
   if (diag && DIAG_CSS[diag]) await page.addStyleTag({ content: DIAG_CSS[diag] });
+  // Scene-feature bisect: `gpu-<feature>[,<feature>]` turns features off before the orbit.
+  // Always records who holds the loop continuous at idle.
+  const gpuOff = /^gpu-/.test(diag) ? diag.slice(4).split(',') : [];
+  const probe = await page.evaluate((off) => {
+    const { scene, frame } = globalThis.__gevBenchProbe || {};
+    if (!scene) return { error: 'no-probe' };
+    const before = { msaa: scene.msaaSamples, fxaa: scene.postProcessStages?.fxaa?.enabled, shadows: scene.shadowMap?.enabled, hdr: scene.highDynamicRange, bloom: scene.postProcessStages?.bloom?.enabled, ssao: scene.postProcessStages?.ambientOcclusion?.enabled, fog: scene.fog?.enabled, skyAtmosphere: scene.skyAtmosphere?.show, groundAtm: scene.globe?.showGroundAtmosphere, lighting: scene.globe?.enableLighting, mode: frame?.diagnostics?.().mode };
+    if (off.includes('msaa')) scene.msaaSamples = 1;
+    if (off.includes('fxaa') && scene.postProcessStages?.fxaa) scene.postProcessStages.fxaa.enabled = false;
+    if (off.includes('shadows') && scene.shadowMap) scene.shadowMap.enabled = false;
+    if (off.includes('hdr')) scene.highDynamicRange = false;
+    if (off.includes('bloom') && scene.postProcessStages?.bloom) scene.postProcessStages.bloom.enabled = false;
+    if (off.includes('ssao') && scene.postProcessStages?.ambientOcclusion) scene.postProcessStages.ambientOcclusion.enabled = false;
+    if (off.includes('fog') && scene.fog) scene.fog.enabled = false;
+    if (off.includes('atmosphere')) { if (scene.skyAtmosphere) scene.skyAtmosphere.show = false; if (scene.globe) { scene.globe.showGroundAtmosphere = false; scene.globe.enableLighting = false; } }
+    scene.requestRender();
+    return { before, holds: frame?.diagnostics?.().holds, off };
+  }, gpuOff);
+  console.error('[probe]', JSON.stringify(probe));
   const bootTiles = tiles.filter((t) => t.end !== null);
   const bootPeak = peak;
 
@@ -486,7 +506,14 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   // Idle window: 5 s with nothing touching the page; count frames that issued draws.
   const idleF0 = await page.evaluate(() => globalThis.__gevDraw.frames);
   const idleT0 = performance.now();
-  await sleep(5000);
+  const idleHolds = [];
+  for (let i = 0; i < 10; i += 1) {
+    await sleep(500);
+    idleHolds.push(await page.evaluate(() => {
+      const d = globalThis.__gevBenchProbe?.frame?.diagnostics?.();
+      return d ? { h: d.holds, p: d.pendingReasons, m: d.mode } : null;
+    }));
+  }
   const idleF1 = await page.evaluate(() => globalThis.__gevDraw.frames);
   const idleGpuFps = (idleF1 - idleF0) / ((performance.now() - idleT0) / 1000);
   const m2 = await perfMetrics();
@@ -539,6 +566,8 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     orbit_frames: deltas.length,
     js_heap_used_mb: round(Math.max(heapMotionMb, m2.JSHeapUsedSize / 1048576)),
     idle_gpu_fps: round(idleGpuFps, 2),
+    probe,
+    idle_holds: idleHolds,
     orbit_main_thread_busy_pct: round(((m1.TaskDuration - m0.TaskDuration) * 1000 / wallMs) * 100),
     orbit_script_pct: round(((m1.ScriptDuration - m0.ScriptDuration) * 1000 / wallMs) * 100),
     orbit_layout_style_pct: round((((m1.LayoutDuration - m0.LayoutDuration) + (m1.RecalcStyleDuration - m0.RecalcStyleDuration)) * 1000 / wallMs) * 100),

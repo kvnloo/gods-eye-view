@@ -185,6 +185,8 @@ export interface CreateOptions {
   container: HTMLElement;
   /** Google Maps Platform key for photorealistic tiles. */
   googleApiKey?: string;
+  /** A one-use root fetch started while a directly configured Google renderer boots. */
+  googleRoot?: { url: string; take(): Promise<object | null> | null };
   /** Short-lived Google session tokens, when the key is held server-side. */
   googleTokens?: () => Promise<string>;
   /**

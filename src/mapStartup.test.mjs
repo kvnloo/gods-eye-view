@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createGoogleTokenSource } from './maps/googleTokens.js';
 import { selectMapStartupRoute } from './mapStartup.js';
+import { initialPhotorealCamera } from './sharelink.js';
 import { loadPhotorealisticTileset } from './render/cesium/google3d.js';
 
 // The token route asks for its token on a timer until the tileset is
@@ -82,6 +83,7 @@ async function standaloneStartup(Cesium, credentials, fetchImpl) {
     createStandaloneCatalog: () => ({}),
     createGoogleTokenSource: () => createGoogleTokenSource({ fetchImpl }),
     selectMapStartupRoute,
+    initialPhotorealCamera,
     // The default renderer's load; the scene below draws with none.
     loadDefaultRenderer: () => null,
     // The tool modules' chunks; the scene below needs none.

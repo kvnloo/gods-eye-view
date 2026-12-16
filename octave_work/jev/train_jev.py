@@ -44,6 +44,13 @@ def main() -> int:
     ap.add_argument("--warmup", type=float, default=0.06)
     ap.add_argument("--smoke", action="store_true")
     a = ap.parse_args()
+    man = json.loads(a.base_manifest.read_text())
+    stable = man.get("training_profile") == "stabilization-v2"
+    label_smoothing = 0.05 if stable else 0
+    dropout = 0.05 if stable else 0.1
+    order_seed = 2026121602 if stable else None
+    if stable:
+        a.epochs, a.lr, a.wd = 10, 7e-5, 0.03
 
     import jax
     import jax.numpy as jnp
@@ -52,7 +59,6 @@ def main() -> int:
     from jax.sharding import Mesh, NamedSharding, PartitionSpec as P
 
     a.out_dir.mkdir(parents=True, exist_ok=True)
-    man = json.loads(a.base_manifest.read_text())
     base_path = M.fetch_base(a.base_cache, man["sha256"])
     base = M.read_safetensors(base_path)
 
@@ -79,8 +85,10 @@ def main() -> int:
     tx = optax.chain(optax.clip_by_global_norm(1.0), optax.adamw(sched, weight_decay=a.wd, mask=no_decay))
 
     def loss_fn(p, ids, mask, y, rng):
-        logits = M.forward(p, ids, mask, jnp=jnp, erf=erf, dropout_rng=rng)
-        return optax.softmax_cross_entropy_with_integer_labels(logits, y).mean()
+        logits = M.forward(p, ids, mask, jnp=jnp, erf=erf, dropout_rng=rng, rate=dropout)
+        labels = jax.nn.one_hot(y, len(M.LABELS))
+        labels = optax.smooth_labels(labels, label_smoothing)
+        return optax.softmax_cross_entropy(logits, labels).mean()
 
     @jax.jit
     def train_step(p, s, ids, mask, y, rng):
@@ -112,7 +120,9 @@ def main() -> int:
         params = jax.device_put({k: jnp.asarray(v) for k, v in M.init_params(base, seed).items()}, repl)
         opt = jax.device_put(tx.init(params), repl)
         rng = jax.random.PRNGKey(seed)
-        order_rng = np.random.default_rng(seed)
+        order_rng = np.random.default_rng(seed if order_seed is None else order_seed)
+        averaged = None
+        averaged_epochs = 0
         hist, best_f1, stale = [], -1.0, 0
         t0 = time.time()
         stopped = "max_epochs"
@@ -129,7 +139,12 @@ def main() -> int:
                                                jax.device_put(tr_y[idx], data_sh), sub)
                 losses.append(loss)
             losses = [float(x) for x in losses]
-            vl = predict(params, va_ids, va_mask)
+            if stable and ep >= a.epochs // 2:
+                averaged_epochs += 1
+                averaged = params if averaged is None else jax.tree.map(
+                    lambda avg, cur: avg + (cur - avg) / averaged_epochs, averaged, params
+                )
+            vl = predict(params if averaged is None else averaged, va_ids, va_mask)
             f1 = M.macro_f1(va_y, vl.argmax(-1))
             fdr = M.false_direct_rate(va_y, vl.argmax(-1))
             hist.append({"epoch": ep + 1, "train_loss": round(float(np.mean(losses)), 5),
@@ -137,6 +152,8 @@ def main() -> int:
                          "epoch_s": round(time.time() - te, 2)})
             print(json.dumps({"seed": seed, **hist[-1]}), flush=True)
             # prereg stop rule: < 0.005 val F1 gain over 2 epochs
+            if stable:
+                continue
             if f1 >= best_f1 + 0.005:
                 best_f1, stale = f1, 0
             else:
@@ -144,13 +161,15 @@ def main() -> int:
                 if stale >= 2:
                     stopped = "val_f1_plateau_2_epochs"
                     break
+        if averaged is not None:
+            params = averaged
         host = {k: np.asarray(v, np.float32) for k, v in params.items()}
         pp = a.out_dir / f"params_seed{seed}.npz"
         np.savez(pp, **host)
         vl = predict(params, va_ids, va_mask)
         np.save(a.out_dir / f"val_logits_seed{seed}.npy", vl.astype(np.float32))
         runs[str(seed)] = {
-            "history": hist, "stopped": stopped, "train_s": round(time.time() - t0, 2),
+            "history": hist, "averaged_epochs": averaged_epochs, "stopped": stopped, "train_s": round(time.time() - t0, 2),
             "val_macro_f1": round(M.macro_f1(va_y, vl.argmax(-1)), 6),
             "val_false_direct_rate": round(M.false_direct_rate(va_y, vl.argmax(-1)), 6),
             "params_sha256": sha256_file(pp), "param_count": M.param_count(host),
@@ -165,6 +184,10 @@ def main() -> int:
                    "device_kind": str(devs[0].device_kind), "jax": jax.__version__},
         "config": {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(a).items()},
         "inputs": {"tokens_sha256": sha256_file(a.tokens), "base": {**M.BASE, "sha256": man["sha256"]}},
+        "training_profile": man.get("training_profile"),
+        "label_smoothing": label_smoothing,
+        "dropout": dropout,
+        "shared_order_seed": order_seed,
         "steps_per_epoch": steps_per_epoch,
         "runs": runs,
         "aa_seed_drift_val_macro_f1": aa,

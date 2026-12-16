@@ -41,7 +41,10 @@ def main() -> int:
     a.out_dir.mkdir(parents=True, exist_ok=True)
     lab = {l: i for i, l in enumerate(M.LABELS)}
     arrays, stats = {}, {}
-    for split in ("train", "val", "heldout"):
+    corpus = json.loads((a.data_dir / "manifest.json").read_text())
+    for split in corpus["splits"]:
+        if split not in ("calibration", "train", "val", "heldout"):
+            raise ValueError(f"unknown split: {split}")
         rows = [json.loads(x) for x in (a.data_dir / f"{split}.jsonl").read_text().splitlines()]
         enc = tok([r["input"] for r in rows], padding="max_length", truncation=True,
                   max_length=M.MAX_LEN, return_tensors="np")
@@ -55,10 +58,15 @@ def main() -> int:
         }
     np.savez_compressed(a.out_dir / "tokens_trainval.npz", **arrays["train"], **arrays["val"])
     np.savez_compressed(a.out_dir / "tokens_heldout.npz", **arrays["heldout"])
+    if "calibration" in arrays:
+        np.savez_compressed(a.out_dir / "tokens_calibration.npz", **arrays["calibration"])
+        if any(stats[split]["truncated"] for split in stats):
+            raise ValueError(f"truncation would change intent evidence: {stats}")
     man = {**M.BASE,
            "sha256": lfs_sha(M.BASE["repo"], M.BASE["revision"], M.BASE["file"]),
            "vocab_sha256": hashlib.sha256(Path(vocab_path).read_bytes()).hexdigest(),
-           "max_len": M.MAX_LEN, "token_stats": stats,
+           "max_len": M.MAX_LEN,
+           "training_profile": "stabilization-v2" if corpus["generator"] == "jev-stream2b-v2" else None, "token_stats": stats,
            "data_manifest_sha256": hashlib.sha256((a.data_dir / "manifest.json").read_bytes()).hexdigest()}
     (a.out_dir / "base_manifest.json").write_text(json.dumps(man, indent=1, sort_keys=True) + "\n")
     print(json.dumps(man, indent=1))

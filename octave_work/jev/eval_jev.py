@@ -17,6 +17,7 @@ import datetime
 import hashlib
 import json
 from pathlib import Path
+from io import BytesIO
 
 import numpy as np
 
@@ -63,6 +64,7 @@ def main() -> int:
     c = sub.add_parser("calibrate")
     c.add_argument("--model", type=Path, required=True)
     c.add_argument("--tokens", type=Path, required=True)
+    c.add_argument("--split", choices=["val", "calibration"], default="val")
     c.add_argument("--out", type=Path, required=True)
     h = sub.add_parser("heldout-once")
     h.add_argument("--model", type=Path, required=True)
@@ -70,6 +72,8 @@ def main() -> int:
     h.add_argument("--calibration", type=Path, required=True)
     h.add_argument("--seal", type=Path, required=True)
     h.add_argument("--out", type=Path, required=True)
+    h.add_argument("--expected-heldout-sha256")
+    h.add_argument("--expected-aa-sha256")
     h.add_argument("--aa-model", type=Path, default=None,
                    help="seed-B INT8 artifact scored in the same single read for A/A drift")
     a = ap.parse_args()
@@ -77,16 +81,19 @@ def main() -> int:
 
     if a.cmd == "calibrate":
         t = np.load(a.tokens)
-        y = t["val_y"].astype(np.int64)
-        lo = ort_logits(a.model, t["val_ids"], t["val_mask"])
+        y = t[f"{a.split}_y"].astype(np.int64)
+        lo = ort_logits(a.model, t[f"{a.split}_ids"], t[f"{a.split}_mask"])
         T = M.fit_temperature(lo, y)
         pr = M.softmax(lo, T)
         pred, conf = pr.argmax(-1), pr.max(-1)
         grid = np.round(np.arange(0.30, 1.0, 0.01), 2)
         tau_direct = next((float(g) for g in grid if M.false_direct_rate(y, pred, conf, g) <= 0.01), 0.99)
+        if a.split == "calibration" and M.false_direct_rate(y, pred, conf, tau_direct) > 0.01:
+            raise SystemExit("boundary validation failed the 0.01 false-direct target")
         tau_any = 0.5
         cal = {"schema": "gev.jev.calibration.v1", "model_sha256": sha(a.model), "temperature": T,
                "tau_direct": tau_direct, "tau_any": tau_any, "labels": list(M.LABELS),
+               "fit_split": a.split, "fit_tokens_sha256": sha(a.tokens),
                "val": metrics(lo, y, T, tau_direct, tau_any)}
         (a.out / "calibration.json").write_text(json.dumps(cal, indent=1))
         print(json.dumps({k: cal[k] for k in ("temperature", "tau_direct")} | {
@@ -99,9 +106,19 @@ def main() -> int:
     cal = json.loads(a.calibration.read_text())
     if cal["model_sha256"] != sha(a.model):
         raise SystemExit("calibration was fit on a different model artifact")
-    a.seal.write_text(json.dumps({"read_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                                  "heldout_sha256": sha(a.heldout), "model_sha256": cal["model_sha256"]}))
-    t = np.load(a.heldout)
+    aa_sha = sha(a.aa_model) if a.aa_model else None
+    if a.expected_aa_sha256 and a.expected_aa_sha256 != aa_sha:
+        raise SystemExit("A/A artifact does not match the preregistered hash")
+    # Read the dataset bytes once, then claim the seal exclusively before inference.
+    heldout = a.heldout.read_bytes()
+    heldout_sha = hashlib.sha256(heldout).hexdigest()
+    if a.expected_heldout_sha256 and a.expected_heldout_sha256 != heldout_sha:
+        raise SystemExit("held-out data does not match the preregistered hash")
+    with a.seal.open("x") as seal:
+        json.dump({"read_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                   "heldout_sha256": heldout_sha, "model_sha256": cal["model_sha256"],
+                   "aa_sha256": aa_sha}, seal)
+    t = np.load(BytesIO(heldout))
     y = t["heldout_y"].astype(np.int64)
     lo = ort_logits(a.model, t["heldout_ids"], t["heldout_mask"])
     m = metrics(lo, y, cal["temperature"], cal["tau_direct"], cal["tau_any"])
@@ -111,11 +128,11 @@ def main() -> int:
     if a.aa_model is not None:
         lo_b = ort_logits(a.aa_model, t["heldout_ids"], t["heldout_mask"])
         f1_b = M.macro_f1(y, lo_b.argmax(-1))
-        aa = {"model_b_sha256": sha(a.aa_model), "macro_f1_b": round(f1_b, 6),
-              "drift": round(abs(m["macro_f1_6class"] - f1_b), 6)}
-        gates["aa_seed_drift<=0.003"] = aa["drift"] <= 0.003
+        drift = abs(M.macro_f1(y, lo.argmax(-1)) - f1_b)
+        aa = {"model_b_sha256": aa_sha, "macro_f1_b": round(f1_b, 9), "drift": round(drift, 9)}
+        gates["aa_seed_drift<=0.003"] = drift <= 0.003
     rec = {"aa": aa, "schema": "gev.jev.heldout.receipt.v1", "model_sha256": cal["model_sha256"],
-           "heldout_tokens_sha256": sha(a.heldout), "calibration": {k: cal[k] for k in ("temperature", "tau_direct", "tau_any")},
+           "heldout_tokens_sha256": heldout_sha, "calibration": {k: cal[k] for k in ("temperature", "tau_direct", "tau_any")},
            "heldout": m, "gates": gates, "pass": all(gates.values())}
     (a.out / "heldout_receipt.json").write_text(json.dumps(rec, indent=1))
     print(json.dumps({"macro_f1": m["macro_f1_6class"], "fdr": m["false_direct_rate"], "gates": gates}))

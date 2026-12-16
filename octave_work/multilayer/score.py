@@ -52,8 +52,11 @@ def score(rows):
                        for r in rows for point in ("start", "finish")),
         "heap": max(r["js_heap_used_mb"] for r in candidate) <= 150,
         "idle": max(r["idle_gpu_fps"] for r in candidate) <= 3,
-        "p95": p95["B"] <= min(20, .60 * p95["A"]) and p95["p_one_sided"] <= .05,
-        "long_tasks": long["A"] > 0 and long["B"] <= .5 * long["A"],
+        # v2 gates (gev-opt-multilayer-60fps-v2): p95 <= 20 ms with a cut of
+        # at least 50% (p <= .05), and the candidate's long tasks <= 50 ms.
+        "p95": p95["B"] <= 20 and p95["B"] <= .50 * p95["A"]
+        and p95["p_one_sided"] <= .05,
+        "long_tasks": long["B"] <= 50,
     }
     return {"verdict": "keep" if all(guards.values()) else "discard",
             "n": 8, "guards": guards, "metrics": metrics}

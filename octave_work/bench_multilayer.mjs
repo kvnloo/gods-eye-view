@@ -123,7 +123,11 @@ async function run() {
   }
 }
 try {
-  for (let block = 1; block <= (smoke ? 1 : 8); block++)
+  for (
+    let block = 1;
+    block <= (smoke ? 1 : Number(process.env.ML_BLOCKS ?? 8));
+    block++
+  )
     for (const side of smoke ? 'A' : 'ABBA') {
       arm = side === 'A' ? A : B;
       const row = JSON.stringify({ block, side, ...(await run()) });

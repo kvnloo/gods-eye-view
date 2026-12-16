@@ -40,6 +40,7 @@ import {
 } from '../ui/cockpitOrbitalGeo.js';
 import { registerWorldOverlayPaintLane } from '../overlays/worldOverlay.js';
 import { loadDefaultRenderer } from './defaultRenderer.js';
+import { activateFieldLite, detectFieldLite } from './fieldLite.js';
 
 export { loadDefaultRenderer };
 
@@ -202,6 +203,15 @@ export async function createApplicationScene({
     engine.removeTileset(viewer, tileset);
     engine.release(tileset);
   });
+  const fieldLite = detectFieldLite();
+  if (fieldLite.active) {
+    const fieldLiteHandle = activateFieldLite({
+      document,
+      window: globalThis.window,
+      state: fieldLite,
+    });
+    defer(() => fieldLiteHandle.deactivate());
+  }
   renderer.globe.setGlobeVisible(true);
 
   loaderStatus.textContent = t('Initializing systems...');

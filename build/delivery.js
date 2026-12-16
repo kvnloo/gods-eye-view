@@ -6,6 +6,7 @@
  * (build/panel.js) is a single file set an MCP server hands over, so none of
  * this applies to it.
  */
+import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readdir, stat, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -39,10 +40,20 @@ const REVALIDATED_STATIC =
 
 /** The Cache-Control a built path deserves, or undefined to leave it be. */
 export function cacheControlFor(pathname) {
-  if (pathname === '/' || pathname === '/index.html') return 'no-cache';
+  if (
+    pathname === '/' ||
+    pathname === '/index.html' ||
+    pathname === '/sw.js' ||
+    pathname === '/sw-manifest.json'
+  )
+    return 'no-cache';
   // Vite hashes every file under /assets/, so a URL never changes meaning.
   if (pathname.startsWith('/assets/')) return IMMUTABLE;
-  if (pathname.startsWith('/cesium/') || pathname.startsWith('/icons/'))
+  if (
+    pathname.startsWith('/cesium/') ||
+    pathname.startsWith('/icons/') ||
+    pathname.startsWith('/hum-relief/')
+  )
     return REVALIDATED_STATIC;
   return undefined;
 }
@@ -254,6 +265,103 @@ export function trackCloseBundle(plugins) {
 
 const encodingExtension = { br: '.br', gzip: '.gz' };
 
+async function listRelativeFiles(dir, prefix) {
+  const results = [];
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return results;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    const rel = `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      results.push(...(await listRelativeFiles(full, rel)));
+    } else if (
+      entry.isFile() &&
+      !entry.name.endsWith('.br') &&
+      !entry.name.endsWith('.gz')
+    ) {
+      results.push(rel);
+    }
+  }
+  return results.sort();
+}
+
+/**
+ * Emit `dist/sw-manifest.json` with a deterministic build version and the core
+ * shell, startup `/assets/*`, offline globe `/cesium/*`, and `/hum-relief/*`
+ * URLs for `public/sw.js` to precache cleanly.
+ */
+export async function writeServiceWorkerManifest(outDir) {
+  const indexPath = path.join(outDir, 'index.html');
+  let html = '';
+  try {
+    html = await readFile(indexPath, 'utf8');
+  } catch {
+    return null;
+  }
+  const exists = async (urlPath) => {
+    const info = await stat(path.join(outDir, urlPath.slice(1))).catch(
+      () => null,
+    );
+    return Boolean(info?.isFile());
+  };
+  const assetMatches = new Set();
+  for (const match of html.matchAll(
+    /(?:href|src)=["'](\/assets\/[^"'?#]+)["']/gi,
+  )) {
+    assetMatches.add(match[1]);
+  }
+  const candidateShell = [
+    '/style.critical.css',
+    '/style.deferred.css',
+    '/logo.svg',
+    '/manifest.webmanifest',
+    '/icons/icon-32.png',
+    '/icons/icon-180.png',
+  ];
+  const shell = ['/'];
+  for (const urlPath of candidateShell) {
+    if (await exists(urlPath)) shell.push(urlPath);
+  }
+  const candidateCesium = [
+    '/cesium/Widgets/widgets.css',
+    '/cesium/Assets/Textures/NaturalEarthII/0/0/0.jpg',
+    '/cesium/Assets/Textures/NaturalEarthII/0/1/0.jpg',
+    '/cesium/Assets/IAU2006_XYS/IAU2006_XYS_17.json',
+    '/cesium/Assets/approximateTerrainHeights.json',
+  ];
+  const cesium = [];
+  for (const urlPath of candidateCesium) {
+    if (await exists(urlPath)) cesium.push(urlPath);
+  }
+  const assets = [...assetMatches].sort();
+  const humRelief = await listRelativeFiles(
+    path.join(outDir, 'hum-relief'),
+    '/hum-relief',
+  );
+  const hash = createHash('sha256')
+    .update(html)
+    .update(JSON.stringify({ shell, assets, cesium, humRelief }))
+    .digest('hex')
+    .slice(0, 12);
+  const manifest = {
+    version: `gev-sw-${hash}`,
+    shell,
+    assets,
+    cesium,
+    humRelief,
+  };
+  await writeFile(
+    path.join(outDir, 'sw-manifest.json'),
+    JSON.stringify(manifest, null, 2) + '\n',
+    'utf8',
+  );
+  return manifest;
+}
+
 /**
  * Vite plugin: precompressed sidecars at build time; at preview time those
  * sidecars streamed straight out, with the caching of {@link cacheControlFor}.
@@ -280,6 +388,7 @@ export function staticDeliveryPlugin({ after, headers = {} } = {}) {
         if (!applies || config?.command !== 'build') return;
         await after?.done;
         const outDir = path.resolve(config.root, config.build.outDir);
+        await writeServiceWorkerManifest(outDir);
         const started = performance.now();
         const totals = await precompressDirectory(outDir, {
           skipDirectories: [path.join(outDir, PANEL_BASE.replace(/\//g, ''))],

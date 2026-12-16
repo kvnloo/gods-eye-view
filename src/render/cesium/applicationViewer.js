@@ -1,5 +1,6 @@
 import * as Cesium from 'cesium';
 import { applyModelAtmosphereWorkaround } from '../../app/atmosphereCompat.js';
+import { detectFieldLite } from '../../app/fieldLite.js';
 import { frameRateCap } from '../../renderGovernor.js';
 import { preloadImageryAhead } from './imageryLookAhead.js';
 import { capGeometryWorkers, globeTilesDrawn } from './internals.js';
@@ -99,11 +100,16 @@ export function resetViewportBeforeRender(scene) {
 
 // The limit is the page's, not a viewer's: Cesium shares its workers.
 let geometryWorkersCapped = false;
-function capGeometryWorkersOnce() {
-  if (geometryWorkersCapped || !isConstrainedMemoryClass(browserMemoryClass()))
-    return;
+function capGeometryWorkersOnce(fieldLite = detectFieldLite()) {
+  if (geometryWorkersCapped) return;
+  const maxWorkers = fieldLite?.active
+    ? fieldLite.budget.maxGeometryWorkers
+    : isConstrainedMemoryClass(browserMemoryClass())
+      ? 2
+      : 0;
+  if (!maxWorkers) return;
   geometryWorkersCapped = true;
-  capGeometryWorkers({ TaskProcessor: Cesium.TaskProcessor }, 2);
+  capGeometryWorkers({ TaskProcessor: Cesium.TaskProcessor }, maxWorkers);
 }
 
 // Dev convenience: expose the app's Cesium instance for console/preview probing
@@ -122,17 +128,23 @@ if (import.meta.env?.DEV && typeof window !== 'undefined' && !window.__CESIUM__)
  */
 export function applicationViewerOptions(
   creditContainer,
-  { showRenderLoopErrors = true, msaa = 4 } = {},
+  { showRenderLoopErrors = true, msaa = 4, fieldLite = detectFieldLite() } = {},
 ) {
+  const liteActive = Boolean(fieldLite?.active && fieldLite.budget);
+  const effectiveMsaa = liteActive ? fieldLite.budget.msaaSamples : msaa || 1;
   return {
     baseLayer: false,
     // Replaces the blocky Tycho-2 default. An option, not `skyBox: false`,
     // which would also stop CesiumWidget from creating the Sun and Moon.
-    skyBox: new StarrySky(),
+    // Field Lite skips the cubemap starfield allocation & shader compile.
+    skyBox:
+      liteActive && fieldLite.budget.deferHeavyVisualPasses
+        ? false
+        : new StarrySky(),
     creditContainer,
     creditViewport: creditContainer,
     // Cesium's 1 is no multisampling.
-    msaaSamples: msaa || 1,
+    msaaSamples: effectiveMsaa,
     // The globe is 3D-only; skips 2D/Columbus polyline & geometry duplication.
     scene3DOnly: true,
     // Cesium renders into its own MSAA FBO (`msaaSamples`) and blits to the
@@ -156,8 +168,19 @@ export function applicationViewerOptions(
  *   tileCacheSize?: number}} globe
  * @param {{touchOnly?: boolean, deviceMemory?: number}} [device]
  */
-export function applyGlobeStreaming(globe, device = browserMemoryClass()) {
+export function applyGlobeStreaming(
+  globe,
+  device = browserMemoryClass(),
+  fieldLite = detectFieldLite(),
+) {
   if (!globe) return;
+  if (fieldLite?.active && fieldLite.budget) {
+    globe.preloadAncestors = fieldLite.budget.preloadAncestors;
+    globe.preloadSiblings = fieldLite.budget.preloadSiblings;
+    globe.tileCacheSize = fieldLite.budget.tileCacheSize;
+    globe.maximumScreenSpaceError = fieldLite.budget.maximumScreenSpaceError;
+    return;
+  }
   globe.preloadAncestors = true;
   globe.preloadSiblings = false;
   globe.tileCacheSize = isConstrainedMemoryClass(device) ? 64 : 200;
@@ -251,24 +274,32 @@ export function createApplicationViewer({
 }) {
   if (!container || !creditContainer)
     throw new TypeError('Viewer and credit containers are required');
+  const fieldLite = detectFieldLite();
+  const liteActive = Boolean(fieldLite?.active && fieldLite.budget);
   const startup = startupViewers.get(container);
   if (startup) {
     startupViewers.delete(container);
     const { viewer, imagery } = startup;
     viewer.imageryLayers.remove(imagery);
     viewer.useBrowserRecommendedResolution = false;
-    viewer.resolutionScale = 1;
-    viewer.scene.msaaSamples = (msaa ?? 4) || 1;
+    const dpr = Math.max(1, globalThis.devicePixelRatio || 1);
+    viewer.resolutionScale = liteActive
+      ? Math.min(1, fieldLite.budget.pixelRatioCap / dpr)
+      : 1;
+    viewer.scene.msaaSamples = liteActive
+      ? fieldLite.budget.msaaSamples
+      : (msaa ?? 4) || 1;
     return viewer;
   }
   // Before the first primitive: Cesium never stops a geometry worker it
   // has started.
-  capGeometryWorkersOnce();
+  capGeometryWorkersOnce(fieldLite);
   const viewer = new Cesium.CesiumWidget(
     container,
     applicationViewerOptions(creditContainer, {
       showRenderLoopErrors,
       msaa,
+      fieldLite,
     }),
   );
   try {
@@ -287,18 +318,32 @@ export function createApplicationViewer({
     // A height probe leaves its 1×1 viewport for the next frame's uniforms.
     resetViewportBeforeRender(viewer.scene);
     // A narrow view carried along an orbit outruns the imagery under it.
-    preloadImageryAhead(viewer);
+    if (!liteActive) preloadImageryAhead(viewer);
     // Before any tile builds a draw command: Cesium's per-vertex model
     // atmosphere fails to LINK on Apple's Metal backend and kills the
     // render loop. See app/atmosphereCompat.js.
     applyModelAtmosphereWorkaround(viewer.scene);
     viewer.scene.globe.show = false;
-    applyGlobeStreaming(viewer.scene.globe);
-    viewer.scene.skyAtmosphere.show = true;
-    viewer.scene.skyAtmosphere.atmosphereLightIntensity = 18;
-    viewer.scene.skyAtmosphere.saturationShift = -0.12;
-    viewer.scene.skyAtmosphere.brightnessShift = -0.08;
-    deferEnvironment(viewer.scene);
+    applyGlobeStreaming(viewer.scene.globe, browserMemoryClass(), fieldLite);
+    if (liteActive) {
+      const dpr = Math.max(1, globalThis.devicePixelRatio || 1);
+      viewer.resolutionScale = Math.min(
+        1,
+        fieldLite.budget.pixelRatioCap / dpr,
+      );
+      if (fieldLite.budget.deferHeavyVisualPasses) {
+        if (viewer.scene.fog) viewer.scene.fog.enabled = false;
+        if (viewer.scene.skyAtmosphere) viewer.scene.skyAtmosphere.show = false;
+        if (viewer.scene.sun) viewer.scene.sun.show = false;
+        if (viewer.scene.moon) viewer.scene.moon.show = false;
+      }
+    } else {
+      viewer.scene.skyAtmosphere.show = true;
+      viewer.scene.skyAtmosphere.atmosphereLightIntensity = 18;
+      viewer.scene.skyAtmosphere.saturationShift = -0.12;
+      viewer.scene.skyAtmosphere.brightnessShift = -0.08;
+      deferEnvironment(viewer.scene);
+    }
     return viewer;
   } catch (error) {
     viewer.destroy();

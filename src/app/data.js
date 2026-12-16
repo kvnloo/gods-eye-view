@@ -2,6 +2,7 @@ import { LayerLifecycle } from '../data/lifecycle.js';
 import { LayerPresentation } from './layerPresentation.js';
 import { createCyberSonarScene } from '../cyberSonarScene.js';
 import { panelAwareVisibility } from './embed.js';
+import { detectFieldLite, scaleFieldLitePollInterval } from './fieldLite.js';
 /** Register the application layer catalog before allowing state restoration. */
 export function createApplicationData({
   scene: { viewer, mapStackController },
@@ -11,6 +12,7 @@ export function createApplicationData({
   onData,
   defer,
 }) {
+  const fieldLite = detectFieldLite();
   // Initialize data layer manager
   const dataManager = new LayerLifecycle(viewer, {
     allowQaRegistration,
@@ -18,6 +20,9 @@ export function createApplicationData({
     // keep polling (see keepPanelRendering in app/panelRendering.js).
     visibilityTarget: panelAwareVisibility(document),
     getSourceAvailability: catalog?.getSourceAvailability,
+    resolvePollInterval: fieldLite.active
+      ? (ms) => scaleFieldLitePollInterval(ms, fieldLite)
+      : null,
   });
   defer(async () => {
     await dataManager.destroyAll();
@@ -61,7 +66,9 @@ export function createApplicationData({
   }
   presentation.mount(document.getElementById('data-toggles'));
   styleManager.attachDataManager(dataManager);
-  defer(createCyberSonarScene(viewer, dataManager));
+  if (!(fieldLite.active && fieldLite.budget?.deferHeavyVisualPasses)) {
+    defer(createCyberSonarScene(viewer, dataManager));
+  }
 
   return { dataManager, catalog, presentation };
 }

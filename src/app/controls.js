@@ -9,6 +9,7 @@ import { findGlobe } from '../render/rendererOf.js';
 import { useDisplayStore } from '../ui/stores/display.js';
 import { applicationPinia } from '../ui/vueRuntime.js';
 import { t } from '../i18n/index.js';
+import { detectFieldLite } from './fieldLite.js';
 
 /** Where the camera starts unless a host gives a `startView`. */
 export { START_VIEW };
@@ -90,12 +91,15 @@ export function createApplicationControls({
   defer(() => styleManager.orbitController.stop());
   defer(() => styleManager.hud.destroy());
   defer(() => styleManager.dispose());
+  const fieldLite = detectFieldLite();
   // Where the renderer draws weather, it draws the cockpit's clouds too.
-  const cockpitCloudEffects = findGlobe(viewer)?.weather
-    ? null
-    : initCockpitCloudEffects(viewer, {
-        weatherService: operations.requests.weather,
-      });
+  const cockpitCloudEffects =
+    findGlobe(viewer)?.weather ||
+    (fieldLite.active && fieldLite.budget?.deferHeavyVisualPasses)
+      ? null
+      : initCockpitCloudEffects(viewer, {
+          weatherService: operations.requests.weather,
+        });
   defer(() => cockpitCloudEffects?.destroy());
   // The atmosphere, sun lighting, sun, moon, stars and Milky Way the user
   // chooses in the Display panel.

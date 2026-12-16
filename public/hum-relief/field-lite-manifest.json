@@ -1,0 +1,10 @@
+{
+  "schema": "gev.hum-relief.field-lite.v1",
+  "id": "HUM-09",
+  "name": "Humanitarian Field Lite Offline Baseline",
+  "offlineReady": true,
+  "assets": [
+    "/cesium/Assets/Textures/NaturalEarthII/0/0/0.jpg",
+    "/cesium/Assets/Textures/NaturalEarthII/0/1/0.jpg"
+  ]
+}

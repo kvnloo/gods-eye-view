@@ -6,6 +6,7 @@
 import * as Cesium from 'cesium';
 import { unloadFailedTiles } from './internals.js';
 import { browserMemoryClass, isConstrainedMemoryClass } from './memoryClass.js';
+import { detectFieldLite } from '../../app/fieldLite.js';
 import { attachTileTreePruning } from './photorealTilePruning.js';
 import { openingPlaying } from '../../app/openingState.js';
 
@@ -47,7 +48,23 @@ export function photorealCacheBudget(device = {}) {
     : { cacheBytes: 1536 * MIB, maximumCacheOverflowBytes: 1024 * MIB };
 }
 
-const browserBudget = () => photorealCacheBudget(browserMemoryClass());
+const browserBudget = () => {
+  const fieldLite = detectFieldLite();
+  if (
+    fieldLite?.active &&
+    fieldLite.budget &&
+    (fieldLite.reason === 'query' ||
+      fieldLite.reason === 'storage' ||
+      fieldLite.reason === 'save-data' ||
+      fieldLite.reason === 'slow-network')
+  ) {
+    return {
+      cacheBytes: fieldLite.budget.tiles3dCacheBytes,
+      maximumCacheOverflowBytes: fieldLite.budget.tiles3dOverflowBytes,
+    };
+  }
+  return photorealCacheBudget(browserMemoryClass());
+};
 const browserStreaming = () => photorealStreamingOptions(browserMemoryClass());
 
 /** The wait before failed tiles are asked for again, doubled up to the most. */

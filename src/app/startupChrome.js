@@ -1,5 +1,6 @@
 import { initFirstRunExperience } from '../firstRunExperience.js';
 import { releaseBootGate } from './bootGate.js';
+import { detectFieldLite } from './fieldLite.js';
 
 /**
  * How long the page stays quiet after the cover goes before the optional

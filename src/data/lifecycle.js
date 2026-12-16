@@ -87,10 +87,13 @@ export class LayerLifecycle {
       allowQaRegistration = false,
       getSourceAvailability,
       visibilityTarget = null,
+      resolvePollInterval = null,
     } = {},
   ) {
     this._catalogSourceAvailability = getSourceAvailability;
     this._visibilityTarget = visibilityTarget;
+    this._resolvePollInterval =
+      typeof resolvePollInterval === 'function' ? resolvePollInterval : null;
     this.viewer = viewer;
     this._activityListeners = new Set();
     this.layers = new Map(); // id → { module, enabled, initialized, intervalId, lifecycleState, lifecycleUncertain }
@@ -632,7 +635,11 @@ export class LayerLifecycle {
   }
 
   _armUpdateLoop(layerId, entry) {
-    const intervalMs = Number(entry.module.updateInterval);
+    const rawIntervalMs = Number(entry.module.updateInterval);
+    const intervalMs =
+      rawIntervalMs > 0 && this._resolvePollInterval
+        ? Number(this._resolvePollInterval(rawIntervalMs, layerId))
+        : rawIntervalMs;
     if (intervalMs > 0) {
       const visibilityDocument = this._visibilityTarget;
       let intervalId = null;

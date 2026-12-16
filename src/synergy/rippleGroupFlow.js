@@ -130,9 +130,11 @@ export function connectRoom(
   actor = crypto.randomUUID(),
 ) {
   let transport;
+  let closed = false;
   const room = createRoom(
     actor,
     (message) => {
+      if (closed) return;
       if (mode === 'tabs') transport.postMessage(message);
       else if (mode === 'relay' && transport.readyState === 1)
         transport.send(JSON.stringify(message));
@@ -168,6 +170,7 @@ export function connectRoom(
     ...room,
     actor,
     close() {
+      closed = true;
       if (transport) {
         transport.onmessage = transport.onopen = transport.onclose = null;
         transport.close();

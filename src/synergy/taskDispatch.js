@@ -45,6 +45,7 @@ export function taskBundle(dossier, bundle, claim = null) {
     status: 'draft',
     brief: {
       ...binding,
+      // i18n-ignore English task artifact for synergy-tasks.
       title: 'Review simulated relief access to ' + end.name,
       objective:
         'Compare the modeled corridor from ' +
@@ -81,6 +82,7 @@ export function glassPane({ id, end, p95 }) {
     schema: 'civ.glass-pane.v0',
     id: 'gev-hum15',
     visible: true,
+    // i18n-ignore Published model identifier.
     seal: { glyph: '⬡', label: 'HUM-15' },
     context: {
       id,

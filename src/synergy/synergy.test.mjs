@@ -228,3 +228,97 @@ test('mounted deck presents all tiers, switches theater and exports a Civ event'
     app.unmount();
   }
 });
+
+test('two BroadcastChannel participants share pins, layers and normalized cursors', async (t) => {
+  const { BroadcastChannel } = await import('node:worker_threads');
+  const original = globalThis.BroadcastChannel;
+  globalThis.BroadcastChannel = BroadcastChannel;
+  const rows = [];
+  const { promise, resolve, reject } = Promise.withResolvers();
+  const timer = setTimeout(
+    () => reject(new Error('room delivery timed out')),
+    3000,
+  );
+  const a = connectRoom(
+    'tabs',
+    () => {},
+    () => {},
+    'alpha',
+  );
+  const b = connectRoom(
+    'tabs',
+    (key, v) => {
+      rows.push([key, v]);
+      if (key === 'presence') resolve();
+    },
+    () => {},
+    'beta',
+  );
+  t.after(() => {
+    clearTimeout(timer);
+    a.close();
+    b.close();
+    globalThis.BroadcastChannel = original;
+  });
+  a.publish('pin/harvey', true);
+  a.publish('layers', ['sites']);
+  a.publish('presence', {
+    peerId: 'alpha',
+    kind: 'human',
+    name: 'Test',
+    color: '#eee',
+    selection: ['harvey'],
+    headsDown: false,
+    cursor: { x: 0.3, y: 0.8 },
+  });
+  await promise;
+  assert.deepEqual(rows.slice(0, 2), [
+    ['pin/harvey', true],
+    ['layers', ['sites']],
+  ]);
+  assert.deepEqual(rows[2][1].cursor, { x: 0.3, y: 0.8 });
+});
+test('same-origin relay joins on open, ignores invalid frames and disconnects', (t) => {
+  const Original = globalThis.WebSocket;
+  let socket;
+  const sent = [],
+    updates = [];
+  globalThis.WebSocket = class {
+    constructor(url) {
+      socket = this;
+      this.url = url;
+      this.readyState = 1;
+    }
+    send(data) {
+      sent.push(JSON.parse(data));
+    }
+    close() {
+      this.readyState = 3;
+    }
+  };
+  t.after(() => {
+    globalThis.WebSocket = Original;
+  });
+  const room = connectRoom(
+    'relay',
+    (k, v) => updates.push([k, v]),
+    () => {},
+    'beta',
+  );
+  assert.equal(socket.url.href, 'ws://localhost/synergy/room');
+  socket.onopen();
+  assert.equal(sent[0].type, 'gev.join.v1');
+  socket.onmessage({ data: '{' });
+  socket.onmessage({
+    data: JSON.stringify({
+      type: 'gev.room.v1',
+      key: 'focus',
+      actor: 'a',
+      clock: 4,
+      value: 'darfur',
+    }),
+  });
+  assert.deepEqual(updates, [['focus', 'darfur']]);
+  room.close();
+  assert.equal(socket.readyState, 3);
+});

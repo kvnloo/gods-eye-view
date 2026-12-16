@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
-import { t, msg } from '../../i18n/index.js';
+import { deskText } from '../../synergy/messages.js';
 import UiButton from '../kit/UiButton.vue';
 import { connectRoom } from '../../synergy/rippleGroupFlow.js';
 import {
@@ -28,17 +28,15 @@ const dossier = computed(() =>
   props.deck?.dossiers.find((d) => d.id === current.value),
 );
 const evidence = computed(() => [
-  ['L4', msg('Algorithmic'), msg('HUM-15 model')],
+  ['L4', 'Algorithmic', 'HUM-15 model'],
   [
     'L3',
-    msg('Collective story'),
-    dossier.value.observers.includes('agency')
-      ? msg('FEMA + OSM')
-      : msg('OSM map only'),
+    'Collective story',
+    dossier.value.observers.includes('agency') ? 'FEMA + OSM' : 'OSM map only',
   ],
-  ['L2', msg('Language'), msg('No testimony')],
-  ['L1', msg('Perception'), msg('No field report')],
-  ['L0', msg('Physical ground'), msg('Synthetic only')],
+  ['L2', 'Language', 'No testimony'],
+  ['L1', 'Perception', 'No field report'],
+  ['L0', 'Physical ground', 'Synthetic only'],
 ]);
 let room,
   globe,
@@ -81,7 +79,7 @@ function presence(peerId, cursor, kind = 'human') {
     cursor,
     selection: [current.value],
     viewport: globe?.read() ?? null,
-    status: { text: 'Review' },
+    status: { text: current.value },
     headsDown: false,
   };
 }
@@ -125,7 +123,7 @@ function handoff() {
   window.dispatchEvent(
     new CustomEvent('civ:glass-pane', { detail: glassPane(dossier.value) }),
   );
-  notice.value = msg('Policy pane emitted on this page.');
+  notice.value = 'Policy pane emitted on this page.';
 }
 function download() {
   let claim = null;
@@ -133,9 +131,8 @@ function download() {
     try {
       claim = claimLease(Number(issue.value), claimant.value, base.value);
     } catch {
-      notice.value = msg(
-        'Enter an issue, GitHub login and full synergy-tasks base SHA.',
-      );
+      notice.value =
+        'Enter an issue, GitHub login and full synergy-tasks base SHA.';
       return;
     }
   }
@@ -148,7 +145,7 @@ function download() {
   a.download = 'hum15-' + current.value + '-task.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  notice.value = msg('Draft exported. No claim submitted.');
+  notice.value = 'Draft exported. No claim submitted.';
 }
 onMounted(() => {
   if (!props.deck) return;
@@ -186,17 +183,19 @@ onBeforeUnmount(() => {
   <aside
     class="synergy"
     :data-ready="ready"
-    :aria-label="t('Synergy relief desk')"
+    :aria-label="deskText('Synergy relief desk')"
   >
     <header
-      ><strong>SYNERGY / HUM-15</strong
-      ><UiButton @click="collapsed = !collapsed" :label="t('Toggle desk')">{{
-        collapsed ? '+' : '−'
-      }}</UiButton></header
+      ><strong translate="no">SYNERGY / HUM-15</strong
+      ><UiButton
+        @click="collapsed = !collapsed"
+        :label="deskText('Toggle desk')"
+        >{{ collapsed ? '+' : '−' }}</UiButton
+      ></header
     >
     <template v-if="!collapsed">
       <p v-if="!deck" role="alert">{{
-        t('Cannot verify the HUM-15 data. Relief review is unavailable.')
+        deskText('Cannot verify the HUM-15 data. Relief review is unavailable.')
       }}</p>
       <template v-else>
         <nav
@@ -209,85 +208,92 @@ onBeforeUnmount(() => {
           ></nav
         >
         <h2>{{ dossier.end.name }}</h2>
-        <p
+        <p translate="no"
           >{{ dossier.start.name }} → {{ dossier.end.name }} ·
           {{ dossier.km.toFixed(1) }} km</p
         >
         <p class="warning">{{
-          t('Simulation only · no field observations')
+          deskText('Simulation only · no field observations')
         }}</p>
         <div class="metric"
           ><b>{{ dossier.p95.toFixed(1) }}%</b>
-          {{ t('p95 unmet need · theater') }}</div
+          {{ deskText('p95 unmet need · theater') }}</div
         >
         <section
           ><div v-for="[tier, name, value] in evidence" :key="tier" class="tier"
             ><code>{{ tier }}</code
-            ><span>{{ t(name) }}</span
-            ><small>{{ t(value) }}</small></div
+            ><span>{{ deskText(name) }}</span
+            ><small>{{ deskText(value) }}</small></div
           ></section
         >
         <p
-          >{{ t('Independent roots') }} · {{ dossier.score.independentRoots }} /
+          >{{ deskText('Independent roots') }} ·
+          {{ dossier.score.independentRoots }} /
           {{
-            dossier.score.canTriangulate ? t('Triangulated') : t('Unconfirmed')
-          }}<br />{{ t(dossier.score.verdict) }}</p
+            dossier.score.canTriangulate
+              ? deskText('Triangulated')
+              : deskText('Unconfirmed')
+          }}<br />{{ deskText(dossier.score.verdict) }}</p
         >
         <nav
           ><UiButton
             :pressed="!!pins[current]"
             @click="room.publish('pin/' + current, !pins[current])"
-            >{{ t('Pin') }}</UiButton
+            >{{ deskText('Pin') }}</UiButton
           >
           <UiButton
             v-for="layer in ['sites', 'corridors']"
             :key="layer"
             :pressed="layers.includes(layer)"
             @click="toggle(layer)"
-            >{{ t(layer) }}</UiButton
+            >{{ deskText(layer) }}</UiButton
           ></nav
         >
         <section>
           <label
-            >{{ t('Room') }}
+            >{{ deskText('Room') }}
             <select v-model="mode" @change="connect"
-              ><option value="local">{{ t('Offline demo') }}</option
-              ><option value="tabs">{{ t('Shared tabs') }}</option
-              ><option value="relay">{{ t('WebSocket relay') }}</option></select
+              ><option value="local">{{ deskText('Offline demo') }}</option
+              ><option value="tabs">{{ deskText('Shared tabs') }}</option
+              ><option value="relay">{{
+                deskText('WebSocket relay')
+              }}</option></select
             ></label
           >
           <UiButton
             :disabled="!ready"
             @click="room.publish('viewport', globe.read())"
-            >{{ t('Share view') }}</UiButton
+            >{{ deskText('Share view') }}</UiButton
           >
-          <p v-if="status">{{ t(status) }}</p>
+          <p v-if="status">{{ deskText(status) }}</p>
           <p v-if="intent"
-            >{{ t('JEV suggestion') }} · {{ intent.label }}
+            >{{ deskText('JEV suggestion') }} · {{ intent.label }}
             {{ Math.round(intent.confidence * 100) }}%</p
           >
         </section>
         <details
-          ><summary>{{ t('Optional 72 h claim draft') }}</summary
+          ><summary>{{ deskText('Optional 72 h claim draft') }}</summary
           ><input
             v-model="issue"
-            :placeholder="t('Issue number')"
-            :aria-label="t('Issue number')" /><input
+            :placeholder="deskText('Issue number')"
+            :aria-label="deskText('Issue number')" /><input
             v-model="claimant"
-            :placeholder="t('GitHub login')"
-            :aria-label="t('GitHub login')" /><input
+            :placeholder="deskText('GitHub login')"
+            :aria-label="deskText('GitHub login')" /><input
             v-model="base"
-            :placeholder="t('Base SHA')"
-            :aria-label="t('Base SHA')"
+            :placeholder="deskText('Base SHA')"
+            :aria-label="deskText('Base SHA')"
         /></details>
         <nav
           ><UiButton class="export" @click="download">{{
-            t('Export task + receipt')
+            deskText('Export task + receipt')
           }}</UiButton
-          ><UiButton @click="handoff">{{ t('Send to Civ') }}</UiButton></nav
+          ><UiButton @click="handoff">{{
+            deskText('Send to Civ')
+          }}</UiButton></nav
         >
-        <p aria-live="polite" v-if="notice">{{ t(notice) }}</p>
-        <small
+        <p aria-live="polite" v-if="notice">{{ deskText(notice) }}</p>
+        <small translate="no"
           ><a href="https://www.openstreetmap.org/copyright"
             >© OpenStreetMap contributors</a
           >

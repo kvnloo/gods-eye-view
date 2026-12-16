@@ -6,6 +6,7 @@
 import { unloadFailedTiles } from './internals.js';
 import { browserMemoryClass, isConstrainedMemoryClass } from './memoryClass.js';
 import { attachTileTreePruning } from './photorealTilePruning.js';
+import { attachTraceLodGovernor } from './traceLodGovernor.js';
 import { openingPlaying } from '../../app/openingState.js';
 
 export { selectMapStartupRoute } from '../../maps/startupRoute.js';
@@ -185,7 +186,9 @@ export function photorealStreamingOptions(device = {}) {
  * Every route caches tiles within `photorealCacheBudget` for this device,
  * asks again for tiles that failed (`retryFailedTiles`), and drops nested
  * tilesets nothing has used for a while from the tile tree
- * (`photorealTilePruning.js`), which Cesium otherwise keeps for good.
+ * (`photorealTilePruning.js`), which Cesium otherwise keeps for good. While
+ * the camera moves, `traceLodGovernor.js` adjusts the streaming knobs and
+ * hands back the shipped ones once the view has loaded.
  *
  * @param {object} Cesium
  * @param {{googleApiKey?: string, cesiumToken?: string, googleTokens?: {token: Function}|null}} credentials
@@ -235,6 +238,10 @@ export async function loadPhotorealisticTileset(
       const tileset = await attempt.create();
       retryFailedTiles(tileset, requestRender);
       attachTileTreePruning(tileset);
+      attachTraceLodGovernor(tileset, {
+        scheduler: Cesium.RequestScheduler,
+        requestRender,
+      });
       collideAfterOpening(tileset);
       return { tileset, route: attempt.route, errors };
     } catch (error) {

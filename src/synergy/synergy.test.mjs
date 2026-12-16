@@ -21,6 +21,10 @@ test('exact opt-in only, no layer token or default markup change', async () => {
   ])
     assert.equal(wantsSynergy(off), false);
   assert.ok(wantsSynergy('/?other=1&synergy=1'));
+  assert.ok(
+    wantsSynergy(new URL('https://example.org/index.html?%73ynergy=1')),
+  );
+  assert.equal(wantsSynergy(new URL('https://example.org/?seed=123')), false);
   const html = await readFile('index.html', 'utf8');
   assert.doesNotMatch(html, /synergy/i);
   assert.equal(html.match(/data-gev-view=/g).length, 10);

@@ -5,9 +5,11 @@ import { writeFile } from 'node:fs/promises';
 import { VUE_PLUGIN_OPTIONS } from '../../build/vueOptions.js';
 
 export function wantsSynergy(path) {
-  const url = new URL(path || '/', 'http://localhost');
+  const url =
+    path instanceof URL ? path : new URL(path || '/', 'http://localhost');
   return (
     ['/', '/index.html'].includes(url.pathname) &&
+    (url.search.includes('synergy') || url.search.includes('%')) &&
     url.searchParams.get('synergy') === '1'
   );
 }
@@ -30,13 +32,6 @@ export function synergyPlugin() {
         wantsSynergy(ctx.originalUrl ?? ctx.path)
       )
         return html.replace('</body>', script(entry) + '</body>');
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use((req, _res, next) => {
-        if (req.url?.includes('?') && wantsSynergy(req.url))
-          req.url = '/synergy.html';
-        next();
-      });
     },
     async writeBundle(options, bundle) {
       const index = bundle['index.html'];

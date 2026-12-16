@@ -1,4 +1,4 @@
-import { synergyPlugin } from './synergy.js';
+import { synergyPlugin, wantsSynergy } from './synergy.js';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import { resolveAllowedHosts } from '../../build/allowedHosts.js';
@@ -41,6 +41,7 @@ export function standaloneConfig(
   applyEnvFiles(() => loadEnv(mode, root, ''));
   const tools = standaloneVoiceTools();
   return createBrowserViteConfig({
+    indexVariant: (url) => (wantsSynergy(url) ? '/synergy.html' : undefined),
     plugins: [
       synergyPlugin(),
       ...localProviderPlugins({

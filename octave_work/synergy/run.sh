@@ -21,6 +21,7 @@ run() {
   local arm=$1 label=$2 profile=$3 scenarios=$4
   ln -sfn "$arm" dist
   cp "$arm.config" server/standalone/vite.config.js
+  cp "$arm.build"/{delivery,vite}.js build/
   node "octave_work/$profile.mjs" --scenarios "$scenarios" --seed 20261216 --verbose --screenshot-dir "results/$label" > "results/$label.json"
   jq -e '.ok and (.scenarios|length>0)' "results/$label.json" >/dev/null
   if [[ $profile == active ]]; then

@@ -183,6 +183,7 @@ export function pluginMiddlewareFirstPlugins() {
 /** Build browser assets with explicit inputs; never load environment or providers. */
 export function createBrowserViteConfig({
   plugins = [],
+  indexVariant,
   publicDir,
   googleApiKey,
   cesiumToken,
@@ -214,7 +215,11 @@ export function createBrowserViteConfig({
       // Production delivery: a head that does not block on Cesium or the
       // style sheets, then Brotli/Gzip copies served with immutable caching.
       asyncHeadPlugin(),
-      staticDeliveryPlugin({ after: cesiumCopied, headers: BROWSER_HEADERS }),
+      staticDeliveryPlugin({
+        after: cesiumCopied,
+        headers: BROWSER_HEADERS,
+        indexVariant,
+      }),
       // Only the startup language's catalog loads with the page.
       localeChunksPlugin(),
     ],

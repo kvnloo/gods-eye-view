@@ -1,15 +1,17 @@
 # Spot L4 panel
 
 Ledger entries 9–15 and `receipt.json` describe v1. Reproduce that panel
-or the original `settled.sh` diagnostic at d1e8426f0. Entries 16–18 cover
-the v2 panel. Use a separate GPU guest without a checkout and keep both
+or the original `settled.sh` diagnostic at d1e8426f0. Entries 16–19 cover
+the v2 panel. Entry 20 preregisters the same panel for v3 after folding
+query routing into the existing static server. Use a separate GPU guest without a checkout and keep both
 production builds in independent directories.
 
 1. In Boat run `npm ci` and `npm run build` on bab2cc08e and on the candidate
    with the same lockfile and no provider keys. Save their respective
    `dist/` directories as `base/` and `candidate/`. Save the matching
    `server/standalone/vite.config.js` files beside them as `base.config` and
-   `candidate.config`. Save the full candidate Git revision in `SCORING_COMMIT`.
+   `candidate.config`. Copy each arm’s `build/delivery.js` and `build/vite.js`
+   to `base.build/` and `candidate.build/` respectively. Save the full candidate Git revision in `SCORING_COMMIT`.
 2. Check the gate in `../gcp/watchdog.py --validate-launch` for each launch
    attempt. Use the project Spot-only launcher safeguards and a unique run
    prefix. The guest needs the public repository files, installed dependencies,

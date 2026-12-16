@@ -208,8 +208,9 @@ run_arm() { # arm scenario idx
   local arm="$1" sc="$2" idx="$3" root dist
   if [[ "${arm}" == "A" ]]; then root="${WORK}/base"; dist="${WORK}/dist_A"; else root="${WORK}/gev"; dist="${WORK}/dist_B"; fi
   local out="${WORK}/ab/${sc}_${arm}_${idx}.json"
-  (cd "${root}" && node octave_work/bench_photoreal.mjs --label "${arm}${idx}" --dist "${dist}" --repo-root "${root}" \
-      --scenario "${sc}" --runs 1 --screenshot-dir "${SHOTS}" 2> "${WORK}/ab/${sc}_${arm}_${idx}.err" | tail -n1 > "${out}") || echo "{\"error\":\"bench_failed\",\"arm\":\"${arm}\",\"idx\":${idx}}" > "${out}"
+  local diag=""; [[ "${sc}" == *+* ]] && diag="${sc#*+}"
+  (cd "${root}" && GEV_BENCH_DIAG="${diag}" node octave_work/bench_photoreal.mjs --label "${arm}${idx}" --dist "${dist}" --repo-root "${root}" \
+      --scenario "${sc%%+*}" --runs 1 --screenshot-dir "${SHOTS}" 2> "${WORK}/ab/${sc}_${arm}_${idx}.err" | tail -n1 > "${out}") || echo "{\"error\":\"bench_failed\",\"arm\":\"${arm}\",\"idx\":${idx}}" > "${out}"
   echo "[AB] ${sc} ${arm}${idx}: $(head -c 400 "${out}")"
 }
 

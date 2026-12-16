@@ -403,6 +403,15 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     fs.mkdirSync(args.shots, { recursive: true });
     await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_${tag}_settled.png`) });
   }
+  // Diagnostic-only (never part of a certified arm): isolate what the 8K
+  // page spends outside the Cesium draw. GEV_BENCH_DIAG=hide-ui|no-backdrop|no-anim
+  const diag = process.env.GEV_BENCH_DIAG || '';
+  const DIAG_CSS = {
+    'hide-ui': 'body *{visibility:hidden!important} canvas{visibility:visible!important}',
+    'no-backdrop': '*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important;mix-blend-mode:normal!important;box-shadow:none!important;text-shadow:none!important}',
+    'no-anim': '*{animation:none!important;transition:none!important}',
+  };
+  if (diag && DIAG_CSS[diag]) await page.addStyleTag({ content: DIAG_CSS[diag] });
   const bootTiles = tiles.filter((t) => t.end !== null);
   const bootPeak = peak;
 
@@ -480,6 +489,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     canvas_idle: idleCanvas,
     canvas_motion: motionCanvas,
     adaptive_trace_tail: adaptiveTrace,
+    diag,
     canvas_after_idle: afterCanvas,
     orbit_p50_ms: round(pct(deltas, 50)),
     orbit_p95_ms: round(pct(deltas, 95)),

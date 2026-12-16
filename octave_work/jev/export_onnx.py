@@ -78,7 +78,12 @@ def main() -> int:
 
     with torch.no_grad():
         t_logits = model(torch.from_numpy(ids[:256]), torch.from_numpy(mask[:256])).numpy()
-    jax_logits = np.load(a.val_logits)
+    # Gating reference = CPU fp32 forward of the same params. --val-logits are the trainer's
+    # own logits: on TPU they come from default (bf16-pass) matmul precision, ~0.1 off fp32,
+    # so they are reported as a diagnostic only (run 20261216T073700Z-0c325e: 0.083 / 0.123).
+    jax_logits = np.concatenate([M.numpy_forward(params, ids[i:i + 250], mask[i:i + 250])
+                                 for i in range(0, len(ids), 250)])
+    trainer_logits = np.load(a.val_logits)
     fp32 = a.out_dir / "jev_router.fp32.onnx"
     int8 = a.out_dir / "jev_router.int8.onnx"
     torch.onnx.export(model, (torch.from_numpy(ids[:2]), torch.from_numpy(mask[:2])), str(fp32),
@@ -99,9 +104,11 @@ def main() -> int:
         "fp32": {"path": fp32.name, "bytes": fp32.stat().st_size, "sha256": sha(fp32)},
         "int8": {"path": int8.name, "bytes": int8.stat().st_size, "sha256": sha(int8)},
         "parity": {
-            "torch_vs_jax_max_abs": float(np.abs(t_logits - jax_logits[:256]).max()),
-            "onnx_fp32_vs_jax_max_abs": float(np.abs(l32 - jax_logits).max()),
+            "torch_vs_cpu_fp32_max_abs": float(np.abs(t_logits - jax_logits[:256]).max()),
+            "onnx_fp32_vs_cpu_fp32_max_abs": float(np.abs(l32 - jax_logits).max()),
             "int8_vs_fp32_argmax_agree": float((l8.argmax(-1) == l32.argmax(-1)).mean()),
+            "trainer_logits_vs_cpu_fp32_max_abs": float(np.abs(trainer_logits - jax_logits).max()),
+            "trainer_logits_vs_cpu_fp32_argmax_agree": float((trainer_logits.argmax(-1) == jax_logits.argmax(-1)).mean()),
         },
         "val": {
             "fp32_macro_f1": M.macro_f1(y, l32.argmax(-1)),
@@ -110,7 +117,7 @@ def main() -> int:
         },
     }
     np.save(a.out_dir / "val_logits_int8.npy", l8.astype(np.float32))
-    ok = rec["parity"]["onnx_fp32_vs_jax_max_abs"] < 1e-2 and rec["parity"]["int8_vs_fp32_argmax_agree"] >= 0.99
+    ok = rec["parity"]["onnx_fp32_vs_cpu_fp32_max_abs"] < 1e-2 and rec["parity"]["int8_vs_fp32_argmax_agree"] >= 0.99
     rec["parity"]["pass"] = bool(ok)
     (a.out_dir / "export_receipt.json").write_text(json.dumps(rec, indent=1))
     print(json.dumps(rec, indent=1))

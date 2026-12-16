@@ -10,6 +10,7 @@ import { openingPlaying } from '../../app/openingState.js';
 
 export { selectMapStartupRoute } from '../../maps/startupRoute.js';
 export { browserMemoryClass, isConstrainedMemoryClass } from './memoryClass.js';
+import { LOD_POLICY } from './lodPrefetchPolicy.js';
 
 const clean = (value) => String(value || '').trim();
 
@@ -37,7 +38,11 @@ export function photorealCacheBudget(device = {}) {
 }
 
 const browserBudget = () => photorealCacheBudget(browserMemoryClass());
-const browserStreaming = () => photorealStreamingOptions(browserMemoryClass());
+const browserStreaming = () =>
+  withLodArm(
+    photorealStreamingOptions(browserMemoryClass()),
+    lodArmFromSearch(globalThis.location?.search ?? ''),
+  );
 
 /** The wait before failed tiles are asked for again, doubled up to the most. */
 export const TILE_RETRY_MS = 5_000;
@@ -173,6 +178,47 @@ export function photorealStreamingOptions(device = {}) {
     ...PHOTOREAL_STREAMING_OPTIONS,
     preloadFlightDestinations: !isConstrainedMemoryClass(device),
   };
+}
+
+/**
+ * LOD prefetch arms for the Stream 1B ABBA (L4 GPU, n=8). `control` is the
+ * shipped PHOTOREAL_STREAMING_OPTIONS. `tpu` applies the policy that
+ * octave_work/tpu/usaciv_lod_jax.py searched on TPU (minimax over orbit,
+ * zoom_dive, pan_sweep and fly_to, so no camera regime is worse than
+ * baseline in simulation). Only `?lodArm=tpu` selects it; the ABBA decides
+ * whether it becomes the default.
+ *
+ * Mapping from the simulated policy to Cesium (one LOD level = 2x SSE):
+ * - Clamp the model bias at the default SSE. A coarser simulation must never
+ *   win the browser comparison by drawing less detail.
+ * - skip_lod -> skipLevels = 1 + round(skip_lod)
+ * - margin + dir_widen (wider request footprint) -> cullRequestsWhileMovingMultiplier
+ *   = 60 / (1 + margin + dir_widen), i.e. cull fewer in-flight requests
+ * hysteresis and lookahead_s have no Cesium knob; they stay in
+ * lodPrefetchPolicy.js (`lodDecision`) for a per-frame controller.
+ */
+export const LOD_ARMS = Object.freeze(['control', 'tpu']);
+
+export function lodArmFromSearch(search) {
+  const arm = new URLSearchParams(search).get('lodArm');
+  return arm === 'tpu' ? 'tpu' : 'control';
+}
+
+export function lodPolicyStreaming(policy = LOD_POLICY) {
+  return {
+    maximumScreenSpaceError: 16 * 2 ** -Math.max(0, policy.lod_bias),
+    skipLevels: 1 + Math.round(policy.skip_lod),
+    cullRequestsWhileMovingMultiplier:
+      PHOTOREAL_STREAMING_OPTIONS.cullRequestsWhileMovingMultiplier /
+      (1 + policy.margin + policy.dir_widen),
+  };
+}
+
+export function withLodArm(streaming, arm, policy = LOD_POLICY) {
+  if (!LOD_ARMS.includes(arm)) throw new Error(`Unknown LOD arm ${arm}`);
+  return arm === 'tpu'
+    ? { ...streaming, ...lodPolicyStreaming(policy) }
+    : streaming;
 }
 
 /**

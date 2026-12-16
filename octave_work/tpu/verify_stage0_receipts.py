@@ -11,6 +11,8 @@ Requires ALL of:
   4. usaciv_lod_receipt.json proving TPU device execution, civ.parity.pass == True,
      lod.parity.pass == True, plus SHA-256 matches for usaciv_pareto_v1.json and
      lodPrefetchPolicy.js and valid claim_bundle_usaciv_lod.v1.json.
+  5. Stage-1 regime gate: lod.holdout.regime_gate.pass == True, i.e. the optimised LOD policy's held-out
+     objective is no worse than baseline in every camera regime (orbit, zoom_dive, pan_sweep, fly_to).
 """
 from __future__ import annotations
 
@@ -83,6 +85,7 @@ def verify_stage0_results(
         "usaciv_lod_receipt": False,
         "civ_parity": False,
         "lod_parity": False,
+        "lod_regime_gate": False,
         "artifacts_sha256": False,
     }
 
@@ -209,6 +212,15 @@ def verify_stage0_results(
             errors.append("usaciv_lod_receipt.json civ.parity.pass is not True")
         if not lod_parity:
             errors.append("usaciv_lod_receipt.json lod.parity.pass is not True")
+        gate = ((usaciv.get("lod") or {}).get("holdout") or {}).get("regime_gate") or {}
+        regimes = gate.get("regimes") if isinstance(gate.get("regimes"), dict) else {}
+        need = {"orbit", "zoom_dive", "pan_sweep", "fly_to"}
+        gate_ok = (gate.get("pass") is True and need <= set(regimes)
+                   and all(isinstance(r, dict) and r.get("pass") is True for r in regimes.values()))
+        checks["lod_regime_gate"] = gate_ok
+        if not gate_ok:
+            bad = sorted(k for k, r in regimes.items() if not (isinstance(r, dict) and r.get("pass") is True))
+            errors.append(f"usaciv_lod_receipt.json lod.holdout.regime_gate failed (regimes not passing: {bad or 'missing'})")
 
         art_list = usaciv.get("artifacts")
         if not isinstance(art_list, list) or len(art_list) < 2:

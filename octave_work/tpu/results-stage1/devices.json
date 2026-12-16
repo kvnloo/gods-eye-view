@@ -1,0 +1,14 @@
+{
+ "run_id": "s1-2c-1501-38ae",
+ "utc": "2026-12-16T15:07:32Z",
+ "devices": [
+  "TPU_0(process=0,(0,0,0,0))",
+  "TPU_1(process=0,(1,0,0,0))",
+  "TPU_2(process=0,(0,1,0,0))",
+  "TPU_3(process=0,(1,1,0,0))"
+ ],
+ "device_kind": "TPU v6 lite",
+ "backend": "tpu",
+ "count": 4,
+ "jax": "0.12.1"
+}

@@ -12,7 +12,9 @@
  *
  * Usage:
  *   node octave_work/bench_photoreal.mjs --label genesis --dist <dir> [--repo-root <dir>]
- *        [--scenario desktop|8k] [--runs N]
+ *        [--scenario desktop|8k] [--runs N] [--lod-arm control|tpu]
+ * With --lod-arm, measure a cold zoom dive in place of the orbit.
+ * GEV_BENCH_STATIC_PORT can point at a prebuilt dist on loopback.
  * Prints one JSON object on the last stdout line.
  */
 
@@ -22,6 +24,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
+import { zoomDive } from './zoom_dive.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -29,13 +32,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = { label: 'run', dist: null, repoRoot: path.resolve(__dirname, '..'), scenario: 'desktop', runs: 1, shots: null };
 for (let i = 2; i < process.argv.length; i += 1) {
   const a = process.argv[i];
-  if (a === '--label') args.label = process.argv[++i];
+  if (a === '--lod-arm') args.arm = process.argv[++i];
+  else if (a === '--label') args.label = process.argv[++i];
   else if (a === '--dist') args.dist = path.resolve(process.argv[++i]);
   else if (a === '--repo-root') args.repoRoot = path.resolve(process.argv[++i]);
   else if (a === '--scenario') args.scenario = process.argv[++i];
   else if (a === '--runs') args.runs = Number(process.argv[++i]) || 1;
   else if (a === '--screenshot-dir') args.shots = path.resolve(process.argv[++i]);
 }
+if (process.env.GEV_BENCH_STATIC_PORT && !/^[0-9]{1,5}$/.test(process.env.GEV_BENCH_STATIC_PORT)) throw new Error('Invalid static port');
+if (args.arm !== undefined && !['control', 'tpu'].includes(args.arm)) throw new Error('Unknown LOD arm');
 if (!args.dist) throw new Error('--dist required');
 
 const SCENARIOS = {
@@ -342,7 +348,8 @@ async function runOnce(browser, baseUrl) {
 
   const hash = `#lat=${TARGET.lat}&lon=${TARGET.lon}&alt=${ALT_M}&heading=0&pitch=-35&map=photoreal`;
   t0.wall = performance.now();
-  await page.goto(`${baseUrl}/${hash}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  const query = args.arm ? '?lodArm=' + args.arm : '';
+  await page.goto(`${baseUrl}/${query}${hash}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
 
   const canvasSize = () =>
     page.evaluate(() => {
@@ -386,6 +393,14 @@ async function runOnce(browser, baseUrl) {
   }
   const bootTiles = tiles.filter((t) => t.end !== null);
   const bootPeak = peak;
+
+  if (args.arm) {
+    if (!bootTiles.some(t => t.kind === 'glb' && t.depth === MAX_DEPTH)) throw new Error('No leaf tiles loaded');
+    const dive = await page.evaluate(zoomDive, { ...TARGET, arm: args.arm });
+    if (args.shots) await page.screenshot({ path: path.join(args.shots, args.label + '_dive.png') });
+    await page.close();
+    return { ...dive, gl_renderer: glRenderer, canvas_idle: idleCanvas };
+  }
 
   // Orbit: drag across the scene, frame deltas by rAF; canvas size mid-drag.
   peak = 0;
@@ -471,8 +486,8 @@ async function runOnce(browser, baseUrl) {
 
 // ---------- main ----------
 const port = await freePort();
-const preview = startPreview(args.repoRoot, args.dist, port);
-const baseUrl = `http://127.0.0.1:${port}`;
+const preview = process.env.GEV_BENCH_STATIC_PORT ? null : startPreview(args.repoRoot, args.dist, port);
+const baseUrl = `http://127.0.0.1:${process.env.GEV_BENCH_STATIC_PORT || port}`;
 let browser;
 try {
   await waitForServer(baseUrl);
@@ -511,5 +526,5 @@ try {
   console.log(JSON.stringify({ label: args.label, scenario: args.scenario, runs }));
 } finally {
   await browser?.close();
-  await preview.stop();
+  await preview?.stop();
 }

@@ -244,6 +244,69 @@ class LodFloat64(unittest.TestCase):
         self.assertGreater(s[:, 1].mean(), 0.5)
 
 
+class LodRegimeMinimax(unittest.TestCase):
+    """Stage-1: a policy that wins the pooled mean by sacrificing one regime must lose to the baseline."""
+
+    @staticmethod
+    def _row(pooled, regimes):
+        r = np.zeros(7 + len(civ.TRAJ_TYPES))
+        r[civ.COL_POOLED_OBJ] = pooled
+        r[civ.COL_REGIME_OBJ] = regimes
+        return r
+
+    def test_pooled_win_with_regime_regression_loses(self):
+        base = self._row(10.0, [10.0, 10.7, 10.0, 10.0])
+        stage0_like = self._row(6.0, [1.0, 19.5, 1.0, 1.0])  # pooled better, zoom_dive 10.7 -> 19.5
+        fixed = self._row(3.0, [2.0, 9.0, 2.0, 2.0])
+        s = civ.minimax_score(np.stack([base, stage0_like, fixed]), base)
+        self.assertGreater(s[1], s[0])
+        self.assertLess(s[2], s[0])
+        self.assertEqual(int(np.argmin(s)), 2)
+
+    def test_regime_weights_average_each_regime(self):
+        kind = np.array([0, 1, 1, 2, 3, 3, 3])
+        W = civ.regime_weights(kind)
+        np.testing.assert_allclose(W.sum(0), 1.0)
+        vals = np.arange(7.0)
+        np.testing.assert_allclose(W.T @ vals, [0.0, 1.5, 3.0, 5.0])
+        with self.assertRaises(ValueError):
+            civ.regime_weights(np.array([0, 1, 2]))
+
+    def test_regime_objective_matches_reference(self):
+        t = civ.make_trajectories(48, 9, frames=60)
+        th = np.array([0.3, 0.1, -0.1, 0.1, 0.5, 0.2])
+        s = civ.lod_reference(t["X"], th)
+        mr = civ.regime_weights(t["kind"]).T @ s
+        for r in range(len(civ.TRAJ_TYPES)):
+            want = civ.lod_objective(s[t["kind"] == r].mean(0), np)
+            self.assertAlmostEqual(float(civ.lod_objective(mr[r], np)), float(want), places=9)
+
+
+class CivCellProjection(unittest.TestCase):
+    def test_cell_accumulators_are_opt_in_and_consistent(self):
+        cells = civ.derive_cells(_world_or_skip(self))
+        E = civ.disaster_events(cells)
+        import usaciv_cells as uc  # noqa: PLC0415
+        nat, per = uc.replay(cells, E, [0.5] * 5)
+        for s in (0, 3):
+            ref = civ.civ_reference(cells, [0.5] * 5, E[s])
+            np.testing.assert_allclose(nat[s], ref, atol=1e-12)
+        self.assertEqual(per.shape, (len(civ.SHOCKS), len(uc.CELL_KEYS), cells["n"]))
+        # per-cell disaster loss averages back to the national index
+        np.testing.assert_allclose((per[:, 2] * cells["g0"]).mean(1), nat[:, 2], rtol=1e-9)
+        st = civ.static_arrays(cells, np, np.float64)
+        plain = civ.civ_step(civ.init_state(cells, np, np.float64), E[0, 0], 0.0, np.full(5, 0.5), st, np)
+        self.assertNotIn("cell_co2", plain)
+
+    def test_quantise_round_trip(self):
+        import base64  # noqa: PLC0415
+        import usaciv_cells as uc  # noqa: PLC0415
+        v = np.linspace(0.2, 1.8, 500)
+        q = np.frombuffer(base64.b64decode(uc.quantise(v, 0.2, 1.8)), np.uint8)
+        back = 0.2 + q / 255.0 * 1.6
+        self.assertLessEqual(float(np.abs(back - v).max()), 1.6 / 510 + 1e-12)
+
+
 @unittest.skipUnless(HAVE_JAX, "jax required")
 class LodJaxParity(unittest.TestCase):
     def test_float32_scan_matches_float64(self):

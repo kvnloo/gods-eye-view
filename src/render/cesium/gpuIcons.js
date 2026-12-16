@@ -152,6 +152,24 @@ function imageUrl(image) {
   return null;
 }
 
+/**
+ * What a draw-port icon row picks as: the layer and item ids, and the item's
+ * meta as it is now. A class, so a big set shares its accessor.
+ */
+class ItemRef {
+  #record;
+
+  constructor(set, id, record) {
+    this.set = set;
+    this.id = id;
+    this.#record = record;
+  }
+
+  get meta() {
+    return this.#record.items.get(this.id)?.meta;
+  }
+}
+
 /** What a row's segment and course easing are written from: copies, a
  *  segment's points too when `deep` (a move's, written in place later). */
 function motionOf(item, deep, own = {}) {
@@ -264,9 +282,13 @@ function createMoved(id) {
     courseGlide: undefined,
     ownPos: null,
     ownGlide: null,
-    segments: new Map(),
-    // Each kind's points, by field (`copyInto`).
-    points: new Map(),
+    // The segment and points of the first kind it moves by (`copyInto`); a
+    // row that moves by more than one kind keeps the others in `more`, made
+    // then.
+    kind: undefined,
+    segment: null,
+    points: null,
+    more: null,
     // Whether the row moves as this says: false once its item is handed over
     // again, the objects kept for its next move.
     active: false,
@@ -290,11 +312,20 @@ function takeMove(moved, move) {
     moved.motion = undefined;
     return;
   }
-  let segment = moved.segments.get(motion.kind);
-  let points = moved.points.get(motion.kind);
-  if (!segment) {
-    moved.segments.set(motion.kind, (segment = {}));
-    moved.points.set(motion.kind, (points = {}));
+  let segment;
+  let points;
+  if (moved.segment === null) {
+    moved.kind = motion.kind;
+    moved.segment = segment = {};
+    moved.points = points = {};
+  } else if (moved.kind === motion.kind) {
+    segment = moved.segment;
+    points = moved.points;
+  } else {
+    const more = (moved.more ??= new Map());
+    let entry = more.get(motion.kind);
+    if (!entry) more.set(motion.kind, (entry = { segment: {}, points: {} }));
+    ({ segment, points } = entry);
   }
   copyInto(segment, motion, points);
   moved.motion = segment;
@@ -735,13 +766,7 @@ export function createGpuIcons({
       // the item now is, hidden row by row for drill picks.
       pickObject: (id, _set, primitive) => ({
         primitive,
-        id: {
-          set: spec.id,
-          id,
-          get meta() {
-            return record.items.get(id)?.meta;
-          },
-        },
+        id: new ItemRef(spec.id, id, record),
       }),
     });
     record.atlases ??= new Set();

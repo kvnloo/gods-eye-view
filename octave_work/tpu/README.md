@@ -1,6 +1,6 @@
-# Stage-0 TPU kernels (v5litepod-4 canary)
+# Four-chip TPU kernels
 
-Dense JAX/XLA workloads (`jit` + `vmap` + `pmap` across all 4 TPU v5e chips). There is no Chromium or Node on the TPU.
+Dense JAX/XLA workloads (`jit` + `vmap` + `pmap` across all four TPU chips). There is no Chromium or Node on the TPU.
 Inputs are T0 only: synthetic worlds plus the pinned public USACiv `world.json`
 (`kvnloo/usaciv@442ee79`, sha256 checked).
 
@@ -10,7 +10,7 @@ Inputs are T0 only: synthetic worlds plus the pinned public USACiv `world.json`
 | `usaciv_lod_jax.py` | **2C**: a 25-year USACiv policy sweep (Sobol policies × 4 climate shocks, run per hex cell with `lax.scan`). Reports worlds/sec and float64 parity (`max_abs_diff <= 1e-5`), and writes the Pareto advisor `usaciv_pareto_v1.json` (<300 KB). Also a LOD/prefetch governor tuned on 10k camera trajectories, which writes `lodPrefetchPolicy.js` (an ES module with golden vectors). |
 | `tpu_common.py` | Device report, sharding, timing, deterministic JSON and `claim_bundle.v1`. |
 | `test_tpu_kernels.py` | CPU tests: float64 invariants, A/A determinism, schemas, parity, and JS golden replay. Under plain `python3` the JAX and scipy tests skip; use a venv with `jax scipy` to run them all. |
-| `launch_tpu_stage0.sh` | The live canary. It creates `gev-opt-s0-tpu-v5e4` only, as a spot TPU in `us-south1-a`. The guest runs `shutdown -h +60`, and a host `trap` deletes the TPU on every exit path. The XLA cache lives at `gs://kraj-gpu-credits-phase0/xla-cache/gev-opt-v5e4/`. Run artifacts go to `gs://kraj-gpu-credits-phase0/gev-opt/tpu-stage0/<run>/` and are then copied into `results/`. |
+| `launch_tpu_stage0.sh` | The default queued launcher tries Spot v6e-4 in Dallas and v5litepod-4 in Iowa. It validates each candidate with the watchdog and verifies teardown twice. |
 
 ```bash
 python3 -m unittest octave_work/tpu/test_tpu_kernels.py        # CPU, 4 fake devices
@@ -43,3 +43,27 @@ at the same resolution with no extra blank frames or higher screen-space
 error. Every channel of the settled 128 by 72 scene thumbnail must agree
 within one 8-bit rounding step. A 12% reduction in mean stall is required.
 Keep the simulator and browser verdicts separate.
+
+### Four-chip Stage 1 results
+
+Run the verifier from the repository root using the original files in
+`results-stage1`. The runtime copy of the policy has Prettier formatting.
+A renderer test compares its parameters with the receipt.
+
+```sh
+python3 octave_work/tpu/verify_stage0_receipts.py \
+  --results-dir octave_work/tpu/results-stage1 --expected-chips 4 \
+  --require-tpu --expected-run-id s1-2c-1501-38ae
+```
+
+All ten checks passed on a Spot v6e-4. The worst held-out regime was
+`zoom_dive`. Its objective fell from 10.677443 to 1.494084 with 0.298258
+levels of simulated quality loss. Pooled simulated stall fell from 15.665101
+to 1.079476 ms/frame across 2,000 held-out trajectories. USACiv evaluated
+8,192 worlds across 4,807 land cells and 25 years at 35,052 worlds/s.
+306 worlds were feasible and 45 were on the Pareto front.
+
+The KEEP in ledger entry 12 applies only to simulation. Two fresh browser
+controls measured 2,511.6 and 3,884.2 ms on the L4. Their 42.92% difference
+exceeded the 3% limit and stopped certification before the first comparison.
+The separate diagnostic in entry 14 cannot promote the policy.

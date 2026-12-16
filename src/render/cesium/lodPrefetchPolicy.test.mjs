@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import {
   GOLDEN,
@@ -40,4 +41,13 @@ test('lodDecision holds level within hysteresis and widens the request footprint
     prevLevel: still.level + LOD_POLICY.hysteresis / 2,
   });
   assert.equal(held.level, still.level + LOD_POLICY.hysteresis / 2);
+});
+
+test('the opt-in policy uses the verified four-chip Stage 1 parameters', () => {
+  const receipt = new URL(
+    '../../../octave_work/tpu/results-stage1/usaciv_lod_receipt.json',
+    import.meta.url,
+  );
+  const { lod } = JSON.parse(readFileSync(receipt, 'utf8'));
+  assert.deepEqual(LOD_POLICY, lod.best_policy);
 });

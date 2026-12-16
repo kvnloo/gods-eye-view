@@ -142,5 +142,44 @@ class TestWatchdogSafety(unittest.TestCase):
             self.assertNotIn("ripple", " ".join(deleted_cmds[0]))
 
 
+    def test_reconciled_tpu_pricing_and_dallas_v5e_trap_refused(self) -> None:
+        now = datetime(2026, 12, 16, 4, 0, tzinfo=timezone.utc)
+        # Reconciled Cloud Billing Catalog rates (Dallas v5e is $0.831151/chip-hr = $3.324604/hr for 4 chips)
+        rate_dallas_v5e4, pc = wd.rate_for_sku("v5litepod-4", "us-south1-a")
+        self.assertEqual(pc, "a")
+        self.assertAlmostEqual(rate_dallas_v5e4, 3.324604, places=6)
+        rate_dallas_v5e1, _ = wd.rate_for_sku("v5litepod-1", "us-south1-a")
+        self.assertAlmostEqual(rate_dallas_v5e1, 0.831151, places=6)
+
+        # Dallas v5e and SC v5e launches must be refused fail-closed
+        for zone, accel in (
+            ("us-south1-a", "v5litepod-4"),
+            ("us-south1-a", "v5litepod-1"),
+            ("us-east1-d", "v5litepod-4"),
+        ):
+            with self.assertRaises(wd.SafetyViolation, msg=f"should refuse {accel} in {zone}"):
+                wd.validate_launch_target(
+                    kind="tpu", name="gev-opt-s0-tpu-trap", zone=zone,
+                    accelerator=accel, max_run_duration_s=3600, now=now,
+                )
+
+        # Approved queued/spot targets pass with reconciled Billing Catalog rates
+        for zone, accel, expected_rate in (
+            ("us-south1-a", "v6e-4", 1.839032),
+            ("us-south1-a", "v6e-1", 0.459758),
+            ("us-central1-a", "v5litepod-4", 1.509180),
+            ("us-central1-a", "v5litepod-1", 0.377295),
+            ("us-central1-a", "v6e-4", 2.416660),
+            ("us-east1-d", "v6e-4", 2.416660),
+        ):
+            res = wd.validate_launch_target(
+                kind="tpu", name="gev-opt-s0-tpu-ok", zone=zone,
+                accelerator=accel, max_run_duration_s=3600, now=now,
+            )
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["proof_class"], "a")
+            self.assertAlmostEqual(res["rate_usd_hr"], expected_rate, places=6)
+
+
 if __name__ == "__main__":
     unittest.main()

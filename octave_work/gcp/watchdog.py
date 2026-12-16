@@ -50,6 +50,13 @@ PROTECTED_PREFIXES: tuple[str, ...] = (
 
 BANNED_GPU_REGIONS: frozenset[str] = frozenset({"us-south1", "us-east5"})
 BANNED_TPU_REGIONS: frozenset[str] = frozenset({"europe-west4", "us-east5"})
+BANNED_TPU_SKU_REGIONS: dict[tuple[str, str], str] = {
+    ("v5litepod", "us-south1"): (
+        "2.20x more expensive than us-central1 ($0.831151 vs $0.377295/chip-hr, SKU 8382-A5B0-C94F); "
+        "prefer queued us-south1 v6e or us-central1 v5e"
+    ),
+    ("v5litepod", "us-east1"): "us-east1-d has no v5e hardware; use us-central1-a or us-west1-c",
+}
 
 APPROVED_TPU_POLL_ZONES: tuple[str, ...] = ("us-south1-a", "us-central1-a", "us-east1-d")
 
@@ -71,8 +78,11 @@ ABSOLUTE_MAX_DURATION_S = 14400
 # - c2d-standard-32 (Americas: us-east1, us-central1, us-west1):
 #     32x C2D Core Spot ($0.01344/hr) + 128x C2D RAM Spot ($0.0018/GiB-hr)
 #     = $0.660480/hr (+ ~$0.014/hr 100GB pd-balanced => $0.675/hr conservative)
-# - v5litepod-4 Spot (us-south1-a): $1.508/hr (proof class a, sci-fi EXPERIMENTS_QUICKSTART.md)
-# - v6e-4 Spot (us-south1-a):       $1.936/hr (proof class a, sci-fi BENCHMARK_IAC.md)
+# - TPU Spot rates (Cloud Billing Catalog 6F81-5844-456A effective 2026-12-15T08:00:00Z, proof class a):
+#     v5litepod Spot (us-central1, us-west1, SKU A9FF-6143-F24B): $0.377295/chip-hr (v5litepod-4 = $1.509180/hr)
+#     v5litepod Spot (us-south1, SKU 8382-A5B0-C94F, 2.20x TRAP): $0.831151/chip-hr (v5litepod-4 = $3.324604/hr)
+#     v6e Spot (us-south1, SKU 6A77-B7ED-18AD):                   $0.459758/chip-hr (v6e-4 = $1.839032/hr)
+#     v6e Spot (us-central1, us-east1, us-west1, 9A7C-D787-1EFD): $0.604165/chip-hr (v6e-4 = $2.416660/hr)
 SKU_SPOT_RATES_USD_HR: dict[tuple[str, str], dict[str, Any]] = {
     ("g2-standard-8", "us-east1"): {"compute_usd_hr": 0.510832, "all_in_usd_hr": 0.525, "proof_class": "a"},
     ("g2-standard-8", "us-central1"): {"compute_usd_hr": 0.510832, "all_in_usd_hr": 0.525, "proof_class": "a"},
@@ -81,10 +91,20 @@ SKU_SPOT_RATES_USD_HR: dict[tuple[str, str], dict[str, Any]] = {
     ("c2d-standard-32", "us-east1"): {"compute_usd_hr": 0.660480, "all_in_usd_hr": 0.675, "proof_class": "a"},
     ("c2d-standard-32", "us-central1"): {"compute_usd_hr": 0.660480, "all_in_usd_hr": 0.675, "proof_class": "a"},
     ("c2d-standard-32", "us-west1"): {"compute_usd_hr": 0.660480, "all_in_usd_hr": 0.675, "proof_class": "a"},
-    ("v5litepod-4", "us-south1"): {"compute_usd_hr": 1.508, "all_in_usd_hr": 1.508, "proof_class": "a"},
-    ("v6e-4", "us-south1"): {"compute_usd_hr": 1.936, "all_in_usd_hr": 1.936, "proof_class": "a"},
-    ("v6e-4", "us-east1"): {"compute_usd_hr": 1.936, "all_in_usd_hr": 1.936, "proof_class": "a"},
-    ("v6e-4", "us-central1"): {"compute_usd_hr": 2.544, "all_in_usd_hr": 2.544, "proof_class": "a"},
+    ("v5litepod-1", "us-central1"): {"compute_usd_hr": 0.377295, "all_in_usd_hr": 0.377295, "proof_class": "a"},
+    ("v5litepod-4", "us-central1"): {"compute_usd_hr": 1.509180, "all_in_usd_hr": 1.509180, "proof_class": "a"},
+    ("v5litepod-1", "us-west1"): {"compute_usd_hr": 0.377295, "all_in_usd_hr": 0.377295, "proof_class": "a"},
+    ("v5litepod-4", "us-west1"): {"compute_usd_hr": 1.509180, "all_in_usd_hr": 1.509180, "proof_class": "a"},
+    ("v5litepod-1", "us-south1"): {"compute_usd_hr": 0.831151, "all_in_usd_hr": 0.831151, "proof_class": "a"},
+    ("v5litepod-4", "us-south1"): {"compute_usd_hr": 3.324604, "all_in_usd_hr": 3.324604, "proof_class": "a"},
+    ("v6e-1", "us-south1"): {"compute_usd_hr": 0.459758, "all_in_usd_hr": 0.459758, "proof_class": "a"},
+    ("v6e-4", "us-south1"): {"compute_usd_hr": 1.839032, "all_in_usd_hr": 1.839032, "proof_class": "a"},
+    ("v6e-1", "us-central1"): {"compute_usd_hr": 0.604165, "all_in_usd_hr": 0.604165, "proof_class": "a"},
+    ("v6e-4", "us-central1"): {"compute_usd_hr": 2.416660, "all_in_usd_hr": 2.416660, "proof_class": "a"},
+    ("v6e-1", "us-east1"): {"compute_usd_hr": 0.604165, "all_in_usd_hr": 0.604165, "proof_class": "a"},
+    ("v6e-4", "us-east1"): {"compute_usd_hr": 2.416660, "all_in_usd_hr": 2.416660, "proof_class": "a"},
+    ("v6e-1", "us-west1"): {"compute_usd_hr": 0.604165, "all_in_usd_hr": 0.604165, "proof_class": "a"},
+    ("v6e-4", "us-west1"): {"compute_usd_hr": 2.416660, "all_in_usd_hr": 2.416660, "proof_class": "a"},
 }
 UNKNOWN_SKU_FALLBACK_USD_HR = 2.50
 
@@ -170,6 +190,11 @@ def validate_launch_target(
         raise SafetyViolation(f"GPU launch refused in {zone!r}: no live GPU hardware in {reg} (AB-04)")
     if k == "tpu" and reg in BANNED_TPU_REGIONS:
         raise SafetyViolation(f"TPU launch refused in {zone!r}: banned trap/empty region {reg} (AB-03)")
+    if k == "tpu":
+        tpu_family = (accelerator or "").strip().lower().split("-")[0]
+        trap_reason = BANNED_TPU_SKU_REGIONS.get((tpu_family, reg))
+        if trap_reason:
+            raise SafetyViolation(f"TPU launch refused for {accelerator!r} in {zone!r}: {trap_reason}")
 
     cap_s = ABSOLUTE_MAX_DURATION_S if allow_long else MAX_SPOT_DURATION_S
     if max_run_duration_s <= 0 or max_run_duration_s > cap_s:

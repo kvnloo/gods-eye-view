@@ -1520,7 +1520,14 @@ export function installEntityContext({
         center,
         rect,
         groundFootprint: footprint != null || middle != null,
-        corners: inspect ? readScreenCorners() : null,
+        // Each corner is a synchronous depth read the frame waits for. While
+        // the camera is still moving the last footprint stands until the
+        // settled read, which takes the four fresh.
+        corners: inspect
+          ? settled || !store.view
+            ? readScreenCorners()
+            : (store.view.corners ?? null)
+          : null,
         heightM: pose.height,
         groundM: readGround(settled),
         // Horizon tests use the camera position even when the view is tilted.

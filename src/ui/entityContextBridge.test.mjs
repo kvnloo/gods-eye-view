@@ -2695,6 +2695,67 @@ test('the view snapshot carries the screen corners when all four land', (t) => {
   assert.equal(store.view.corners, null);
 });
 
+test('a moving camera keeps the last corners and reads them again once settled', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const viewer = { scene: {} };
+  const input = fakeInput(viewer);
+  const events = new Map();
+  const unbind = bindRenderer(viewer, {
+    camera: {
+      pose: () => ({ lat: 0, lon: 0, height: 40_000 }),
+      viewRectangle: () => ({ west: -1, east: 1, south: -1, north: 1 }),
+      on(event, listener) {
+        events.set(event, listener);
+        return () => events.delete(event);
+      },
+    },
+  });
+  const pinia = createPinia();
+  const store = useEntityCardStore(pinia);
+  const chrome = usePanelChromeStore(pinia);
+  const owner = chrome.connect({});
+  chrome.publish(owner, 'global-context-panel', { collapsed: false });
+  const edgePicks = [];
+  const disconnect = installEntityContext({
+    viewer,
+    pinia,
+    getDataManager: () => null,
+    pickWorld: (_, x, y) => {
+      edgePicks.push([x, y]);
+      return { lat: 1 - 2 * y, lon: 2 * x - 1 };
+    },
+  });
+  t.after(() => {
+    disconnect();
+    chrome.detach(owner);
+    unbind();
+    input.destroy();
+  });
+  t.mock.timers.tick(0);
+  const settledCorners = store.view.corners;
+  assert.equal(settledCorners.length, 4);
+  edgePicks.length = 0;
+  events.get('moveStart')();
+  events.get('changed')();
+  t.mock.timers.tick(1100);
+  assert.deepEqual(
+    edgePicks,
+    [
+      [0.5, 0.5],
+      [0.5, 0.5],
+    ],
+    'a move reads only the centre: no depth read for the corners',
+  );
+  assert.deepEqual(store.view.corners, settledCorners);
+  edgePicks.length = 0;
+  events.get('moveEnd')();
+  assert.equal(
+    edgePicks.length,
+    5,
+    'the settled read takes the centre and four corners',
+  );
+});
+
 test('no view reads while the opening plays; one when it ends', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const viewer = { scene: {} };

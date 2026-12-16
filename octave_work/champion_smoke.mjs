@@ -21,6 +21,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
+import { warmUpGpu } from './gpu_warmup.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let repoRoot = path.resolve(here, '..');
@@ -103,6 +104,7 @@ const browser = await puppeteer.launch({
   ],
 });
 
+const warmup = await warmUpGpu(browser);
 const results = [];
 try {
   for (const check of CHECKS) {
@@ -162,7 +164,7 @@ try {
   await browser.close();
   preview.kill('SIGTERM');
 }
-const report = { ok: results.every((r) => r.passed), checks: results };
+const report = { ok: results.every((r) => r.passed), gpu_warmup: warmup, checks: results };
 if (out) fs.writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify(report));
 process.exit(report.ok ? 0 : 1);

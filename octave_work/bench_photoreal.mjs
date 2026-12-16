@@ -25,6 +25,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
+import { warmUpGpu } from './gpu_warmup.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -728,6 +729,7 @@ try {
   if (process.env.GEV_BENCH_NO_SANDBOX === '1') chromeArgs.push('--no-sandbox', '--disable-setuid-sandbox');
   const exe = [process.env.PUPPETEER_EXECUTABLE_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find((p) => fs.existsSync(p));
   browser = await puppeteer.launch({ headless: 'new', executablePath: exe, args: chromeArgs, protocolTimeout: 60000, dumpio: process.env.GEV_BENCH_DUMPIO === '1' });
+  process.stderr.write(JSON.stringify({ gpu_warmup: await warmUpGpu(browser) }) + '\n');
   const runs = [];
   for (let i = 0; i < args.runs; i += 1) {
     const order = compareUrl ? ['A', 'B', 'B', 'A'] : ['A'];

@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
 import sharp from 'sharp';
+import { warmUpGpu } from './gpu_warmup.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -896,6 +897,8 @@ async function main() {
       '--window-size=1440,900',
     ],
   });
+  if (opts.verbose) console.error(JSON.stringify({ gpu_warmup: await warmUpGpu(browser) }));
+  else await warmUpGpu(browser);
 
   try {
     const results = [];

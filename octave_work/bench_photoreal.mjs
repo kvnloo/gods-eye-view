@@ -385,7 +385,7 @@ async function measurePage(page, baseUrl) {
     }
   });
 
-  await page.evaluateOnNewDocument(({ preset, leafDepth }) => {
+  await page.evaluateOnNewDocument(({ preset, leafDepth, destination }) => {
     try {
       if (preset) localStorage.setItem('godsEyeView.qualityPreset', preset);
       else localStorage.removeItem('godsEyeView.qualityPreset');
@@ -455,30 +455,46 @@ async function measurePage(page, baseUrl) {
                 probe.frameSizes = frameSizes;
                 lastSize = size;
               }
-              if (!selected.length) return;
+              if (!selected.length) {
+                probe.settled = null;
+                return;
+              }
               probe.firstVisible ??= now;
               const leaves = selected.filter((url) => url.includes('/glb/' + leafDepth + '/'));
               if (leaves.length) probe.firstLeaf ??= now;
               const atFullResolution = width === canvas.clientWidth * devicePixelRatio &&
                 height === canvas.clientHeight * devicePixelRatio;
-              if (drawn.tilesLoaded && atFullResolution && leaves.length && !probe.tileFailures) {
-                probe.settled ??= {
-                  at: now,
-                  width,
-                  height,
-                  selected: [...selected].sort(),
-                  leafCount: leaves.length,
-                  screenSpaceError: drawn.maximumScreenSpaceError,
-                  effectiveError: drawn.memoryAdjustedScreenSpaceError,
-                  camera: {
-                    ...this.camera.positionCartographic.clone(),
-                    heading: this.camera.heading,
-                    pitch: this.camera.pitch,
-                    roll: this.camera.roll,
-                  },
-                  tileSetCreatedAt,
-                };
-              } else probe.settled = null;
+              const camera = this.camera.positionCartographic;
+              const atDestination = Math.abs(camera.longitude - destination.longitude) <= 1e-8 &&
+                Math.abs(camera.latitude - destination.latitude) <= 1e-8 &&
+                Math.abs(camera.height - destination.height) <= 0.05;
+              if (!drawn.tilesLoaded || !atFullResolution || !atDestination ||
+                  !leaves.length || probe.tileFailures) {
+                probe.settled = null;
+                return;
+              }
+              const coverage = [...selected].sort();
+              const previous = probe.settled;
+              if (previous?.selected.length === coverage.length &&
+                  previous.selected.every((path, index) => path === coverage[index]) &&
+                  previous.screenSpaceError === drawn.maximumScreenSpaceError &&
+                  previous.effectiveError === drawn.memoryAdjustedScreenSpaceError) return;
+              probe.settled = {
+                at: now,
+                width,
+                height,
+                selected: coverage,
+                leafCount: leaves.length,
+                screenSpaceError: drawn.maximumScreenSpaceError,
+                effectiveError: drawn.memoryAdjustedScreenSpaceError,
+                camera: {
+                  ...camera.clone(),
+                  heading: this.camera.heading,
+                  pitch: this.camera.pitch,
+                  roll: this.camera.roll,
+                },
+                tileSetCreatedAt,
+              };
             });
           }
           selected = [];
@@ -491,7 +507,11 @@ async function measurePage(page, baseUrl) {
         for (const e of list.getEntries()) window.__pr.events.push({ name: e.name, duration: e.duration });
       }).observe({ type: 'event', buffered: true, durationThreshold: 16 });
     } catch {}
-  }, { preset: scenario.preset, leafDepth: MAX_DEPTH });
+  }, {
+    preset: scenario.preset,
+    leafDepth: MAX_DEPTH,
+    destination: { longitude: rad(TARGET.lon), latitude: rad(TARGET.lat), height: ALT_M },
+  });
 
   const hash = `#lat=${TARGET.lat}&lon=${TARGET.lon}&alt=${ALT_M}&heading=0&pitch=-35&map=photoreal`;
   t0.wall = performance.now();
@@ -508,14 +528,20 @@ async function measurePage(page, baseUrl) {
   // is not part of its timestamp. Missing fixture geometry is a failed run.
   const deadline = Date.now() + 25000;
   let state;
+  let confirmed = false;
   while (Date.now() < deadline) {
     state = await page.evaluate(() => {
       const { firstVisible, firstLeaf, coverHidden, settled } = window.__pr;
       return { firstVisible, firstLeaf, coverHidden, settled, now: performance.now() };
     });
-    if (state.settled && state.coverHidden !== null && state.now - Math.max(state.settled.at, state.coverHidden) >= 750 && inflight === 0) break;
+    if (state.settled && state.coverHidden !== null &&
+        state.now - Math.max(state.settled.at, state.coverHidden) >= 750 && inflight === 0) {
+      confirmed = true;
+      break;
+    }
     await sleep(125);
   }
+  if (!confirmed) state.settled = null;
   const idleCanvas = await canvasSize();
   const idleStarted = performance.now();
   const idleStartDraws = await page.evaluate(() => window.__pr.draws);
@@ -525,7 +551,8 @@ async function measurePage(page, baseUrl) {
   const heap = (await page.metrics()).JSHeapUsedSize / (1024 * 1024);
   const glRenderer = await page.evaluate(() => {
     try {
-      const gl = document.createElement('canvas').getContext('webgl2');
+      const canvas = document.querySelector('#cesiumContainer .cesium-widget canvas');
+      const gl = canvas.getContext('webgl2');
       const ext = gl.getExtension('WEBGL_debug_renderer_info');
       return gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
     } catch { return null; }

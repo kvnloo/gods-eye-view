@@ -781,6 +781,19 @@ async function main() {
     await waitForServer(baseUrl, 20_000);
   }
 
+  const angleBackend = process.env.GEV_BENCH_ANGLE || 'swiftshader';
+  const gpuArgs =
+    angleBackend !== 'swiftshader'
+      ? [
+          '--enable-gpu',
+          '--ignore-gpu-blocklist',
+          ...(angleBackend === 'vulkan' ? ['--enable-features=Vulkan'] : []),
+        ]
+      : [];
+  const extraChromeArgs = (process.env.GEV_BENCH_EXTRA_CHROME_ARGS || '')
+    .split(/\s+/)
+    .filter(Boolean);
+
   const browser = await puppeteer.launch({
     headless: 'new',
     protocolTimeout: 180_000,
@@ -788,7 +801,9 @@ async function main() {
     args: [
       ...(process.platform === 'darwin' && process.env.GEV_BENCH_NO_SANDBOX !== '1' ? [] : ['--no-sandbox', '--disable-setuid-sandbox']),
       '--use-gl=angle',
-      '--use-angle=swiftshader',
+      `--use-angle=${angleBackend}`,
+      ...gpuArgs,
+      ...extraChromeArgs,
       '--disable-dev-shm-usage',
       '--disable-background-timer-throttling',
       '--disable-renderer-backgrounding',

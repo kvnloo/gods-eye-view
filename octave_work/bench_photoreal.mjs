@@ -476,9 +476,31 @@ const baseUrl = `http://127.0.0.1:${port}`;
 let browser;
 try {
   await waitForServer(baseUrl);
-  const chromeArgs = ['--use-gl=angle', `--use-angle=${process.env.GEV_BENCH_ANGLE || 'swiftshader'}`, ...(process.env.GEV_BENCH_ANGLE === 'metal' ? ['--enable-gpu', '--ignore-gpu-blocklist'] : []), '--disable-dev-shm-usage', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--window-size=1920,1080'];
+  const angleBackend = process.env.GEV_BENCH_ANGLE || 'swiftshader';
+  const gpuArgs =
+    angleBackend !== 'swiftshader'
+      ? [
+          '--enable-gpu',
+          '--ignore-gpu-blocklist',
+          ...(angleBackend === 'vulkan' ? ['--enable-features=Vulkan'] : []),
+        ]
+      : [];
+  const extraChromeArgs = (process.env.GEV_BENCH_EXTRA_CHROME_ARGS || '')
+    .split(/\s+/)
+    .filter(Boolean);
+  const chromeArgs = [
+    '--use-gl=angle',
+    `--use-angle=${angleBackend}`,
+    ...gpuArgs,
+    ...extraChromeArgs,
+    '--disable-dev-shm-usage',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows',
+    '--window-size=1920,1080',
+  ];
   if (process.env.GEV_BENCH_NO_SANDBOX === '1') chromeArgs.push('--no-sandbox', '--disable-setuid-sandbox');
-  const exe = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => fs.existsSync(p));
+  const exe = [process.env.PUPPETEER_EXECUTABLE_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find((p) => fs.existsSync(p));
   browser = await puppeteer.launch({ headless: 'new', executablePath: exe, args: chromeArgs, protocolTimeout: 240000 });
   const runs = [];
   for (let i = 0; i < args.runs; i += 1) {

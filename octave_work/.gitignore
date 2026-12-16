@@ -17,3 +17,4 @@ BLUEPRINT.md
 bench_gev_idleprobe.mjs
 diag_gev.mjs
 .bench.lock
+gcp/spend_ledger.jsonl

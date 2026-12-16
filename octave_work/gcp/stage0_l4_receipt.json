@@ -1,0 +1,1407 @@
+{
+  "ts_utc": "2026-12-16T05:07:41Z",
+  "base_commit": "f28fff8e9b9412347ae9443de44f5fc1eb89307a",
+  "mode": "gpu",
+  "vm_name": "gev-opt-s0-l4-canary",
+  "zone": "us-central1-c",
+  "machine_type": "g2-standard-8",
+  "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+  "node_version": "v24.14.1",
+  "nvidia_smi": {
+    "gpu_name": "NVIDIA L4",
+    "driver_version": "580.196.07",
+    "vram_mib": 23034
+  },
+  "webgl_probe": {
+    "angle": "vulkan",
+    "extra": [
+      "--enable-gpu",
+      "--ignore-gpu-blocklist",
+      "--enable-features=Vulkan",
+      "--use-vulkan=native",
+      "--disable-gpu-sandbox"
+    ],
+    "ok": true,
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  },
+  "bench_gev_aa": {
+    "summary": {
+      "composite_ms_run1": 4055.33,
+      "composite_ms_run2": 3920.81,
+      "composite_rel_diff_pct": 3.373,
+      "scenarios": {
+        "desktop_local": {
+          "fcp_ms": [
+            3148,
+            2628,
+            18.006
+          ],
+          "first_canvas_ms": [
+            2315.5,
+            1998.6,
+            14.691
+          ],
+          "cover_hidden_ms": [
+            4986.3,
+            4477.2,
+            10.759
+          ],
+          "tbt_ms": [
+            2390,
+            1868,
+            24.519
+          ],
+          "orbit_frame_p95_ms": [
+            16.8,
+            16.8,
+            0.0
+          ],
+          "idle_gpu_fps": [
+            0,
+            0
+          ],
+          "js_heap_used_mb": [
+            40.14,
+            40.12
+          ],
+          "guards_ok": false
+        },
+        "desktop_4g": {
+          "fcp_ms": [
+            208,
+            204,
+            1.942
+          ],
+          "first_canvas_ms": [
+            2994.8,
+            2957.8,
+            1.243
+          ],
+          "cover_hidden_ms": [
+            5927.8,
+            5978.4,
+            0.85
+          ],
+          "tbt_ms": [
+            1604,
+            1254,
+            24.493
+          ],
+          "orbit_frame_p95_ms": [
+            0,
+            0,
+            0.0
+          ],
+          "idle_gpu_fps": [
+            0,
+            0
+          ],
+          "js_heap_used_mb": [
+            44.18,
+            44.73
+          ],
+          "guards_ok": true
+        },
+        "mobile_4g": {
+          "fcp_ms": [
+            360,
+            376,
+            4.348
+          ],
+          "first_canvas_ms": [
+            6684.3,
+            6678.7,
+            0.084
+          ],
+          "cover_hidden_ms": [
+            10688.3,
+            10617.6,
+            0.664
+          ],
+          "tbt_ms": [
+            2918,
+            2814,
+            3.629
+          ],
+          "orbit_frame_p95_ms": [
+            0,
+            0,
+            0.0
+          ],
+          "idle_gpu_fps": [
+            0,
+            0
+          ],
+          "js_heap_used_mb": [
+            37.63,
+            38
+          ],
+          "guards_ok": true
+        },
+        "desktop_warm": {
+          "fcp_ms": [
+            232,
+            1204,
+            135.376
+          ],
+          "first_canvas_ms": [
+            306.5,
+            558.2,
+            58.217
+          ],
+          "cover_hidden_ms": [
+            2900.6,
+            2565.3,
+            12.269
+          ],
+          "tbt_ms": [
+            431,
+            428,
+            0.698
+          ],
+          "orbit_frame_p95_ms": [
+            0,
+            0,
+            0.0
+          ],
+          "idle_gpu_fps": [
+            0,
+            0
+          ],
+          "js_heap_used_mb": [
+            53.24,
+            53.41
+          ],
+          "guards_ok": true
+        }
+      }
+    },
+    "run1": {
+      "ok": true,
+      "seed": 20261216,
+      "composite_ms": 4055.33,
+      "scenarios": [
+        {
+          "scenario": "desktop_local",
+          "ttfb_ms": 1.6,
+          "fcp_ms": 3148,
+          "dom_interactive_ms": 33.4,
+          "dom_content_loaded_ms": 1045.3,
+          "load_event_ms": 1109.5,
+          "first_canvas_ms": 2315.5,
+          "cover_hidden_ms": 4986.3,
+          "tbt_ms": 2390,
+          "long_task_count": 9,
+          "max_long_task_ms": 1176,
+          "render_blocking_count": 1,
+          "transfer_kb_total": 6445.2,
+          "transfer_kb_js": 3902.4,
+          "transfer_kb_cesium": 1614.9,
+          "transfer_kb_css": 105.7,
+          "transfer_kb_font": 0,
+          "request_count": 76,
+          "local_request_count": 70,
+          "cache_hit_count": 0,
+          "compressed_local_count": 43,
+          "js_heap_used_mb": 40.14,
+          "dom_node_count": 2908,
+          "orbit_frame_p50_ms": 16.7,
+          "orbit_frame_p95_ms": 16.8,
+          "orbit_frame_p99_ms": 16.8,
+          "orbit_fps": 60,
+          "orbit_jank_count": 0,
+          "idle_gpu_fps": 0,
+          "console_errors": 3,
+          "page_errors": 0,
+          "failed_local_requests": 0,
+          "canvas_non_blank": 1,
+          "canvas_std_lum": 71.64,
+          "canvas_color_buckets": 117,
+          "hud_mounted_views": 10,
+          "hud_interactive_ok": 1,
+          "cover_dismissed": 1,
+          "_consoleErrors": [
+            "[Cesium WebGL] Fragment shader compile log: null",
+            "[Cesium WebGL]  Fragment shader source:\n#version 300 es\n\n#ifdef GL_FRAGMENT_PRECISION_HIGH\n    precision highp float;\n    precision highp int;\n#else\n    precision mediump float;\n    precision mediump int;\n    #define highp mediump\n#endif\nprecision highp sampler3D;\n\n#define COLOR_CORRECT\n#define LOG_DEPTH\n#define OES_texture_float_linear\n\n#define OES_texture_float\n\n\n#line 0\nlayout(location = 0) out vec4 out_FragColor;\n\n\n\n\n\n\n\nconst float czm_epsilon7 = 0.0000001;\n\n\n\n\n\n\n\nconst float czm_infinity = 5906376272000.0;  \n\nuniform float czm_oneOverLog2FarDepthFromNearPlusOne;\nuniform float czm_farDepthFromNearPlusOne;\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nconst vec4 K_HSB2RGB = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);\n\nvec3 czm_HSBToRGB(vec3 hsb)\n{\n    vec3 p = abs(fract(hsb.xxx + K_HSB2RGB.xyz) * 6.0 - K_HSB2RGB.www);\n    return hsb.z * mix(K_HSB2RGB.xxx, clamp(p - K_HSB2RGB.xxx, 0.0, 1.0), hsb.y);\n}\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nconst vec4 K_RGB2HSB = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);\n\nvec3 czm_RGBToHSB(vec3 rgb)\n{\n    vec4 p = mix(vec4(rgb.bg, K_RGB2HSB.wz), vec4(rgb.gb, K_RGB2HSB.xy), step(rgb.b, rgb.g));\n    vec4 q = mix(vec4(p.xyw, rgb.r), vec4(rgb.r, p.yzx), step(p.x, rgb.r));\n\n    float d = q.x - min(q.w, q.y);\n    return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + czm_epsilon7)), d / (q.x + czm_epsilon7), q.x);\n}\n\nuniform float czm_gamma;\n\n\n\n\n\n\n\n\n\n\n\n\n\nfloat czm_branchFreeTernary(bool comparison, float a, float b) {\n    float useA = float(comparison);\n    return a * useA + b * (1.0 - useA);\n}\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nvec2 czm_branchFreeTernary(bool comparison, vec2 a, vec2 b) {\n    float useA = float(comparison);\n    return a * useA + b * (1.0 - useA);\n}\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nvec3 czm_branchFreeTernary(bool comparison, vec3 a, vec3 b) {\n    float useA = float(comparison);\n    return a * useA + b * (1.0 - useA);\n}\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nvec4 czm_branchFreeTernary(bool comparison, vec4 a, vec4 b) {\n    float useA = float(comparison);\n    return a * useA + b * (1.0 - useA);\n}\n\nuniform vec3 czm_sunDirectionWC;\nuniform vec3 czm_lightDirectionWC;\nuniform mat4 czm_inverseModelView;\n\n\n\n\n\n\nstruct czm_ray\n{\n    vec3 origin;\n    vec3 direction;\n};\n\n\n\n\n\n\n\nstruct czm_raySegment\n{\n    float start;\n    float stop;\n};\n\n\n\n\n\n\n\nconst czm_raySegment czm_emptyRaySegment = czm_raySegment(-czm_infinity, -czm_infinity);\n\n\n\n\n\n\n\nconst czm_raySegment czm_fullRaySegment = czm_raySegment(0.0, czm_infinity);\n\n#ifdef LOG_DEPTH\nin float v_depthFromNearPlusOne;\n\n#ifdef POLYGON_OFFSET\nuniform vec2 u_polygonOffset;\n#endif\n\n#endif\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nvoid czm_writeLogDepth(float depth)\n{\n#if (defined(LOG_DEPTH) && (__VERSION__ == 300 || defined(GL_EXT_frag_depth)))\n    \n    \n    \n    \n    if (depth <= 0.9999999 || depth > czm_farDepthFromNearPlusOne) {\n        discard;\n    }\n\n#ifdef POLYGON_OFFSET\n    \n    float factor = u_polygonOffset[0];\n    float units = u_polygonOffset[1];\n\n#if (__VERSION__ == 300 || defined(GL_OES_standard_derivatives))\n    \n    if (factor != 0.0) {\n        \n        float x = dFdx(depth);\n        float y = dFdy(depth);\n        float m = sqrt(x * x + y * y);\n\n        \n        depth += m * factor;\n    }\n#endif\n\n#endif\n\n    gl_FragDepth = log2(depth) * czm_oneOverLog2FarDepthFromNearPlusOne;\n\n#ifdef POLYGON_OFFSET\n    \n    gl_FragDepth += czm_epsilon7 * units;\n#endif\n\n#endif\n}\n\n\n\n\n\n\n\n\n\n\nvoid czm_writeLogDepth() {\n#ifdef LOG_DEPTH\n    czm_writeLogDepth(v_depthFromNearPlusOne);\n#endif\n}\n\nuniform float czm_morphTime;\n\n\n\n\n\n\n\n\n\nvec3 czm_applyHSBShift(vec3 rgb, vec3 hsbShift, bool ignoreBlackPixels) {\n    \n    vec3 hsb = czm_RGBToHSB(rgb);\n\n    \n    \n    hsb.x += hsbShift.x; \n    hsb.y = clamp(hsb.y + hsbShift.y, 0.0, 1.0); \n\n    \n    \n    \n    \n    if (ignoreBlackPixels) {\n        hsb.z = hsb.z > czm_epsilon7 ? hsb.z + hsbShift.z : 0.0;\n    } else {\n        hsb.z = hsb.z + hsbShift.z;\n    }\n    hsb.z = clamp(hsb.z, 0.0, 1.0);\n\n    \n    return czm_HSBToRGB(hsb);\n}\n\n\n\n\n\n\n\n\n\n\nvec3 czm_inverseGamma(vec3 color) {\n    return pow(color, vec3(1.0 / czm_gamma));\n}\n\n\n\n\n\n\nvec3 czm_pbrNeutralTonemapping(vec3 color) {\n    const float startCompression = 0.8 - 0.04;\n    const float desaturation = 0.15;\n\n    float x = min(color.r, min(color.g, color.b));\n    float offset = czm_branchFreeTernary(x < 0.08, x - 6.25 * x * x, 0.04);\n    color -= offset;\n\n    float peak = max(color.r, max(color.g, color.b));\n    if (peak < startCompression) return color;\n\n    const float d = 1.0 - startCompression;\n    float newPeak = 1.0 - d * d / (peak + d - startCompression);\n    color *= newPeak / peak;\n\n    float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);\n    return mix(color, newPeak * vec3(1.0, 1.0, 1.0), g);\n}\n\n\n\n\n\n\n\n\n\n\n\n\nvec3 czm_getDynamicAtmosphereLightDirection(vec3 positionWC, float lightEnum) {\n    const float NONE = 0.0;\n    const float SCENE_LIGHT = 1.0;\n    const float SUNLIGHT = 2.0;\n\n    vec3 lightDirection =\n        positionWC * float(lightEnum == NONE) +\n        czm_lightDirectionWC * float(lightEnum == SCENE_LIGHT) +\n        czm_sunDirectionWC * float(lightEnum == SUNLIGHT);\n    return normalize(lightDirection);\n}\n\nuniform vec3 czm_ellipsoidInverseRadii;\n\n\n\n\n\n\nczm_raySegment czm_rayEllipsoidIntersectionInterval(czm_ray ray, vec3 ellipsoid_center, vec3 ellipsoid_inverseRadii)\n{\n   \n    vec3 q = ellipsoid_inverseRadii * (czm_inverseModelView * vec4(ray.origin, 1.0)).xyz;\n    vec3 w = ellipsoid_inverseRadii * (czm_inverseModelView * vec4(ray.direction, 0.0)).xyz;\n\n    q = q - ellipsoid_inverseRadii * (czm_inverseModelView * vec4(ellipsoid_center, 1.0)).xyz;\n\n    float q2 = dot(q, q);\n    float qw = dot(q, w);\n\n    if (q2 > 1.0) \n    {\n        if (qw >= 0.0) \n        {\n            return czm_emptyRaySegment;\n        }\n        else \n        {\n            float qw2 = qw * qw;\n            float difference = q2 - 1.0; \n            float w2 = dot(w, w);\n            float product = w2 * difference;\n\n            if (qw2 < product) \n            {\n                return czm_emptyRaySegment;\n            }\n            else if (qw2 > product) \n            {\n                float discriminant = qw * qw - product;\n                float temp = -qw + sqrt(discriminant); \n                float root0 = temp / w2;\n                float root1 = difference / temp;\n                if (root0 < root1)\n                {\n                    czm_raySegment i = czm_raySegment(root0, root1);\n                    return i;\n                }\n                else\n                {\n                    czm_raySegment i = czm_raySegment(root1, root0);\n                    return i;\n                }\n            }\n            else \n            {\n                float root = sqrt(difference / w2);\n                czm_raySegment i = czm_raySegment(root, root);\n                return i;\n            }\n        }\n    }\n    else if (q2 < 1.0) \n    {\n        float difference = q2 - 1.0; \n        float w2 = dot(w, w);\n        float product = w2 * difference; \n        float discriminant = qw * qw - product;\n        float temp = -qw + sqrt(discriminant); \n        czm_raySegment i = czm_raySegment(0.0, temp / w2);\n        return i;\n    }\n    else \n    {\n        if (qw < 0.0) \n        {\n            float w2 = dot(w, w);\n            czm_raySegment i = czm_raySegment(0.0, -qw / w2);\n            return i;\n        }\n        else \n        {\n            return czm_emptyRaySegment;\n        }\n    }\n}\n\nuniform float czm_eyeHeight;\nuniform vec3 czm_ellipsoidRadii;\nuniform vec3 czm_viewerPositionWC;\n\n\n\n\n\n\nfloat czm_approximateTanh(float x) {\n    float x2 = x * x;\n    return max(-1.0, min(1.0, x * (27.0 + x2) / (27.0 + 9.0 * x2)));\n}\n\n\n\n\n\n\n\n\n\n\n\n\nczm_raySegment czm_raySphereIntersectionInterval(czm_ray ray, vec3 center, float radius)\n{\n    vec3 o = ray.origin;\n    vec3 d = ray.direction;\n\n    vec3 oc = o - center;\n\n    float a = dot(d, d);\n    float b = 2.0 * dot(d, oc);\n    float c = dot(oc, oc) - (radius * radius);\n\n    float det = (b * b) - (4.0 * a * c);\n\n    if (det < 0.0) {\n        return czm_emptyRaySegment;\n    }\n\n    float sqrtDet = sqrt(det);\n\n    float t0 = (-b - sqrtDet) / (2.0 * a);\n    float t1 = (-b + sqrtDet) / (2.0 * a);\n\n    czm_raySegment result = czm_raySegment(t0, t1);\n    return result;\n}\n\n\n\n#line 0\nuniform vec3 u_radiiAndDynamicAtmosphereColor;\n\nuniform float u_atmosphereLightIntensity;\nuniform float u_atmosphereRayleighScaleHeight;\nuniform float u_atmosphereMieScaleHeight;\nuniform float u_atmosphereMieAnisotropy;\nuniform vec3 u_atmosphereRayleighCoefficient;\nuniform vec3 u_atmosphereMieCoefficient;\n\nconst float ATMOSPHERE_THICKNESS = 111e3; \nconst int PRIMARY_STEPS_MAX = 16; \nconst int LIGHT_STEPS_MAX = 4; \n\n\n\n\n\n\n\n\n\n\n\n\n\nvoid computeScattering(\n    czm_ray primaryRay,\n    float primaryRayLength,\n    vec3 lightDirection,\n    float atmosphereInnerRadius,\n    out vec3 rayleighColor,\n    out vec3 mieColor,\n    out float opacity\n) {\n\n    \n    rayleighColor = vec3(0.0);\n    mieColor = vec3(0.0);\n    opacity = 0.0;\n\n    float atmosphereOuterRadius = atmosphereInnerRadius + ATMOSPHERE_THICKNESS;\n\n    vec3 origin = vec3(0.0);\n\n    \n    czm_raySegment primaryRayAtmosphereIntersect = czm_raySphereIntersectionInterval(primaryRay, origin, atmosphereOuterRadius);\n\n    \n    if (primaryRayAtmosphereIntersect == czm_emptyRaySegment) {\n        return;\n    }\n\n    \n    \n    \n    \n    float x = 1e-7 * primaryRayAtmosphereIntersect.stop / length(primaryRayLength);\n    \n    \n    float w_stop_gt_lprl = 0.5 * (1.0 + czm_approximateTanh(x));\n\n    \n    float start_0 = primaryRayAtmosphereIntersect.start;\n    primaryRayAtmosphereIntersect.start = max(primaryRayAtmosphereIntersect.start, 0.0);\n    \n    primaryRayAtmosphereIntersect.stop = min(primaryRayAtmosphereIntersect.stop, length(primaryRayLength));\n\n    \n    \n    \n    float x_o_a = start_0 - ATMOSPHERE_THICKNESS; \n    float w_inside_atmosphere = 1.0 - 0.5 * (1.0 + czm_approximateTanh(x_o_a));\n    int PRIMARY_STEPS = PRIMARY_STEPS_MAX - int(w_inside_atmosphere * 12.0); \n    int LIGHT_STEPS = LIGHT_STEPS_MAX - int(w_inside_atmosphere * 2.0); \n\n    \n    float rayPositionLength = primaryRayAtmosphereIntersect.start;\n    \n    \n    float totalRayLength = primaryRayAtmosphereIntersect.stop - rayPositionLength;\n    float rayStepLengthIncrease = w_inside_atmosphere * ((1.0 - w_stop_gt_lprl) * totalRayLength / (float(PRIMARY_STEPS * (PRIMARY_STEPS + 1)) / 2.0));\n    float rayStepLength = max(1.0 - w_inside_atmosphere, w_stop_gt_lprl) * totalRayLength / max(7.0 * w_inside_atmosphere, float(PRIMARY_STEPS));\n\n    vec3 rayleighAccumulation = vec3(0.0);\n    vec3 mieAccumulation = vec3(0.0);\n    vec2 opticalDepth = vec2(0.0);\n    vec2 heightScale = vec2(u_atmosphereRayleighScaleHeight, u_atmosphereMieScaleHeight);\n\n    \n    for (int i = 0; i < PRIMARY_STEPS_MAX; ++i) {\n\n        \n        \n        if (i >= PRIMARY_STEPS) {\n            break;\n        }\n\n        \n        vec3 samplePosition = primaryRay.origin + primaryRay.direction * (rayPositionLength + rayStepLength);\n\n        \n        float sampleHeight = length(samplePosition) - atmosphereInnerRadius;\n\n        \n        vec2 sampleDensity = exp(-sampleHeight / heightScale) * rayStepLength;\n        opticalDepth += sampleDensity;\n\n        \n        czm_ray lightRay = czm_ray(samplePosition, lightDirection);\n        czm_raySegment lightRayAtmosphereIntersect = czm_raySphereIntersectionInterval(lightRay, origin, atmosphereOuterRadius);\n\n        float lightStepLength = lightRayAtmosphereIntersect.stop / float(LIGHT_STEPS);\n        float lightPositionLength = 0.0;\n\n        vec2 lightOpticalDepth = vec2(0.0);\n\n        \n        for (int j = 0; j < LIGHT_STEPS_MAX; ++j) {\n\n            \n            \n            if (j >= LIGHT_STEPS) {\n                break;\n            }\n\n            \n            vec3 lightPosition = samplePosition + lightDirection * (lightPositionLength + lightStepLength * 0.5);\n\n            \n            float lightHeight = length(lightPosition) - atmosphereInnerRadius;\n\n            \n            lightOpticalDepth += exp(-lightHeight / heightScale) * lightStepLength;\n\n            \n            lightPositionLength += lightStepLength;\n        }\n\n        \n        vec3 attenuation = exp(-((u_atmosphereMieCoefficient * (opticalDepth.y + lightOpticalDepth.y)) + (u_atmosphereRayleighCoefficient * (opticalDepth.x + lightOpticalDepth.x))));\n\n        \n        rayleighAccumulation += sampleDensity.x * attenuation;\n        mieAccumulation += sampleDensity.y * attenuation;\n\n        \n        rayPositionLength += (rayStepLength += rayStepLengthIncrease);\n    }\n\n    \n    rayleighColor = u_atmosphereRayleighCoefficient * rayleighAccumulation;\n    mieColor = u_atmosphereMieCoefficient * mieAccumulation;\n\n    \n    opacity = length(exp(-((u_atmosphereMieCoefficient * opticalDepth.y) + (u_atmosphereRayleighCoefficient * opticalDepth.x))));\n}\n\nvec4 computeAtmosphereColor(\n    vec3 positionWC,\n    vec3 lightDirection,\n    vec3 rayleighColor,\n    vec3 mieColor,\n    float opacity\n) {\n    \n    vec3 cameraToPositionWC = positionWC - czm_viewerPositionWC;\n    vec3 cameraToPositionWCDirection = normalize(cameraToPositionWC);\n\n    float cosAngle = dot(cameraToPositionWCDirection, lightDirection);\n    float cosAngleSq = cosAngle * cosAngle;\n\n    float G = u_atmosphereMieAnisotropy;\n    float GSq = G * G;\n\n    \n    float rayleighPhase = 3.0 / (50.2654824574) * (1.0 + cosAngleSq);\n    \n    float miePhase = 3.0 / (25.1327412287) * ((1.0 - GSq) * (cosAngleSq + 1.0)) / (pow(1.0 + GSq - 2.0 * cosAngle * G, 1.5) * (2.0 + GSq));\n\n    \n    vec3 rayleigh = rayleighPhase * rayleighColor;\n    vec3 mie = miePhase * mieColor;\n\n    vec3 color = (rayleigh + mie) * u_atmosphereLightIntensity;\n\n    return vec4(color, opacity);\n}\n\n#line 0\nfloat interpolateByDistance(vec4 nearFarScalar, float distance)\n{\n    float startDistance = nearFarScalar.x;\n    float startValue = nearFarScalar.y;\n    float endDistance = nearFarScalar.z;\n    float endValue = nearFarScalar.w;\n    float t = clamp((distance - startDistance) / (endDistance - startDistance), 0.0, 1.0);\n    return mix(startValue, endValue, t);\n}\n\nvoid computeAtmosphereScattering(vec3 positionWC, vec3 lightDirection, out vec3 rayleighColor, out vec3 mieColor, out float opacity, out float underTranslucentGlobe)\n{\n    float ellipsoidRadiiDifference = czm_ellipsoidRadii.x - czm_ellipsoidRadii.z;\n\n    \n    float distanceAdjustMin = czm_ellipsoidRadii.x / 4.0;\n    float distanceAdjustMax = czm_ellipsoidRadii.x;\n    float distanceAdjustModifier = ellipsoidRadiiDifference / 2.0;\n    float distanceAdjust = distanceAdjustModifier * clamp((czm_eyeHeight - distanceAdjustMin) / (distanceAdjustMax - distanceAdjustMin), 0.0, 1.0);\n\n    \n    \n    float radiusAdjust = (ellipsoidRadiiDifference / 4.0) + distanceAdjust;\n    float atmosphereInnerRadius = (length(czm_viewerPositionWC) - czm_eyeHeight) - radiusAdjust;\n\n    \n    vec3 cameraToPositionWC = positionWC - czm_viewerPositionWC;\n    vec3 cameraToPositionWCDirection = normalize(cameraToPositionWC);\n    czm_ray primaryRay = czm_ray(czm_viewerPositionWC, cameraToPositionWCDirection);\n\n    underTranslucentGlobe = 0.0;\n\n    \n    #if defined(GLOBE_TRANSLUCENT)\n\n        \n        czm_raySegment primaryRayEarthIntersect = czm_raySphereIntersectionInterval(primaryRay, vec3(0.0), atmosphereInnerRadius + radiusAdjust);\n        if (primaryRayEarthIntersect.start > 0.0 && primaryRayEarthIntersect.stop > 0.0) {\n\n            \n            vec3 direction = normalize(positionWC);\n            czm_ray ellipsoidRay = czm_ray(positionWC, -direction);\n            czm_raySegment ellipsoidIntersection = czm_rayEllipsoidIntersectionInterval(ellipsoidRay, vec3(0.0), czm_ellipsoidInverseRadii);\n            vec3 onEarth = positionWC - (direction * ellipsoidIntersection.start);\n\n            \n            float angle = dot(normalize(czm_viewerPositionWC), normalize(onEarth));\n\n            \n            opacity = interpolateByDistance(vec4(0.0, 1.0, czm_ellipsoidRadii.x, 0.0), length(czm_viewerPositionWC - onEarth));\n            vec3 horizonColor = vec3(0.1, 0.2, 0.3);\n            vec3 nearColor = vec3(0.0);\n\n            rayleighColor = mix(nearColor, horizonColor, exp(-angle) * opacity);\n\n            \n            underTranslucentGlobe = 1.0;\n            return;\n        }\n    #endif\n\n    computeScattering(\n        primaryRay,\n        length(cameraToPositionWC),\n        lightDirection,\n        atmosphereInnerRadius,\n        rayleighColor,\n        mieColor,\n        opacity\n    );\n\n    \n    \n    float cameraHeight = czm_eyeHeight + atmosphereInnerRadius;\n    float atmosphereOuterRadius = atmosphereInnerRadius + ATMOSPHERE_THICKNESS;\n    opacity = clamp((atmosphereOuterRadius - cameraHeight) / (atmosphereOuterRadius - atmosphereInnerRadius), 0.0, 1.0);\n\n    \n    float nightAlpha = (u_radiiAndDynamicAtmosphereColor.z != 0.0) ? clamp(dot(normalize(positionWC), lightDirection), 0.0, 1.0) : 1.0;\n    opacity *= pow(nightAlpha, 0.5);\n}\n\n#line 0\nin vec3 v_outerPositionWC;\n\nuniform vec3 u_hsbShift;\n\n#ifndef PER_FRAGMENT_ATMOSPHERE\nin vec3 v_mieColor;\nin vec3 v_rayleighColor;\nin float v_opacity;\nin float v_translucent;\n#endif\n\nvoid czm_log_depth_main()\n{\n    float lightEnum = u_radiiAndDynamicAtmosphereColor.z;\n    vec3 lightDirection = czm_getDynamicAtmosphereLightDirection(v_outerPositionWC, lightEnum);\n\n    vec3 mieColor;\n    vec3 rayleighColor;\n    float opacity;\n    float translucent;\n\n    #ifdef PER_FRAGMENT_ATMOSPHERE\n        computeAtmosphereScattering(\n            v_outerPositionWC,\n            lightDirection,\n            rayleighColor,\n            mieColor,\n            opacity,\n            translucent\n        );\n    #else\n        mieColor = v_mieColor;\n        rayleighColor = v_rayleighColor;\n        opacity = v_opacity;\n        translucent = v_translucent;\n    #endif\n\n    vec4 color = computeAtmosphereColor(v_outerPositionWC, lightDirection, rayleighColor, mieColor, opacity);\n\n    #ifndef HDR\n        color.rgb = czm_pbrNeutralTonemapping(color.rgb);\n        color.rgb = czm_inverseGamma(color.rgb);\n    #endif\n\n    #ifdef COLOR_CORRECT\n        const bool ignoreBlackPixels = true;\n        color.rgb = czm_applyHSBShift(color.rgb, u_hsbShift, ignoreBlackPixels);\n    #endif\n\n    \n    \n    \n    \n    if (translucent == 0.0) {\n        color.a = mix(color.b, 1.0, color.a) * smoothstep(0.0, 1.0, czm_morphTime);\n    }\n\n    out_FragColor = color;\n}\n\n#line 0\n\nvoid main()\n{\n    czm_log_depth_main();\n    czm_writeLogDepth();\n}\n",
+            "[Render] The globe stopped drawing: [object rR]"
+          ],
+          "_pageErrors": [],
+          "_failedLocal": [],
+          "_topResources": [
+            {
+              "url": "/assets/egm96-universal.esm-BXEBXr2D.js",
+              "type": "Script",
+              "bytes": 1758591,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/index-78RdForc.js",
+              "type": "Script",
+              "bytes": 1559968,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Cesium.js",
+              "type": "Script",
+              "bytes": 1494942,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/cities-CoLsUWVv.json",
+              "type": "Fetch",
+              "bytes": 641259,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/gevRealtime-ct1h0pWZ.js",
+              "type": "Script",
+              "bytes": 156506,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/ContextView-CvVexxfU.js",
+              "type": "Script",
+              "bytes": 134645,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/application-7s_AYQCM.js",
+              "type": "Script",
+              "bytes": 134372,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Assets/approximateTerrainHeights.json",
+              "type": "XHR",
+              "bytes": 97939,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/style-Y_8QXZdR.css",
+              "type": "Stylesheet",
+              "bytes": 91775,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/bright_stars-DPiDMsa5.json",
+              "type": "Fetch",
+              "bytes": 89747,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "scenario": "desktop_4g",
+          "ttfb_ms": 1.3,
+          "fcp_ms": 208,
+          "dom_interactive_ms": 79.7,
+          "dom_content_loaded_ms": 2961.1,
+          "load_event_ms": 3110,
+          "first_canvas_ms": 2994.8,
+          "cover_hidden_ms": 5927.8,
+          "tbt_ms": 1604,
+          "long_task_count": 12,
+          "max_long_task_ms": 470,
+          "render_blocking_count": 1,
+          "transfer_kb_total": 4289.8,
+          "transfer_kb_js": 2185,
+          "transfer_kb_cesium": 1614.9,
+          "transfer_kb_css": 105.7,
+          "transfer_kb_font": 0,
+          "request_count": 83,
+          "local_request_count": 68,
+          "cache_hit_count": 0,
+          "compressed_local_count": 41,
+          "js_heap_used_mb": 44.18,
+          "dom_node_count": 2902,
+          "orbit_frame_p50_ms": 0,
+          "orbit_frame_p95_ms": 0,
+          "orbit_frame_p99_ms": 0,
+          "orbit_fps": 0,
+          "orbit_jank_count": 0,
+          "idle_gpu_fps": 0,
+          "console_errors": 0,
+          "page_errors": 0,
+          "failed_local_requests": 0,
+          "canvas_non_blank": 1,
+          "canvas_std_lum": 24.74,
+          "canvas_color_buckets": 253,
+          "hud_mounted_views": 10,
+          "hud_interactive_ok": 1,
+          "cover_dismissed": 1,
+          "_consoleErrors": [],
+          "_pageErrors": [],
+          "_failedLocal": [],
+          "_topResources": [
+            {
+              "url": "/assets/index-78RdForc.js",
+              "type": "Script",
+              "bytes": 1559968,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Cesium.js",
+              "type": "Script",
+              "bytes": 1494942,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/gevRealtime-ct1h0pWZ.js",
+              "type": "Script",
+              "bytes": 156506,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/ContextView-CvVexxfU.js",
+              "type": "Script",
+              "bytes": 134645,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/application-7s_AYQCM.js",
+              "type": "Script",
+              "bytes": 134372,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Assets/approximateTerrainHeights.json",
+              "type": "XHR",
+              "bytes": 97939,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/style-Y_8QXZdR.css",
+              "type": "Stylesheet",
+              "bytes": 91775,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/bright_stars-DPiDMsa5.json",
+              "type": "Fetch",
+              "bytes": 89747,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/vue-vendor-Dz0DQhLc.js",
+              "type": "Script",
+              "bytes": 43270,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/controller-CPnDBSBn.js",
+              "type": "Script",
+              "bytes": 36258,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "scenario": "mobile_4g",
+          "ttfb_ms": 1.3,
+          "fcp_ms": 360,
+          "dom_interactive_ms": 126.7,
+          "dom_content_loaded_ms": 6620.9,
+          "load_event_ms": 7057.1,
+          "first_canvas_ms": 6684.3,
+          "cover_hidden_ms": 10688.3,
+          "tbt_ms": 2918,
+          "long_task_count": 15,
+          "max_long_task_ms": 994,
+          "render_blocking_count": 1,
+          "transfer_kb_total": 4289.4,
+          "transfer_kb_js": 2185,
+          "transfer_kb_cesium": 1614.9,
+          "transfer_kb_css": 105.7,
+          "transfer_kb_font": 0,
+          "request_count": 82,
+          "local_request_count": 67,
+          "cache_hit_count": 0,
+          "compressed_local_count": 41,
+          "js_heap_used_mb": 37.63,
+          "dom_node_count": 2871,
+          "orbit_frame_p50_ms": 0,
+          "orbit_frame_p95_ms": 0,
+          "orbit_frame_p99_ms": 0,
+          "orbit_fps": 0,
+          "orbit_jank_count": 0,
+          "idle_gpu_fps": 0,
+          "console_errors": 0,
+          "page_errors": 0,
+          "failed_local_requests": 0,
+          "canvas_non_blank": 1,
+          "canvas_std_lum": 24.58,
+          "canvas_color_buckets": 180,
+          "hud_mounted_views": 10,
+          "hud_interactive_ok": 1,
+          "cover_dismissed": 1,
+          "_consoleErrors": [],
+          "_pageErrors": [],
+          "_failedLocal": [],
+          "_topResources": [
+            {
+              "url": "/assets/index-78RdForc.js",
+              "type": "Script",
+              "bytes": 1559968,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Cesium.js",
+              "type": "Script",
+              "bytes": 1494942,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/gevRealtime-ct1h0pWZ.js",
+              "type": "Script",
+              "bytes": 156506,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/ContextView-CvVexxfU.js",
+              "type": "Script",
+              "bytes": 134645,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/application-7s_AYQCM.js",
+              "type": "Script",
+              "bytes": 134372,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Assets/approximateTerrainHeights.json",
+              "type": "XHR",
+              "bytes": 97939,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/style-Y_8QXZdR.css",
+              "type": "Stylesheet",
+              "bytes": 91775,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/bright_stars-DPiDMsa5.json",
+              "type": "Fetch",
+              "bytes": 89747,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/vue-vendor-Dz0DQhLc.js",
+              "type": "Script",
+              "bytes": 43270,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/controller-CPnDBSBn.js",
+              "type": "Script",
+              "bytes": 36258,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "scenario": "desktop_warm",
+          "ttfb_ms": 1.7,
+          "fcp_ms": 232,
+          "dom_interactive_ms": 84.2,
+          "dom_content_loaded_ms": 299.4,
+          "load_event_ms": 407.3,
+          "first_canvas_ms": 306.5,
+          "cover_hidden_ms": 2900.6,
+          "tbt_ms": 431,
+          "long_task_count": 10,
+          "max_long_task_ms": 191,
+          "render_blocking_count": 1,
+          "transfer_kb_total": 203,
+          "transfer_kb_js": 0,
+          "transfer_kb_cesium": 0,
+          "transfer_kb_css": 0,
+          "transfer_kb_font": 0,
+          "request_count": 82,
+          "local_request_count": 68,
+          "cache_hit_count": 3,
+          "compressed_local_count": 41,
+          "js_heap_used_mb": 53.24,
+          "dom_node_count": 2903,
+          "orbit_frame_p50_ms": 0,
+          "orbit_frame_p95_ms": 0,
+          "orbit_frame_p99_ms": 0,
+          "orbit_fps": 0,
+          "orbit_jank_count": 0,
+          "idle_gpu_fps": 0,
+          "console_errors": 0,
+          "page_errors": 0,
+          "failed_local_requests": 0,
+          "canvas_non_blank": 1,
+          "canvas_std_lum": 26.18,
+          "canvas_color_buckets": 255,
+          "hud_mounted_views": 10,
+          "hud_interactive_ok": 1,
+          "cover_dismissed": 1,
+          "_consoleErrors": [],
+          "_pageErrors": [],
+          "_failedLocal": [],
+          "_topResources": [
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/1/0/1",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/23/0/0",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/1/1/1",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/1/0/0",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/1/1/0",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/0/0/0",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "/api/library/catalog",
+              "type": "Fetch",
+              "bytes": 6533,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "no-store"
+            },
+            {
+              "url": "/?seed=20261216",
+              "type": "Document",
+              "bytes": 3492,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "no-cache"
+            },
+            {
+              "url": "/logo.svg",
+              "type": "Image",
+              "bytes": 981,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": ""
+            },
+            {
+              "url": "/logo.svg",
+              "type": "Fetch",
+              "bytes": 981,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": ""
+            }
+          ]
+        }
+      ]
+    },
+    "run2": {
+      "ok": true,
+      "seed": 20261216,
+      "composite_ms": 3920.81,
+      "scenarios": [
+        {
+          "scenario": "desktop_local",
+          "ttfb_ms": 1.8,
+          "fcp_ms": 2628,
+          "dom_interactive_ms": 35.3,
+          "dom_content_loaded_ms": 1036.2,
+          "load_event_ms": 1097.1,
+          "first_canvas_ms": 1998.6,
+          "cover_hidden_ms": 4477.2,
+          "tbt_ms": 1868,
+          "long_task_count": 10,
+          "max_long_task_ms": 871,
+          "render_blocking_count": 1,
+          "transfer_kb_total": 6445.2,
+          "transfer_kb_js": 3902.4,
+          "transfer_kb_cesium": 1614.9,
+          "transfer_kb_css": 105.7,
+          "transfer_kb_font": 0,
+          "request_count": 76,
+          "local_request_count": 70,
+          "cache_hit_count": 0,
+          "compressed_local_count": 43,
+          "js_heap_used_mb": 40.12,
+          "dom_node_count": 2909,
+          "orbit_frame_p50_ms": 16.7,
+          "orbit_frame_p95_ms": 16.8,
+          "orbit_frame_p99_ms": 16.8,
+          "orbit_fps": 59.4,
+          "orbit_jank_count": 0,
+          "idle_gpu_fps": 0,
+          "console_errors": 3,
+          "page_errors": 0,
+          "failed_local_requests": 0,
+          "canvas_non_blank": 1,
+          "canvas_std_lum": 71.58,
+          "canvas_color_buckets": 117,
+          "hud_mounted_views": 10,
+          "hud_interactive_ok": 1,
+          "cover_dismissed": 1,
+          "_consoleErrors": [
+            "[Cesium WebGL] Fragment shader compile log: ",
+            "[Cesium WebGL]  Fragment shader source:\n#version 300 es\n\n#ifdef GL_FRAGMENT_PRECISION_HIGH\n    precision highp float;\n    precision highp int;\n#else\n    precision mediump float;\n    precision mediump int;\n    #define highp mediump\n#endif\nprecision highp sampler3D;\n\n#define COLOR_CORRECT\n#define LOG_DEPTH\n#define OES_texture_float_linear\n\n#define OES_texture_float\n\n\n#line 0\nlayout(location = 0) out vec4 out_FragColor;\n\n\n\n\n\n\n\nconst float czm_epsilon7 = 0.0000001;\n\n\n\n\n\n\n\nconst float czm_infinity = 5906376272000.0;  \n\nuniform float czm_oneOverLog2FarDepthFromNearPlusOne;\nuniform float czm_farDepthFromNearPlusOne;\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nconst vec4 K_HSB2RGB = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);\n\nvec3 czm_HSBToRGB(vec3 hsb)\n{\n    vec3 p = abs(fract(hsb.xxx + K_HSB2RGB.xyz) * 6.0 - K_HSB2RGB.www);\n    return hsb.z * mix(K_HSB2RGB.xxx, clamp(p - K_HSB2RGB.xxx, 0.0, 1.0), hsb.y);\n}\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nconst vec4 K_RGB2HSB = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);\n\nvec3 czm_RGBToHSB(vec3 rgb)\n{\n    vec4 p = mix(vec4(rgb.bg, K_RGB2HSB.wz), vec4(rgb.gb, K_RGB2HSB.xy), step(rgb.b, rgb.g));\n    vec4 q = mix(vec4(p.xyw, rgb.r), vec4(rgb.r, p.yzx), step(p.x, rgb.r));\n\n    float d = q.x - min(q.w, q.y);\n    return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + czm_epsilon7)), d / (q.x + czm_epsilon7), q.x);\n}\n\nuniform float czm_gamma;\n\n\n\n\n\n\n\n\n\n\n\n\n\nfloat czm_branchFreeTernary(bool comparison, float a, float b) {\n    float useA = float(comparison);\n    return a * useA + b * (1.0 - useA);\n}\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nvec2 czm_branchFreeTernary(bool comparison, vec2 a, vec2 b) {\n    float useA = float(comparison);\n    return a * useA + b * (1.0 - useA);\n}\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nvec3 czm_branchFreeTernary(bool comparison, vec3 a, vec3 b) {\n    float useA = float(comparison);\n    return a * useA + b * (1.0 - useA);\n}\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nvec4 czm_branchFreeTernary(bool comparison, vec4 a, vec4 b) {\n    float useA = float(comparison);\n    return a * useA + b * (1.0 - useA);\n}\n\nuniform vec3 czm_sunDirectionWC;\nuniform vec3 czm_lightDirectionWC;\nuniform mat4 czm_inverseModelView;\n\n\n\n\n\n\nstruct czm_ray\n{\n    vec3 origin;\n    vec3 direction;\n};\n\n\n\n\n\n\n\nstruct czm_raySegment\n{\n    float start;\n    float stop;\n};\n\n\n\n\n\n\n\nconst czm_raySegment czm_emptyRaySegment = czm_raySegment(-czm_infinity, -czm_infinity);\n\n\n\n\n\n\n\nconst czm_raySegment czm_fullRaySegment = czm_raySegment(0.0, czm_infinity);\n\n#ifdef LOG_DEPTH\nin float v_depthFromNearPlusOne;\n\n#ifdef POLYGON_OFFSET\nuniform vec2 u_polygonOffset;\n#endif\n\n#endif\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nvoid czm_writeLogDepth(float depth)\n{\n#if (defined(LOG_DEPTH) && (__VERSION__ == 300 || defined(GL_EXT_frag_depth)))\n    \n    \n    \n    \n    if (depth <= 0.9999999 || depth > czm_farDepthFromNearPlusOne) {\n        discard;\n    }\n\n#ifdef POLYGON_OFFSET\n    \n    float factor = u_polygonOffset[0];\n    float units = u_polygonOffset[1];\n\n#if (__VERSION__ == 300 || defined(GL_OES_standard_derivatives))\n    \n    if (factor != 0.0) {\n        \n        float x = dFdx(depth);\n        float y = dFdy(depth);\n        float m = sqrt(x * x + y * y);\n\n        \n        depth += m * factor;\n    }\n#endif\n\n#endif\n\n    gl_FragDepth = log2(depth) * czm_oneOverLog2FarDepthFromNearPlusOne;\n\n#ifdef POLYGON_OFFSET\n    \n    gl_FragDepth += czm_epsilon7 * units;\n#endif\n\n#endif\n}\n\n\n\n\n\n\n\n\n\n\nvoid czm_writeLogDepth() {\n#ifdef LOG_DEPTH\n    czm_writeLogDepth(v_depthFromNearPlusOne);\n#endif\n}\n\nuniform float czm_morphTime;\n\n\n\n\n\n\n\n\n\nvec3 czm_applyHSBShift(vec3 rgb, vec3 hsbShift, bool ignoreBlackPixels) {\n    \n    vec3 hsb = czm_RGBToHSB(rgb);\n\n    \n    \n    hsb.x += hsbShift.x; \n    hsb.y = clamp(hsb.y + hsbShift.y, 0.0, 1.0); \n\n    \n    \n    \n    \n    if (ignoreBlackPixels) {\n        hsb.z = hsb.z > czm_epsilon7 ? hsb.z + hsbShift.z : 0.0;\n    } else {\n        hsb.z = hsb.z + hsbShift.z;\n    }\n    hsb.z = clamp(hsb.z, 0.0, 1.0);\n\n    \n    return czm_HSBToRGB(hsb);\n}\n\n\n\n\n\n\n\n\n\n\nvec3 czm_inverseGamma(vec3 color) {\n    return pow(color, vec3(1.0 / czm_gamma));\n}\n\n\n\n\n\n\nvec3 czm_pbrNeutralTonemapping(vec3 color) {\n    const float startCompression = 0.8 - 0.04;\n    const float desaturation = 0.15;\n\n    float x = min(color.r, min(color.g, color.b));\n    float offset = czm_branchFreeTernary(x < 0.08, x - 6.25 * x * x, 0.04);\n    color -= offset;\n\n    float peak = max(color.r, max(color.g, color.b));\n    if (peak < startCompression) return color;\n\n    const float d = 1.0 - startCompression;\n    float newPeak = 1.0 - d * d / (peak + d - startCompression);\n    color *= newPeak / peak;\n\n    float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);\n    return mix(color, newPeak * vec3(1.0, 1.0, 1.0), g);\n}\n\n\n\n\n\n\n\n\n\n\n\n\nvec3 czm_getDynamicAtmosphereLightDirection(vec3 positionWC, float lightEnum) {\n    const float NONE = 0.0;\n    const float SCENE_LIGHT = 1.0;\n    const float SUNLIGHT = 2.0;\n\n    vec3 lightDirection =\n        positionWC * float(lightEnum == NONE) +\n        czm_lightDirectionWC * float(lightEnum == SCENE_LIGHT) +\n        czm_sunDirectionWC * float(lightEnum == SUNLIGHT);\n    return normalize(lightDirection);\n}\n\nuniform vec3 czm_ellipsoidInverseRadii;\n\n\n\n\n\n\nczm_raySegment czm_rayEllipsoidIntersectionInterval(czm_ray ray, vec3 ellipsoid_center, vec3 ellipsoid_inverseRadii)\n{\n   \n    vec3 q = ellipsoid_inverseRadii * (czm_inverseModelView * vec4(ray.origin, 1.0)).xyz;\n    vec3 w = ellipsoid_inverseRadii * (czm_inverseModelView * vec4(ray.direction, 0.0)).xyz;\n\n    q = q - ellipsoid_inverseRadii * (czm_inverseModelView * vec4(ellipsoid_center, 1.0)).xyz;\n\n    float q2 = dot(q, q);\n    float qw = dot(q, w);\n\n    if (q2 > 1.0) \n    {\n        if (qw >= 0.0) \n        {\n            return czm_emptyRaySegment;\n        }\n        else \n        {\n            float qw2 = qw * qw;\n            float difference = q2 - 1.0; \n            float w2 = dot(w, w);\n            float product = w2 * difference;\n\n            if (qw2 < product) \n            {\n                return czm_emptyRaySegment;\n            }\n            else if (qw2 > product) \n            {\n                float discriminant = qw * qw - product;\n                float temp = -qw + sqrt(discriminant); \n                float root0 = temp / w2;\n                float root1 = difference / temp;\n                if (root0 < root1)\n                {\n                    czm_raySegment i = czm_raySegment(root0, root1);\n                    return i;\n                }\n                else\n                {\n                    czm_raySegment i = czm_raySegment(root1, root0);\n                    return i;\n                }\n            }\n            else \n            {\n                float root = sqrt(difference / w2);\n                czm_raySegment i = czm_raySegment(root, root);\n                return i;\n            }\n        }\n    }\n    else if (q2 < 1.0) \n    {\n        float difference = q2 - 1.0; \n        float w2 = dot(w, w);\n        float product = w2 * difference; \n        float discriminant = qw * qw - product;\n        float temp = -qw + sqrt(discriminant); \n        czm_raySegment i = czm_raySegment(0.0, temp / w2);\n        return i;\n    }\n    else \n    {\n        if (qw < 0.0) \n        {\n            float w2 = dot(w, w);\n            czm_raySegment i = czm_raySegment(0.0, -qw / w2);\n            return i;\n        }\n        else \n        {\n            return czm_emptyRaySegment;\n        }\n    }\n}\n\nuniform float czm_eyeHeight;\nuniform vec3 czm_ellipsoidRadii;\nuniform vec3 czm_viewerPositionWC;\n\n\n\n\n\n\nfloat czm_approximateTanh(float x) {\n    float x2 = x * x;\n    return max(-1.0, min(1.0, x * (27.0 + x2) / (27.0 + 9.0 * x2)));\n}\n\n\n\n\n\n\n\n\n\n\n\n\nczm_raySegment czm_raySphereIntersectionInterval(czm_ray ray, vec3 center, float radius)\n{\n    vec3 o = ray.origin;\n    vec3 d = ray.direction;\n\n    vec3 oc = o - center;\n\n    float a = dot(d, d);\n    float b = 2.0 * dot(d, oc);\n    float c = dot(oc, oc) - (radius * radius);\n\n    float det = (b * b) - (4.0 * a * c);\n\n    if (det < 0.0) {\n        return czm_emptyRaySegment;\n    }\n\n    float sqrtDet = sqrt(det);\n\n    float t0 = (-b - sqrtDet) / (2.0 * a);\n    float t1 = (-b + sqrtDet) / (2.0 * a);\n\n    czm_raySegment result = czm_raySegment(t0, t1);\n    return result;\n}\n\n\n\n#line 0\nuniform vec3 u_radiiAndDynamicAtmosphereColor;\n\nuniform float u_atmosphereLightIntensity;\nuniform float u_atmosphereRayleighScaleHeight;\nuniform float u_atmosphereMieScaleHeight;\nuniform float u_atmosphereMieAnisotropy;\nuniform vec3 u_atmosphereRayleighCoefficient;\nuniform vec3 u_atmosphereMieCoefficient;\n\nconst float ATMOSPHERE_THICKNESS = 111e3; \nconst int PRIMARY_STEPS_MAX = 16; \nconst int LIGHT_STEPS_MAX = 4; \n\n\n\n\n\n\n\n\n\n\n\n\n\nvoid computeScattering(\n    czm_ray primaryRay,\n    float primaryRayLength,\n    vec3 lightDirection,\n    float atmosphereInnerRadius,\n    out vec3 rayleighColor,\n    out vec3 mieColor,\n    out float opacity\n) {\n\n    \n    rayleighColor = vec3(0.0);\n    mieColor = vec3(0.0);\n    opacity = 0.0;\n\n    float atmosphereOuterRadius = atmosphereInnerRadius + ATMOSPHERE_THICKNESS;\n\n    vec3 origin = vec3(0.0);\n\n    \n    czm_raySegment primaryRayAtmosphereIntersect = czm_raySphereIntersectionInterval(primaryRay, origin, atmosphereOuterRadius);\n\n    \n    if (primaryRayAtmosphereIntersect == czm_emptyRaySegment) {\n        return;\n    }\n\n    \n    \n    \n    \n    float x = 1e-7 * primaryRayAtmosphereIntersect.stop / length(primaryRayLength);\n    \n    \n    float w_stop_gt_lprl = 0.5 * (1.0 + czm_approximateTanh(x));\n\n    \n    float start_0 = primaryRayAtmosphereIntersect.start;\n    primaryRayAtmosphereIntersect.start = max(primaryRayAtmosphereIntersect.start, 0.0);\n    \n    primaryRayAtmosphereIntersect.stop = min(primaryRayAtmosphereIntersect.stop, length(primaryRayLength));\n\n    \n    \n    \n    float x_o_a = start_0 - ATMOSPHERE_THICKNESS; \n    float w_inside_atmosphere = 1.0 - 0.5 * (1.0 + czm_approximateTanh(x_o_a));\n    int PRIMARY_STEPS = PRIMARY_STEPS_MAX - int(w_inside_atmosphere * 12.0); \n    int LIGHT_STEPS = LIGHT_STEPS_MAX - int(w_inside_atmosphere * 2.0); \n\n    \n    float rayPositionLength = primaryRayAtmosphereIntersect.start;\n    \n    \n    float totalRayLength = primaryRayAtmosphereIntersect.stop - rayPositionLength;\n    float rayStepLengthIncrease = w_inside_atmosphere * ((1.0 - w_stop_gt_lprl) * totalRayLength / (float(PRIMARY_STEPS * (PRIMARY_STEPS + 1)) / 2.0));\n    float rayStepLength = max(1.0 - w_inside_atmosphere, w_stop_gt_lprl) * totalRayLength / max(7.0 * w_inside_atmosphere, float(PRIMARY_STEPS));\n\n    vec3 rayleighAccumulation = vec3(0.0);\n    vec3 mieAccumulation = vec3(0.0);\n    vec2 opticalDepth = vec2(0.0);\n    vec2 heightScale = vec2(u_atmosphereRayleighScaleHeight, u_atmosphereMieScaleHeight);\n\n    \n    for (int i = 0; i < PRIMARY_STEPS_MAX; ++i) {\n\n        \n        \n        if (i >= PRIMARY_STEPS) {\n            break;\n        }\n\n        \n        vec3 samplePosition = primaryRay.origin + primaryRay.direction * (rayPositionLength + rayStepLength);\n\n        \n        float sampleHeight = length(samplePosition) - atmosphereInnerRadius;\n\n        \n        vec2 sampleDensity = exp(-sampleHeight / heightScale) * rayStepLength;\n        opticalDepth += sampleDensity;\n\n        \n        czm_ray lightRay = czm_ray(samplePosition, lightDirection);\n        czm_raySegment lightRayAtmosphereIntersect = czm_raySphereIntersectionInterval(lightRay, origin, atmosphereOuterRadius);\n\n        float lightStepLength = lightRayAtmosphereIntersect.stop / float(LIGHT_STEPS);\n        float lightPositionLength = 0.0;\n\n        vec2 lightOpticalDepth = vec2(0.0);\n\n        \n        for (int j = 0; j < LIGHT_STEPS_MAX; ++j) {\n\n            \n            \n            if (j >= LIGHT_STEPS) {\n                break;\n            }\n\n            \n            vec3 lightPosition = samplePosition + lightDirection * (lightPositionLength + lightStepLength * 0.5);\n\n            \n            float lightHeight = length(lightPosition) - atmosphereInnerRadius;\n\n            \n            lightOpticalDepth += exp(-lightHeight / heightScale) * lightStepLength;\n\n            \n            lightPositionLength += lightStepLength;\n        }\n\n        \n        vec3 attenuation = exp(-((u_atmosphereMieCoefficient * (opticalDepth.y + lightOpticalDepth.y)) + (u_atmosphereRayleighCoefficient * (opticalDepth.x + lightOpticalDepth.x))));\n\n        \n        rayleighAccumulation += sampleDensity.x * attenuation;\n        mieAccumulation += sampleDensity.y * attenuation;\n\n        \n        rayPositionLength += (rayStepLength += rayStepLengthIncrease);\n    }\n\n    \n    rayleighColor = u_atmosphereRayleighCoefficient * rayleighAccumulation;\n    mieColor = u_atmosphereMieCoefficient * mieAccumulation;\n\n    \n    opacity = length(exp(-((u_atmosphereMieCoefficient * opticalDepth.y) + (u_atmosphereRayleighCoefficient * opticalDepth.x))));\n}\n\nvec4 computeAtmosphereColor(\n    vec3 positionWC,\n    vec3 lightDirection,\n    vec3 rayleighColor,\n    vec3 mieColor,\n    float opacity\n) {\n    \n    vec3 cameraToPositionWC = positionWC - czm_viewerPositionWC;\n    vec3 cameraToPositionWCDirection = normalize(cameraToPositionWC);\n\n    float cosAngle = dot(cameraToPositionWCDirection, lightDirection);\n    float cosAngleSq = cosAngle * cosAngle;\n\n    float G = u_atmosphereMieAnisotropy;\n    float GSq = G * G;\n\n    \n    float rayleighPhase = 3.0 / (50.2654824574) * (1.0 + cosAngleSq);\n    \n    float miePhase = 3.0 / (25.1327412287) * ((1.0 - GSq) * (cosAngleSq + 1.0)) / (pow(1.0 + GSq - 2.0 * cosAngle * G, 1.5) * (2.0 + GSq));\n\n    \n    vec3 rayleigh = rayleighPhase * rayleighColor;\n    vec3 mie = miePhase * mieColor;\n\n    vec3 color = (rayleigh + mie) * u_atmosphereLightIntensity;\n\n    return vec4(color, opacity);\n}\n\n#line 0\nfloat interpolateByDistance(vec4 nearFarScalar, float distance)\n{\n    float startDistance = nearFarScalar.x;\n    float startValue = nearFarScalar.y;\n    float endDistance = nearFarScalar.z;\n    float endValue = nearFarScalar.w;\n    float t = clamp((distance - startDistance) / (endDistance - startDistance), 0.0, 1.0);\n    return mix(startValue, endValue, t);\n}\n\nvoid computeAtmosphereScattering(vec3 positionWC, vec3 lightDirection, out vec3 rayleighColor, out vec3 mieColor, out float opacity, out float underTranslucentGlobe)\n{\n    float ellipsoidRadiiDifference = czm_ellipsoidRadii.x - czm_ellipsoidRadii.z;\n\n    \n    float distanceAdjustMin = czm_ellipsoidRadii.x / 4.0;\n    float distanceAdjustMax = czm_ellipsoidRadii.x;\n    float distanceAdjustModifier = ellipsoidRadiiDifference / 2.0;\n    float distanceAdjust = distanceAdjustModifier * clamp((czm_eyeHeight - distanceAdjustMin) / (distanceAdjustMax - distanceAdjustMin), 0.0, 1.0);\n\n    \n    \n    float radiusAdjust = (ellipsoidRadiiDifference / 4.0) + distanceAdjust;\n    float atmosphereInnerRadius = (length(czm_viewerPositionWC) - czm_eyeHeight) - radiusAdjust;\n\n    \n    vec3 cameraToPositionWC = positionWC - czm_viewerPositionWC;\n    vec3 cameraToPositionWCDirection = normalize(cameraToPositionWC);\n    czm_ray primaryRay = czm_ray(czm_viewerPositionWC, cameraToPositionWCDirection);\n\n    underTranslucentGlobe = 0.0;\n\n    \n    #if defined(GLOBE_TRANSLUCENT)\n\n        \n        czm_raySegment primaryRayEarthIntersect = czm_raySphereIntersectionInterval(primaryRay, vec3(0.0), atmosphereInnerRadius + radiusAdjust);\n        if (primaryRayEarthIntersect.start > 0.0 && primaryRayEarthIntersect.stop > 0.0) {\n\n            \n            vec3 direction = normalize(positionWC);\n            czm_ray ellipsoidRay = czm_ray(positionWC, -direction);\n            czm_raySegment ellipsoidIntersection = czm_rayEllipsoidIntersectionInterval(ellipsoidRay, vec3(0.0), czm_ellipsoidInverseRadii);\n            vec3 onEarth = positionWC - (direction * ellipsoidIntersection.start);\n\n            \n            float angle = dot(normalize(czm_viewerPositionWC), normalize(onEarth));\n\n            \n            opacity = interpolateByDistance(vec4(0.0, 1.0, czm_ellipsoidRadii.x, 0.0), length(czm_viewerPositionWC - onEarth));\n            vec3 horizonColor = vec3(0.1, 0.2, 0.3);\n            vec3 nearColor = vec3(0.0);\n\n            rayleighColor = mix(nearColor, horizonColor, exp(-angle) * opacity);\n\n            \n            underTranslucentGlobe = 1.0;\n            return;\n        }\n    #endif\n\n    computeScattering(\n        primaryRay,\n        length(cameraToPositionWC),\n        lightDirection,\n        atmosphereInnerRadius,\n        rayleighColor,\n        mieColor,\n        opacity\n    );\n\n    \n    \n    float cameraHeight = czm_eyeHeight + atmosphereInnerRadius;\n    float atmosphereOuterRadius = atmosphereInnerRadius + ATMOSPHERE_THICKNESS;\n    opacity = clamp((atmosphereOuterRadius - cameraHeight) / (atmosphereOuterRadius - atmosphereInnerRadius), 0.0, 1.0);\n\n    \n    float nightAlpha = (u_radiiAndDynamicAtmosphereColor.z != 0.0) ? clamp(dot(normalize(positionWC), lightDirection), 0.0, 1.0) : 1.0;\n    opacity *= pow(nightAlpha, 0.5);\n}\n\n#line 0\nin vec3 v_outerPositionWC;\n\nuniform vec3 u_hsbShift;\n\n#ifndef PER_FRAGMENT_ATMOSPHERE\nin vec3 v_mieColor;\nin vec3 v_rayleighColor;\nin float v_opacity;\nin float v_translucent;\n#endif\n\nvoid czm_log_depth_main()\n{\n    float lightEnum = u_radiiAndDynamicAtmosphereColor.z;\n    vec3 lightDirection = czm_getDynamicAtmosphereLightDirection(v_outerPositionWC, lightEnum);\n\n    vec3 mieColor;\n    vec3 rayleighColor;\n    float opacity;\n    float translucent;\n\n    #ifdef PER_FRAGMENT_ATMOSPHERE\n        computeAtmosphereScattering(\n            v_outerPositionWC,\n            lightDirection,\n            rayleighColor,\n            mieColor,\n            opacity,\n            translucent\n        );\n    #else\n        mieColor = v_mieColor;\n        rayleighColor = v_rayleighColor;\n        opacity = v_opacity;\n        translucent = v_translucent;\n    #endif\n\n    vec4 color = computeAtmosphereColor(v_outerPositionWC, lightDirection, rayleighColor, mieColor, opacity);\n\n    #ifndef HDR\n        color.rgb = czm_pbrNeutralTonemapping(color.rgb);\n        color.rgb = czm_inverseGamma(color.rgb);\n    #endif\n\n    #ifdef COLOR_CORRECT\n        const bool ignoreBlackPixels = true;\n        color.rgb = czm_applyHSBShift(color.rgb, u_hsbShift, ignoreBlackPixels);\n    #endif\n\n    \n    \n    \n    \n    if (translucent == 0.0) {\n        color.a = mix(color.b, 1.0, color.a) * smoothstep(0.0, 1.0, czm_morphTime);\n    }\n\n    out_FragColor = color;\n}\n\n#line 0\n\nvoid main()\n{\n    czm_log_depth_main();\n    czm_writeLogDepth();\n}\n",
+            "[Render] The globe stopped drawing: [object rR]"
+          ],
+          "_pageErrors": [],
+          "_failedLocal": [],
+          "_topResources": [
+            {
+              "url": "/assets/egm96-universal.esm-BXEBXr2D.js",
+              "type": "Script",
+              "bytes": 1758591,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/index-78RdForc.js",
+              "type": "Script",
+              "bytes": 1559968,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Cesium.js",
+              "type": "Script",
+              "bytes": 1494942,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/cities-CoLsUWVv.json",
+              "type": "Fetch",
+              "bytes": 641259,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/gevRealtime-ct1h0pWZ.js",
+              "type": "Script",
+              "bytes": 156506,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/ContextView-CvVexxfU.js",
+              "type": "Script",
+              "bytes": 134645,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/application-7s_AYQCM.js",
+              "type": "Script",
+              "bytes": 134372,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Assets/approximateTerrainHeights.json",
+              "type": "XHR",
+              "bytes": 97939,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/style-Y_8QXZdR.css",
+              "type": "Stylesheet",
+              "bytes": 91775,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/bright_stars-DPiDMsa5.json",
+              "type": "Fetch",
+              "bytes": 89747,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "scenario": "desktop_4g",
+          "ttfb_ms": 1.3,
+          "fcp_ms": 204,
+          "dom_interactive_ms": 72.3,
+          "dom_content_loaded_ms": 2928,
+          "load_event_ms": 3067.6,
+          "first_canvas_ms": 2957.8,
+          "cover_hidden_ms": 5978.4,
+          "tbt_ms": 1254,
+          "long_task_count": 12,
+          "max_long_task_ms": 472,
+          "render_blocking_count": 1,
+          "transfer_kb_total": 4289.8,
+          "transfer_kb_js": 2185,
+          "transfer_kb_cesium": 1614.9,
+          "transfer_kb_css": 105.7,
+          "transfer_kb_font": 0,
+          "request_count": 83,
+          "local_request_count": 68,
+          "cache_hit_count": 0,
+          "compressed_local_count": 41,
+          "js_heap_used_mb": 44.73,
+          "dom_node_count": 2902,
+          "orbit_frame_p50_ms": 0,
+          "orbit_frame_p95_ms": 0,
+          "orbit_frame_p99_ms": 0,
+          "orbit_fps": 0,
+          "orbit_jank_count": 0,
+          "idle_gpu_fps": 0,
+          "console_errors": 0,
+          "page_errors": 0,
+          "failed_local_requests": 0,
+          "canvas_non_blank": 1,
+          "canvas_std_lum": 26.5,
+          "canvas_color_buckets": 305,
+          "hud_mounted_views": 10,
+          "hud_interactive_ok": 1,
+          "cover_dismissed": 1,
+          "_consoleErrors": [],
+          "_pageErrors": [],
+          "_failedLocal": [],
+          "_topResources": [
+            {
+              "url": "/assets/index-78RdForc.js",
+              "type": "Script",
+              "bytes": 1559968,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Cesium.js",
+              "type": "Script",
+              "bytes": 1494942,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/gevRealtime-ct1h0pWZ.js",
+              "type": "Script",
+              "bytes": 156506,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/ContextView-CvVexxfU.js",
+              "type": "Script",
+              "bytes": 134645,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/application-7s_AYQCM.js",
+              "type": "Script",
+              "bytes": 134372,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Assets/approximateTerrainHeights.json",
+              "type": "XHR",
+              "bytes": 97939,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/style-Y_8QXZdR.css",
+              "type": "Stylesheet",
+              "bytes": 91775,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/bright_stars-DPiDMsa5.json",
+              "type": "Fetch",
+              "bytes": 89747,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/vue-vendor-Dz0DQhLc.js",
+              "type": "Script",
+              "bytes": 43270,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/controller-CPnDBSBn.js",
+              "type": "Script",
+              "bytes": 36258,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "scenario": "mobile_4g",
+          "ttfb_ms": 1.5,
+          "fcp_ms": 376,
+          "dom_interactive_ms": 131.2,
+          "dom_content_loaded_ms": 6617.5,
+          "load_event_ms": 7066.8,
+          "first_canvas_ms": 6678.7,
+          "cover_hidden_ms": 10617.6,
+          "tbt_ms": 2814,
+          "long_task_count": 15,
+          "max_long_task_ms": 987,
+          "render_blocking_count": 1,
+          "transfer_kb_total": 4289.4,
+          "transfer_kb_js": 2185,
+          "transfer_kb_cesium": 1614.9,
+          "transfer_kb_css": 105.7,
+          "transfer_kb_font": 0,
+          "request_count": 82,
+          "local_request_count": 67,
+          "cache_hit_count": 0,
+          "compressed_local_count": 41,
+          "js_heap_used_mb": 38,
+          "dom_node_count": 2871,
+          "orbit_frame_p50_ms": 0,
+          "orbit_frame_p95_ms": 0,
+          "orbit_frame_p99_ms": 0,
+          "orbit_fps": 0,
+          "orbit_jank_count": 0,
+          "idle_gpu_fps": 0,
+          "console_errors": 0,
+          "page_errors": 0,
+          "failed_local_requests": 0,
+          "canvas_non_blank": 1,
+          "canvas_std_lum": 24.59,
+          "canvas_color_buckets": 181,
+          "hud_mounted_views": 10,
+          "hud_interactive_ok": 1,
+          "cover_dismissed": 1,
+          "_consoleErrors": [],
+          "_pageErrors": [],
+          "_failedLocal": [],
+          "_topResources": [
+            {
+              "url": "/assets/index-78RdForc.js",
+              "type": "Script",
+              "bytes": 1559968,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Cesium.js",
+              "type": "Script",
+              "bytes": 1494942,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/gevRealtime-ct1h0pWZ.js",
+              "type": "Script",
+              "bytes": 156506,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/ContextView-CvVexxfU.js",
+              "type": "Script",
+              "bytes": 134645,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/application-7s_AYQCM.js",
+              "type": "Script",
+              "bytes": 134372,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/cesium/Assets/approximateTerrainHeights.json",
+              "type": "XHR",
+              "bytes": 97939,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=86400, stale-while-revalidate=604800"
+            },
+            {
+              "url": "/assets/style-Y_8QXZdR.css",
+              "type": "Stylesheet",
+              "bytes": 91775,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/bright_stars-DPiDMsa5.json",
+              "type": "Fetch",
+              "bytes": 89747,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/vue-vendor-Dz0DQhLc.js",
+              "type": "Script",
+              "bytes": 43270,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            },
+            {
+              "url": "/assets/controller-CPnDBSBn.js",
+              "type": "Script",
+              "bytes": 36258,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "scenario": "desktop_warm",
+          "ttfb_ms": 1.7,
+          "fcp_ms": 1204,
+          "dom_interactive_ms": 83.2,
+          "dom_content_loaded_ms": 287.1,
+          "load_event_ms": 387.5,
+          "first_canvas_ms": 558.2,
+          "cover_hidden_ms": 2565.3,
+          "tbt_ms": 428,
+          "long_task_count": 9,
+          "max_long_task_ms": 195,
+          "render_blocking_count": 1,
+          "transfer_kb_total": 203,
+          "transfer_kb_js": 0,
+          "transfer_kb_cesium": 0,
+          "transfer_kb_css": 0,
+          "transfer_kb_font": 0,
+          "request_count": 84,
+          "local_request_count": 70,
+          "cache_hit_count": 3,
+          "compressed_local_count": 41,
+          "js_heap_used_mb": 53.41,
+          "dom_node_count": 2903,
+          "orbit_frame_p50_ms": 0,
+          "orbit_frame_p95_ms": 0,
+          "orbit_frame_p99_ms": 0,
+          "orbit_fps": 0,
+          "orbit_jank_count": 0,
+          "idle_gpu_fps": 0,
+          "console_errors": 0,
+          "page_errors": 0,
+          "failed_local_requests": 0,
+          "canvas_non_blank": 1,
+          "canvas_std_lum": 25.31,
+          "canvas_color_buckets": 243,
+          "hud_mounted_views": 10,
+          "hud_interactive_ok": 1,
+          "cover_dismissed": 1,
+          "_consoleErrors": [],
+          "_pageErrors": [],
+          "_failedLocal": [],
+          "_topResources": [
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/1/0/1",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/23/0/0",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/1/1/1",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/1/0/0",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/1/1/0",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/0/0/0",
+              "type": "Fetch",
+              "bytes": 32107,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "public, max-age=86400"
+            },
+            {
+              "url": "/api/library/catalog",
+              "type": "Fetch",
+              "bytes": 6533,
+              "fromCache": false,
+              "encoding": "none",
+              "cacheControl": "no-store"
+            },
+            {
+              "url": "/?seed=20261216",
+              "type": "Document",
+              "bytes": 3492,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": "no-cache"
+            },
+            {
+              "url": "/logo.svg",
+              "type": "Image",
+              "bytes": 981,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": ""
+            },
+            {
+              "url": "/logo.svg",
+              "type": "Fetch",
+              "bytes": 981,
+              "fromCache": false,
+              "encoding": "br",
+              "cacheControl": ""
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "bench_photoreal_desktop": {
+    "label": "champion-l4",
+    "scenario": "desktop",
+    "runs": [
+      {
+        "root_json_ms": 2069.3,
+        "first_tile_ms": null,
+        "first_leaf_ms": null,
+        "root_to_first_tile_ms": null,
+        "root_to_first_leaf_ms": null,
+        "settled_ms": 77194.4,
+        "boot_requests": 1,
+        "boot_glb": 0,
+        "boot_leaf_glb": 0,
+        "boot_kb": 65,
+        "glb_by_depth": {},
+        "peak_concurrent_boot": 1,
+        "peak_concurrent_motion": 0,
+        "motion_requests": 0,
+        "camera_height_hud": "Camera height",
+        "canvas_idle": {
+          "w": 1920,
+          "h": 1080,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "canvas_motion": {
+          "w": 1920,
+          "h": 1080,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "canvas_after_idle": {
+          "w": 1920,
+          "h": 1080,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "orbit_p50_ms": 16.7,
+        "orbit_p95_ms": 16.7,
+        "orbit_frames": 240,
+        "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+        "input_events_over_16ms": 38,
+        "input_latency_p50_ms": 24,
+        "input_latency_p95_ms": 40,
+        "input_latency_max_ms": 40
+      },
+      {
+        "root_json_ms": 1297,
+        "first_tile_ms": 3396.3,
+        "first_leaf_ms": 3663.4,
+        "root_to_first_tile_ms": 2099.3,
+        "root_to_first_leaf_ms": 2366.4,
+        "settled_ms": 7576.1,
+        "boot_requests": 178,
+        "boot_glb": 129,
+        "boot_leaf_glb": 88,
+        "boot_kb": 5625,
+        "glb_by_depth": {
+          "0": 1,
+          "1": 2,
+          "2": 2,
+          "3": 2,
+          "4": 2,
+          "5": 2,
+          "7": 8,
+          "8": 22,
+          "9": 88
+        },
+        "peak_concurrent_boot": 18,
+        "peak_concurrent_motion": 0,
+        "motion_requests": 0,
+        "camera_height_hud": "Camera height",
+        "canvas_idle": {
+          "w": 1920,
+          "h": 1080,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "canvas_motion": {
+          "w": 1920,
+          "h": 1080,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "canvas_after_idle": {
+          "w": 1920,
+          "h": 1080,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "orbit_p50_ms": 16.7,
+        "orbit_p95_ms": 33.4,
+        "orbit_frames": 155,
+        "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+        "input_events_over_16ms": 23,
+        "input_latency_p50_ms": 544,
+        "input_latency_p95_ms": 592,
+        "input_latency_max_ms": 592
+      }
+    ]
+  },
+  "bench_photoreal_8k": {
+    "label": "champion-l4",
+    "scenario": "8k",
+    "runs": [
+      {
+        "root_json_ms": 2095.9,
+        "first_tile_ms": null,
+        "first_leaf_ms": null,
+        "root_to_first_tile_ms": null,
+        "root_to_first_leaf_ms": null,
+        "settled_ms": 77180.2,
+        "boot_requests": 1,
+        "boot_glb": 0,
+        "boot_leaf_glb": 0,
+        "boot_kb": 65,
+        "glb_by_depth": {},
+        "peak_concurrent_boot": 1,
+        "peak_concurrent_motion": 0,
+        "motion_requests": 0,
+        "camera_height_hud": "Camera height",
+        "canvas_idle": {
+          "w": 7680,
+          "h": 4320,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "canvas_motion": {
+          "w": 7680,
+          "h": 4320,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "canvas_after_idle": {
+          "w": 7680,
+          "h": 4320,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "orbit_p50_ms": 33.3,
+        "orbit_p95_ms": 33.4,
+        "orbit_frames": 151,
+        "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+        "input_events_over_16ms": 38,
+        "input_latency_p50_ms": 56,
+        "input_latency_p95_ms": 80,
+        "input_latency_max_ms": 80
+      },
+      {
+        "root_json_ms": 1289.8,
+        "first_tile_ms": 5066.3,
+        "first_leaf_ms": 6133,
+        "root_to_first_tile_ms": 3776.6,
+        "root_to_first_leaf_ms": 4843.3,
+        "settled_ms": 11064.6,
+        "boot_requests": 118,
+        "boot_glb": 89,
+        "boot_leaf_glb": 74,
+        "boot_kb": 3935,
+        "glb_by_depth": {
+          "0": 1,
+          "1": 2,
+          "2": 2,
+          "3": 2,
+          "4": 2,
+          "5": 2,
+          "7": 4,
+          "9": 74
+        },
+        "peak_concurrent_boot": 18,
+        "peak_concurrent_motion": 18,
+        "motion_requests": 171,
+        "camera_height_hud": "Camera height",
+        "canvas_idle": {
+          "w": 7680,
+          "h": 4320,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "canvas_motion": {
+          "w": 7680,
+          "h": 4320,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "canvas_after_idle": {
+          "w": 7680,
+          "h": 4320,
+          "cssW": 1920,
+          "cssH": 1080
+        },
+        "orbit_p50_ms": 316.7,
+        "orbit_p95_ms": 416.7,
+        "orbit_frames": 11,
+        "gl_renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+        "input_events_over_16ms": 15,
+        "input_latency_p50_ms": 760,
+        "input_latency_p95_ms": 760,
+        "input_latency_max_ms": 760
+      }
+    ]
+  }
+}

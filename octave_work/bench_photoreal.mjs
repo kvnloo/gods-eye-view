@@ -522,7 +522,14 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   );
   // Diagnostic-only: GEV_BENCH_PROFILE=<dir> captures a CDP CPU profile of the orbit window.
   const profileDir = process.env.GEV_BENCH_PROFILE || '';
-  if (profileDir) {
+  const traceMode = process.env.GEV_BENCH_TRACE === '1';
+  if (profileDir && traceMode) {
+    fs.mkdirSync(profileDir, { recursive: true });
+    await page.tracing.start({
+      path: path.join(profileDir, `${args.label}_${args.scenario}.trace.json`),
+      categories: ['-*', 'toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'blink', 'gpu', 'viz'],
+    });
+  } else if (profileDir) {
     await cdp.send('Profiler.enable');
     await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
     await cdp.send('Profiler.start');
@@ -537,7 +544,9 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   }
   await page.mouse.up();
   const deltas = await framesP;
-  if (profileDir) {
+  if (profileDir && traceMode) {
+    await page.tracing.stop();
+  } else if (profileDir) {
     const { profile } = await cdp.send('Profiler.stop');
     fs.mkdirSync(profileDir, { recursive: true });
     fs.writeFileSync(path.join(profileDir, `${args.label}_${args.scenario}.cpuprofile`), JSON.stringify(profile));

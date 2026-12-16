@@ -107,7 +107,7 @@ export PATH="/snap/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/
 shutdown -h +55 "gev-opt runaway fuse" >/dev/null 2>&1 || true
 
 mkdir -p /tmp/gev-opt-run
-export GEV_AB_N="${AB_N}" GEV_AB_SCENARIOS="${AB_SCEN}" GEV_AB_PROFILE="${GEV_AB_PROFILE:-}"
+export GEV_AB_N="${AB_N}" GEV_AB_SCENARIOS="${AB_SCEN}" GEV_AB_PROFILE="${GEV_AB_PROFILE:-}" GEV_AB_TRACE="${GEV_AB_TRACE:-}"
 gcloud storage cp "${STAGE_GCS}/remote_ab_runner.sh" /tmp/gev-opt-run/remote_ab_runner.sh
 chmod +x /tmp/gev-opt-run/remote_ab_runner.sh
 bash /tmp/gev-opt-run/remote_ab_runner.sh \

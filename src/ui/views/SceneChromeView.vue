@@ -25,6 +25,7 @@ import WorldTimeline from './panels/WorldTimeline.vue';
 
 // The title's logo goes back to live at the start view, as the shell answers it.
 const globeActions = useGlobeActionsStore();
+const props = defineProps({ externalGlobe: Boolean });
 // The ACTIVE STYLE corner shows the style VisualSettings publishes.
 const { style } = storeToRefs(useDisplayStore());
 // The status chips, toast and FPS readout show what ShellFeedback,
@@ -84,7 +85,7 @@ function onToastLeave(kind, event) {
 </script>
 
 <template>
-  <div id="cesiumContainer"></div>
+  <div v-if="!props.externalGlobe" id="cesiumContainer"></div>
   <RenderFailure />
   <div id="world-overlay-root" aria-hidden="true">
     <canvas id="world-overlay-canvas"></canvas>

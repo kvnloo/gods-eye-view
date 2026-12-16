@@ -234,7 +234,14 @@ export class MapSourceController {
     return acquireImageryComparison(this, options);
   }
 
-  async setStack(id, { silent = false, [AUTOMATIC]: automatic = false } = {}) {
+  async setStack(
+    id,
+    {
+      silent = false,
+      progressiveTerrain = false,
+      [AUTOMATIC]: automatic = false,
+    } = {},
+  ) {
     if (this._destroyed) return this.getState();
     const stack = this.getStack(id) || this.getStack(this._registry.unknownId);
     if (!stack) return null;
@@ -252,7 +259,7 @@ export class MapSourceController {
     this._lastError = null;
     if (!silent) this._emitChange('switching');
     try {
-      const activation = await this._activate(stack, gen);
+      const activation = await this._activate(stack, gen, progressiveTerrain);
       if (gen !== this._switchGen) return this.getState();
       this._activeId = activation?.effectiveStackId || stack.id;
       if (this._activeId !== stack.id) this._switchOrigin = 'automatic';
@@ -277,7 +284,11 @@ export class MapSourceController {
         // Whatever settles now is the controller's choice, not the caller's.
         this._switchOrigin = 'automatic';
         try {
-          const activation = await this._activate(recovery, gen);
+          const activation = await this._activate(
+            recovery,
+            gen,
+            progressiveTerrain,
+          );
           if (gen !== this._switchGen) return this.getState();
           this._activeId = activation?.effectiveStackId || recovery.id;
           recovered = true;
@@ -312,10 +323,10 @@ export class MapSourceController {
     return this.getState();
   }
 
-  _activate(stack, gen) {
+  _activate(stack, gen, progressiveTerrain) {
     const source = this._sources.get(stack.id);
     return source.imagery
-      ? this._activateGlobeStack(stack, gen)
+      ? this._activateGlobeStack(stack, gen, progressiveTerrain)
       : this._activateTileset(source, gen);
   }
 
@@ -359,7 +370,7 @@ export class MapSourceController {
       show(tileset, tileset === active);
   }
 
-  async _activateGlobeStack(stack, gen) {
+  async _activateGlobeStack(stack, gen, progressiveTerrain) {
     const resolution = await this._getImageryProvider(stack);
     if (gen !== this._switchGen) return;
     const source = this._sources.get(resolution.effectiveStackId);
@@ -405,7 +416,8 @@ export class MapSourceController {
     this._engine.setGlobeShown(this.viewer, true);
     this._activeId = resolution.effectiveStackId;
     this._activeResolution = resolution;
-    if (terrainLate) {
+    if (terrainLate || progressiveTerrain) {
+      terrain ??= this._installTerrain(source, gen);
       // Not waited for: terrain that never answers must not keep the switch
       // (and whoever awaits it, a map lease among them) unsettled. It
       // installs itself only while this switch is the current one

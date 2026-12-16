@@ -15,7 +15,7 @@
  * the scene has no part for (stars without a sky box, say) is kept as set.
  */
 import * as Cesium from 'cesium';
-import { loadPhotorealisticTileset } from './google3d.js';
+import { loadPhotorealisticTileset, photorealCesium } from './google3d.js';
 import { provideUnboundGlobe } from '../rendererOf.js';
 import { isBaseTileset, markBaseTileset } from '../baseTilesets.js';
 import { listenerList, uncaught } from './common.js';
@@ -359,7 +359,7 @@ export function createCesiumGlobe(
       spec.key ?? (spec.token ? '' : (credentials.googleApiKey ?? ''));
     const token = spec.token ?? credentials.googleTokens;
     const result = await loadPhotoreal(
-      Cesium,
+      photorealCesium,
       {
         googleApiKey,
         // A renewal names the token it replaces.

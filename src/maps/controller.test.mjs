@@ -406,6 +406,21 @@ test('a hidden globe waits no longer than the deadline for stalled terrain, and 
   env.controller.destroy();
 });
 
+test('a shown startup globe uses imagery while its terrain is still loading', async () => {
+  const { env, land } = await heldTerrainFixture();
+  env.viewer.scene.globe.show = true;
+  const ready = await env.controller.setStack('esri-imagery', {
+    progressiveTerrain: true,
+  });
+  assert.equal(ready.status, 'ready');
+  assert.equal(env.imagery.length, 1);
+  assert.equal(env.viewer.terrainProvider, undefined);
+  land();
+  await settle();
+  assert.equal(env.viewer.terrainProvider.id, 'esri-floor');
+  env.controller.destroy();
+});
+
 test('terrain that never answers does not keep the switch or the map lease waiting', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   // `land` is never called: the terrain request stays pending for good.

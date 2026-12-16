@@ -7155,10 +7155,12 @@ language's region, then to the default start view. The lookup runs in the
 browser (`src/homeCountry.js` and `src/data/homeCountries.js`).
 
 While the standalone page loads, it draws a coarse globe from the two
-bundled Natural Earth tiles. The loading cover remains in place until the
-interactive scene and controls are ready. The full globe starts with keyless
-imagery and switches to photoreal tiles when configured tiles load. The
-Natural Earth globe requires no provider connection.
+bundled Natural Earth tiles. On a bare address, the same tiles supply the
+Cesium viewer's first surface frames as the controls load. The viewer then
+takes the keyless imagery and terrain, switching to photoreal tiles when
+configured tiles load. Sun, moon and sky shaders start after the first
+terrain frame. The cover fades when the restored camera has drawn and the
+controls are ready.
 
 When the cinematic opening plays, the loading text fades and the logo
 glides to the centre. The eye grows past the screen edges as the drawn

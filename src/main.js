@@ -1,35 +1,40 @@
 import { startStartupGlobe } from './standalone/startupGlobe.js';
+import { prepareDefaultRenderer } from './app/defaultRenderer.js';
 
 const globe = startStartupGlobe(
   document.getElementById('startup-globe-host'),
   document.getElementById('loading-screen'),
 );
 
-// The production build preloads the global engine without putting it ahead
-// of this module in the parser's script queue. Vite dev serves the ESM engine.
-function loadStandaloneEngine() {
-  const preload = document.querySelector('link[data-gev-cesium]');
-  if (!preload) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = preload.href;
-    script.onload = resolve;
-    script.onerror = () => reject(new Error('Cesium failed to load'));
-    document.head.append(script);
-  });
-}
-
-const engineReady = loadStandaloneEngine();
-engineReady.catch(() => {});
+// The real renderer can draw into its standalone host while the HUD modules
+// load. A failure here leaves the application's normal construction path.
+let discardPreparedViewer;
+const container = document.querySelector('[data-standalone-globe]');
+const prepareViewer =
+  container &&
+  import.meta.env.BASE_URL !== '/panel/' &&
+  !location.hash &&
+  new URLSearchParams(location.search).get('intro') !== '1'
+    ? prepareDefaultRenderer(container)
+        .then((dispose) => {
+          discardPreparedViewer = dispose;
+        })
+        .catch(() => {})
+    : Promise.resolve();
 
 // Give the bundled raster a short head start. A failed or slow raster never
 // prevents the main application from starting.
 const bootstrapGrace = new Promise((resolve) => setTimeout(resolve, 200));
 Promise.race([globe.ready, bootstrapGrace])
   .then(() => import('./standalone/bootApplication.js'))
-  .then(({ bootApplication }) => bootApplication(engineReady))
-  .then((started) => (started ? globe.release() : globe.dismiss()))
-  .catch((error) => {
+  .then(({ bootApplication }) => bootApplication(prepareViewer))
+  .then((started) => {
+    discardPreparedViewer?.();
+    return started ? globe.release() : globe.dismiss();
+  })
+  .catch(async (error) => {
+    await prepareViewer;
+    discardPreparedViewer?.();
     globe.dismiss();
     console.error("God's Eye View startup failed:", error);
   });

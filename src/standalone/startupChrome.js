@@ -21,7 +21,7 @@ export function startStandaloneChrome(options) {
     ? rendererOf(options.styleManager.viewer)
     : null;
   const waitForPresentation = renderer
-    ? () => renderer.whenSettled({ timeoutMs: 600 }).catch(() => {})
+    ? () => renderer.frame.renderOnce({ timeoutMs: 600 }).catch(() => {})
     : null;
   return startApplicationChrome({
     initializeSettings: initKeySetup,

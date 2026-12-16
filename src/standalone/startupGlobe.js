@@ -38,6 +38,7 @@ void main() {
 
 function loadTile(url) {
   const image = new Image();
+  image.fetchPriority = 'high';
   image.src = url;
   return image.decode().then(() => image);
 }

@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import cesium from 'vite-plugin-cesium';
 import vue from '@vitejs/plugin-vue';
@@ -180,6 +181,43 @@ export function pluginMiddlewareFirstPlugins() {
   ];
 }
 
+/** Use the rendering package without pulling in Cesium's UI widget package. */
+function standaloneCesiumEngine() {
+  const moduleId = '\0gev-cesium-engine';
+  const require = createRequire(import.meta.url);
+  const packagePath = require.resolve('cesium/package.json');
+  const engine = createRequire(packagePath)
+    .resolve('@cesium/engine')
+    .replaceAll('\\', '/');
+  const { version } = require(packagePath);
+  return {
+    name: 'gev-cesium-engine',
+    enforce: 'pre',
+    resolveId(id) {
+      if (id === 'cesium') return moduleId;
+    },
+    load(id) {
+      if (id === moduleId)
+        return `export * from ${JSON.stringify(engine)}; export const VERSION = ${JSON.stringify(version)};`;
+    },
+  };
+}
+
+// The upstream release build removes these marked developer assertions.
+function stripCesiumDebug() {
+  const debug =
+    /^[ \t]*\/\/>>includeStart\('debug',.*\n[\s\S]*?^[ \t]*\/\/>>includeEnd\('debug'\);[^\n]*\n?/gm;
+  return {
+    name: 'gev-cesium-release',
+    enforce: 'pre',
+    transform(source, id) {
+      if (!/[\\/]node_modules[\\/]@cesium[\\/]/.test(id) || !id.endsWith('.js'))
+        return;
+      return source.replace(debug, '');
+    },
+  };
+}
+
 /** Build browser assets with explicit inputs; never load environment or providers. */
 export function createBrowserViteConfig({
   plugins = [],
@@ -192,9 +230,11 @@ export function createBrowserViteConfig({
   port = 4173,
   allowedHosts = DEFAULT_ALLOWED_HOSTS,
   command,
+  panel = false,
 } = {}) {
   const photonSetting = photonEndpointSetting(photonUrl);
-  const cesiumPlugins = [cesium()].flat();
+  const bundledCesium = command === 'build' && !panel;
+  const cesiumPlugins = [cesium({ rebuildCesium: bundledCesium })].flat();
   // Precompression waits for the copy of Cesium's own files.
   const cesiumCopied = trackCloseBundle(cesiumPlugins);
   return {
@@ -206,6 +246,7 @@ export function createBrowserViteConfig({
       // Next, so no provider route answers a Host the server does not allow.
       hostCheckPlugin(),
       ...cesiumPlugins,
+      ...(bundledCesium ? [standaloneCesiumEngine(), stripCesiumDebug()] : []),
       // Application views are Vue single-file components.
       vue(VUE_PLUGIN_OPTIONS),
       ...plugins,
@@ -303,6 +344,15 @@ export function createBrowserViteConfig({
           // panel build replaces this with one file (build/panel.js).
           codeSplitting: {
             groups: [
+              ...(bundledCesium
+                ? [
+                    {
+                      name: 'cesium-engine',
+                      test: /[\\/]node_modules[\\/](cesium|@cesium)[\\/]/,
+                      priority: 30,
+                    },
+                  ]
+                : []),
               {
                 name: 'vue-vendor',
                 test: /[\\/]node_modules[\\/](@vue|vue|pinia|vue-i18n|@intlify)[\\/]/,

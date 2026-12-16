@@ -488,7 +488,8 @@ async function measurePage(page, baseUrl) {
 
   const canvasSize = () =>
     page.evaluate(() => {
-      const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      const c = window.__godsEyeView?.viewer?.canvas ??
+        document.querySelector('#cesiumContainer .cesium-widget canvas');
       return c ? { w: c.width, h: c.height, cssW: c.clientWidth, cssH: c.clientHeight } : null;
     });
 

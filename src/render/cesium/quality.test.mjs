@@ -68,10 +68,13 @@ function fixture({
   };
   const requests = [];
   let targetFps = 60;
+  let holds = ['flights'];
+  const holdsChanged = event();
   const frame = {
     requestRender: (reason) => requests.push(reason),
     setTargetFps: (fps) => (targetFps = fps > 0 ? fps : 0),
-    diagnostics: () => ({ targetFps, pendingReasons: [], holds: ['flights'] }),
+    diagnostics: () => ({ targetFps, pendingReasons: [], holds }),
+    onHoldsChange: holdsChanged.addEventListener,
   };
   const errors = [];
   const part = createCesiumQuality(widget, {
@@ -99,6 +102,10 @@ function fixture({
     requests,
     errors,
     tick,
+    setHolds(value) {
+      holds = value;
+      holdsChanged.raise();
+    },
   };
 }
 
@@ -538,4 +545,21 @@ test('camera motion leaves a fixed quality ratio alone', (t) => {
   scene.camera.moveEnd.raise();
   assert.equal(widget.resolutionScale, 2);
   assert.equal(widget.useBrowserRecommendedResolution, true);
+});
+
+test('releasing the camera hold restores native resolution without moveEnd', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { scene, widget, setHolds, dispose } = fixture({
+    adaptive: true,
+    dpr: 4,
+    canvas: { clientWidth: 1920, clientHeight: 1080 },
+  });
+  t.after(dispose);
+  t.mock.timers.tick(8000);
+  scene.camera.moveStart.raise();
+  setHolds(['camera']);
+  assert.equal(widget.resolutionScale, 1 / 6);
+  setHolds([]);
+  assert.equal(widget.resolutionScale, 1);
+  assert.equal(scene.msaaSamples, 4);
 });

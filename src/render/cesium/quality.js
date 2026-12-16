@@ -215,6 +215,7 @@ export function createCesiumQuality(
   let followsAdaptive = true;
   let booting = adaptive;
   let cameraMoving = false;
+  let cameraHeld = false;
   const activePointers = new Set();
   const moving = () => cameraMoving || activePointers.size > 0;
   let nativeTimer;
@@ -291,6 +292,7 @@ export function createCesiumQuality(
   }
 
   function setCameraMoving(value) {
+    if (cameraMoving === value) return;
     cameraMoving = value;
     applyMotionRatio();
   }
@@ -551,6 +553,15 @@ export function createCesiumQuality(
             setCameraMoving(true),
           ),
           scene.camera?.moveEnd?.addEventListener(() => setCameraMoving(false)),
+          frame.onHoldsChange?.(() => {
+            // The governor releases the hold after the camera has rested
+            // even when Cesium's rounding drift prevents a moveEnd event.
+            const held =
+              frame.diagnostics?.().holds?.includes('camera') ?? false;
+            if (held === cameraHeld) return;
+            cameraHeld = held;
+            setCameraMoving(held);
+          }),
           scene.preUpdate.addEventListener(() => {
             if (!booting || !compact || !scene.primitives) return;
             const tileset = tilesetsIn(

@@ -141,6 +141,10 @@ def score(samples, aa):
             for item in metrics.values()
         ) and metrics["settled_ms"]["b_mean_ms"] < 3500,
         "quality": match_quality,
+        "post_orbit_8k": all(
+            row["frame_sizes"] and row["frame_sizes"][-1]["size"] == "7680x4320"
+            for row in blocks_by_arm[1]
+        ),
         "runtime": all(
             summaries[key]["b_max"] <= cap
             and summaries[key]["b_mean"] <= summaries[key]["a_mean"]

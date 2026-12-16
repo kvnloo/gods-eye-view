@@ -161,14 +161,6 @@ export const TILE_REQUEST_LIMITS = Object.freeze({
   }),
 });
 
-const LARGE_VIEW_REQUEST_LIMITS = Object.freeze({
-  ...TILE_REQUEST_LIMITS,
-  requestsByServer: Object.freeze({
-    ...TILE_REQUEST_LIMITS.requestsByServer,
-    'tile.googleapis.com:443': 24,
-  }),
-});
-
 /**
  * Raise Cesium's request scheduler to at least `TILE_REQUEST_LIMITS`. A
  * Cesium without a scheduler (a test's stand-in) is left alone.
@@ -178,7 +170,11 @@ const LARGE_VIEW_REQUEST_LIMITS = Object.freeze({
  */
 export function configureTileRequests(Cesium, limits = TILE_REQUEST_LIMITS) {
   const scheduler = Cesium?.RequestScheduler;
-  if (!scheduler || typeof scheduler !== 'object') return false;
+  if (
+    !scheduler ||
+    (typeof scheduler !== 'object' && typeof scheduler !== 'function')
+  )
+    return false;
   const atLeast = (current, floor) =>
     Number.isFinite(current) && current > floor ? current : floor;
   scheduler.maximumRequests = atLeast(
@@ -253,13 +249,7 @@ export async function loadPhotorealisticTileset(
   const googleKey = clean(googleApiKey);
   const ionToken = clean(cesiumToken);
   const errors = [];
-  const limits =
-    highResolutionViewport() &&
-    !isConstrainedMemoryClass(browserMemoryClass()) &&
-    !globalThis.navigator?.connection?.saveData
-      ? LARGE_VIEW_REQUEST_LIMITS
-      : TILE_REQUEST_LIMITS;
-  configureTileRequests(Cesium, limits);
+  configureTileRequests(Cesium);
 
   const attempts = [];
   if (googleKey)

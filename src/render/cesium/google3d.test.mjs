@@ -600,3 +600,16 @@ test('Google tilesets become preview-ready when Cesium first draws their content
   assert.equal(isPhotorealTileset(fakeTileset()), false);
   tileset.destroy();
 });
+
+test('tile request floors apply to the function-valued Cesium scheduler', () => {
+  function RequestScheduler() {}
+  RequestScheduler.maximumRequests = 50;
+  RequestScheduler.maximumRequestsPerServer = 18;
+  RequestScheduler.requestsByServer = {};
+  assert.equal(configureTileRequests({ RequestScheduler }), true);
+  assert.equal(
+    RequestScheduler.requestsByServer['tile.googleapis.com:443'],
+    18,
+  );
+  assert.equal(RequestScheduler.maximumRequests, 50);
+});

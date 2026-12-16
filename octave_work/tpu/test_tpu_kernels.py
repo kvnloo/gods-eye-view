@@ -413,5 +413,63 @@ class CivLodPipeline(unittest.TestCase):
         self.assertLessEqual(json.loads(out.stdout)["worst"], 1e-9)
 
 
+
+
+class Hum15V2ReachableAndAirlift(unittest.TestCase):
+    def test_verify_reachable_and_disconnected_metrics(self):
+        net = hum.build_network("rasuwa")
+        xA = hum.arm_a_stock(net)
+        m = net["exists"].copy()
+        m[:, 0] = False  # isolate zone 0 completely
+        d = net["demand"].copy()
+        F = hum.greedy_dispatch(net, xA, m, d)
+        v = hum.verify(net, xA, F, m, d)
+        self.assertEqual(sum(v["violations"].values()), 0)
+        self.assertGreater(v["disconnected_demand_pct"], 0.0)
+        self.assertAlmostEqual(v["disconnected_zone_frac"], 1.0 / net["Z"])
+        self.assertIsNotNone(v["reachable_unmet_pct"])
+        self.assertLess(v["reachable_unmet_pct"], v["unmet_pct"])
+        # All-disconnected world yields reachable_unmet_pct=None and 100% disconnected demand
+        m_zero = np.zeros_like(m)
+        v0 = hum.verify(net, xA, np.zeros_like(F), m_zero, d)
+        self.assertIsNone(v0["reachable_unmet_pct"])
+        self.assertAlmostEqual(v0["disconnected_demand_pct"], 100.0)
+
+    def test_multimodal_airlift_verifier_and_repair(self):
+        net = hum.attach_airlift(hum.build_network("rasuwa"), fleet_frac=0.40, n_hubs=2, p_air_fail=0.04)
+        w = hum.generate_worlds(net, 4, seed=4242)
+        xA = hum.arm_a_stock(net)
+        m, am, d = w["mask"][0], w["air_mask"][0], w["demand"][0]
+        Fr, Fa = hum.greedy_dispatch_multimodal(net, xA, m, am, d)
+        v = hum.verify(net, xA, Fr, m, d, F_air=Fa, air_mask=am)
+        self.assertEqual(sum(v["violations"].values()), 0)
+        # Injected airlift hub cap violation is caught
+        Fa_bad = Fa.copy()
+        hub = net["airlift"]["hubs"][0]
+        Fa_bad[0, hub, 0] += net["airlift"]["hub_cap"][hub] + 10.0
+        vb = hum.verify(net, xA, Fr, m, d, F_air=Fa_bad, air_mask=am)
+        self.assertGreater(vb["violations"]["air_hub_capacity"], 0)
+        # Repair fixes all injected violations
+        Fr_fix, Fa_fix = hum.repair_flows_multimodal(net, Fr, Fa_bad, xA, m, am, d)
+        vf = hum.verify(net, xA, Fr_fix, m, d, F_air=Fa_fix, air_mask=am)
+        self.assertEqual(sum(vf["violations"].values()), 0)
+
+    @unittest.skipUnless(HAVE_JAX and HAVE_SCIPY, "jax + scipy required")
+    def test_multimodal_smoke_pipeline(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            cfg = hum.parse(["--smoke", "--theaters", "rasuwa,harvey,darfur", "--airlift", "--out-dir", str(tmp)])
+            rec = hum.run(cfg)
+            self.assertEqual(rec["total_violations"], 0)
+            self.assertTrue(rec["aa_identical_all"])
+            self.assertIn("pooled_road_only", rec)
+            self.assertIn("reachable_p95_unmet_pct", rec["pooled_road_only"]["C_minimax_regret"])
+            self.assertIn("disconnected_demand_p95_pct", rec["pooled_road_only"]["C_minimax_regret"])
+            self.assertIn("airlift_delivered_share_mean_pct", rec["pooled"]["C_minimax_regret"])
+            self.assertLess((tmp / "relief_policy_v1.json").stat().st_size, 200_000)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

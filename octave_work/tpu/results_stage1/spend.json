@@ -1,29 +1,9 @@
 {
- "run_id": "20261216T082836Z-0bc34b",
+ "run_id": "20261216T155442Z-511259",
  "zone": "us-east1-d",
  "accelerator": "v6e-4",
+ "tpu_billed_window_s": 558,
  "price_per_hr": 2.41666,
- "tpu_billed_window_s": 896,
- "est_usd": 0.6015,
- "basis": "upper bound reconstructed from GCP audit log: CreateQueuedResource 2026-12-16T08:28:43Z -> DeleteNode 08:43:39Z; launcher-local spend.json lost when Studio /Volumes/Ephemeral/wt checkout was pruned",
- "duplicate_attempts": [
-  {
-   "run_id": "20261216T082841Z-45c361",
-   "zone": "us-central1-a",
-   "accelerator": "v5litepod-4",
-   "price_per_hr": 1.50918,
-   "outcome": "spot-preempted 08:59:44Z before DONE (guest.log only)",
-   "active_s_est": 330,
-   "est_usd": 0.1383,
-   "upper_bound_s": 1969,
-   "upper_bound_usd": 0.8254
-  },
-  {
-   "run_id": "20261216T082831Z-4b9f25",
-   "zone": "us-central1-a",
-   "accelerator": "v6e-4",
-   "outcome": "FAILED no capacity, never ACTIVE",
-   "est_usd": 0.0
-  }
- ]
+ "est_usd": 0.3746,
+ "price_basis": "Cloud Billing Catalog 6F81-5844-456A Spot rate (min 60s), estimated not billing-verified"
 }

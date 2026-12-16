@@ -6,7 +6,9 @@ import {
   checkProvenance,
   humReliefEnabled,
   mountHumReliefLens,
+  HUM_RELIEF_BADGE_ID,
   reliefLensGeoJson,
+  renderHumReliefBadge,
   sha256Hex,
   synergyReceiptBlock,
   toSynergyTaskReceipt,
@@ -177,4 +179,38 @@ test('mount imports one verified GeoJSON file and refuses a tampered policy', as
   });
   assert.deepEqual(tampered, { refused: ['policy hash not in bundle'] });
   assert.equal(imported.length, 1);
+});
+
+test('renderHumReliefBadge creates a visible L4 / L0-synthetic epistemic badge', () => {
+  const appended = [];
+  const attrs = {};
+  const fakeEl = {
+    id: '',
+    dataset: {},
+    style: { cssText: '' },
+    textContent: '',
+    setAttribute(k, v) {
+      attrs[k] = v;
+    },
+    remove() {},
+  };
+  const fakeDoc = {
+    getElementById: () => null,
+    createElement: () => fakeEl,
+    body: {
+      appendChild(el) {
+        appended.push(el);
+      },
+    },
+  };
+  const badge = renderHumReliefBadge(policy, bundle, policySha, fakeDoc);
+  assert.equal(badge, fakeEl);
+  assert.equal(appended.length, 1);
+  assert.equal(badge.id, HUM_RELIEF_BADGE_ID);
+  assert.equal(badge.dataset.stratum, 'L4');
+  assert.equal(badge.dataset.stage0Tag, 'L0/synthetic');
+  assert.equal(badge.dataset.fieldObservation, 'false');
+  assert.equal(attrs.role, 'status');
+  assert.match(badge.textContent, /L0\/synthetic/);
+  assert.match(badge.textContent, /NO FIELD OBS/);
 });

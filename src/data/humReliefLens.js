@@ -67,6 +67,7 @@ export function reliefLensGeoJson(policy) {
     const base = { theater: key, theater_label: th.label ?? key, ...tag };
     const c = th.metrics_holdout?.C_minimax_regret ?? {};
     const a = th.metrics_holdout?.A_greedy_nearest ?? {};
+    const cr = th.metrics_holdout_road_only?.C_minimax_regret ?? c;
     th.depots.forEach((d, i) => {
       features.push({
         type: 'Feature',
@@ -77,10 +78,21 @@ export function reliefLensGeoJson(policy) {
           name: d.name,
           depot: i,
           capacity_t: round(d.capacity_t),
+          airlift_hub: Boolean(d.airlift_hub),
+          airlift_hub_cap_t:
+            d.airlift_hub_cap_t == null ? 0 : round(d.airlift_hub_cap_t),
           prepositioned_t_C: round(sum(d.prepositioned_t?.C)),
           prepositioned_t_A: round(sum(d.prepositioned_t?.A)),
           p95_unmet_pct_C: round(c.p95_unmet_pct),
           p95_unmet_pct_A: round(a.p95_unmet_pct),
+          reachable_p95_unmet_pct_C:
+            cr.reachable_p95_unmet_pct == null
+              ? null
+              : round(cr.reachable_p95_unmet_pct),
+          disconnected_demand_p95_pct:
+            cr.disconnected_demand_p95_pct == null
+              ? null
+              : round(cr.disconnected_demand_p95_pct),
         },
       });
     });
@@ -286,9 +298,56 @@ export function synergyReceiptBlock(receipt) {
  * Fetch, verify and import the lens through the TOOLS ▸ Import handle.
  * Returns the import outcome, or `{ refused }` when provenance fails.
  */
+export const HUM_RELIEF_BADGE_ID = 'gev-hum-relief-provenance-badge';
+
+/** Render a visible L0/synthetic epistemic provenance badge in the DOM (when available). */
+export function renderHumReliefBadge(
+  policy,
+  bundle,
+  policySha256,
+  doc = globalThis.document,
+) {
+  if (!doc?.createElement || !doc.body) return null;
+  const existing = doc.getElementById?.(HUM_RELIEF_BADGE_ID);
+  if (existing) existing.remove();
+  const badge = doc.createElement('aside');
+  badge.id = HUM_RELIEF_BADGE_ID;
+  badge.setAttribute('role', 'status');
+  badge.setAttribute('aria-label', 'HUM-15 epistemic provenance');
+  badge.dataset.stratum = bundle?.layer ?? 'L4';
+  badge.dataset.stage0Tag = 'L0/synthetic';
+  badge.dataset.fieldObservation = 'false';
+  badge.dataset.policySha256 = String(policySha256 ?? '').slice(0, 12);
+  const c = policy?.pooled_holdout?.C_minimax_regret ?? {};
+  const modeLabel =
+    policy?.mode === 'multimodal_road_airlift' ? 'ROAD + AIRLIFT' : 'ROAD ONLY';
+  const unmetStr =
+    c.p95_unmet_pct != null ? `p95 unmet ${round(c.p95_unmet_pct, 1)}%` : '';
+  const shaShort = String(policySha256 ?? '').slice(0, 8);
+  badge.style.cssText =
+    'position:fixed;left:14px;bottom:54px;z-index:2600;max-width:340px;' +
+    'padding:8px 11px;border-radius:8px;border:1px solid rgba(245,158,11,0.72);' +
+    'background:rgba(10,14,20,0.88);color:#f8fafc;font:600 11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;' +
+    'box-shadow:0 4px 16px rgba(0,0,0,0.45);pointer-events:auto;';
+  badge.textContent =
+    `HUM-15 RELIEF (${modeLabel}) · ${bundle?.layer ?? 'L4'} MODEL · L0/synthetic · ` +
+    `NO FIELD OBS${unmetStr ? ` · ${unmetStr}` : ''}${shaShort ? ` · sha:${shaShort}` : ''}`;
+  doc.body.appendChild(badge);
+  return badge;
+}
+
+/**
+ * Fetch, verify and import the lens through the TOOLS ▸ Import handle.
+ * Returns the import outcome, or `{ refused }` when provenance fails.
+ */
 export async function mountHumReliefLens(
   geoImport,
-  { fetchImpl = globalThis.fetch, base = HUM_RELIEF_BASE, subtle } = {},
+  {
+    fetchImpl = globalThis.fetch,
+    base = HUM_RELIEF_BASE,
+    subtle,
+    doc = globalThis.document,
+  } = {},
 ) {
   if (!geoImport?.importFiles) return { refused: ['no import handle'] };
   const get = async (name) => {
@@ -300,14 +359,16 @@ export async function mountHumReliefLens(
     get('relief_policy_v1.json'),
     get('claim_bundle.v1.json'),
   ]);
-  const verdict = checkProvenance(
-    JSON.parse(bundleText),
-    await sha256Hex(policyText, subtle),
-  );
+  const policySha = await sha256Hex(policyText, subtle);
+  const bundle = JSON.parse(bundleText);
+  const verdict = checkProvenance(bundle, policySha);
   if (!verdict.ok) return { refused: verdict.problems };
-  const geojson = JSON.stringify(reliefLensGeoJson(JSON.parse(policyText)));
+  const policy = JSON.parse(policyText);
+  const geojson = JSON.stringify(reliefLensGeoJson(policy));
   const file = new File([geojson], HUM_RELIEF_FILE, {
     type: 'application/geo+json',
   });
-  return { imported: await geoImport.importFiles([file]) };
+  const imported = await geoImport.importFiles([file]);
+  renderHumReliefBadge(policy, bundle, policySha, doc);
+  return { imported };
 }

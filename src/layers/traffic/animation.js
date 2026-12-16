@@ -396,7 +396,7 @@ export function createAnimation({ state: layerState, services, parts }) {
     pace.set(Math.min(maxHz, desired));
   }
 
-  function syncRenderDemand() {
+  function syncRenderDemand(refreshPace = true) {
     // Hidden dots (`dots` off) need no frames; lines-only views idle at 0 Hz.
     const needed = Boolean(
       layerState._enabled &&
@@ -405,7 +405,7 @@ export function createAnimation({ state: layerState, services, parts }) {
     );
     if (!needed && layerState._heightPending) parts.retention.finishHeights();
     if (needed === Boolean(layerState._renderHeld)) {
-      if (needed && pace) {
+      if (needed && pace && refreshPace) {
         paceReadMs = -Infinity;
         updateRenderPace(Date.now());
       }
@@ -694,7 +694,9 @@ export function createAnimation({ state: layerState, services, parts }) {
    * so 2D detection brackets stay pixel-locked between 125 ms label solves.
    */
   function animate() {
-    syncRenderDemand();
+    // Only external population/style changes invalidate the speed reading.
+    // An ordinary frame measures at PACE_READ_MS after updating positions.
+    syncRenderDemand(false);
     if (!layerState._renderHeld) return;
     const now = Date.now();
     const dt = layerState._lastAnimTime

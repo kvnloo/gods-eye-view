@@ -989,6 +989,12 @@ export function createCesiumDraw({
     record.listeners.drawn?.clear();
   }
 
+  function samePointOrder(items, list) {
+    let i = 0;
+    for (const id of items.keys()) if (list[i++].id !== id) return false;
+    return true;
+  }
+
   function makeSet(kind, spec, build) {
     if (sets.has(spec.id) || fieldPart.has(spec.id))
       throw new Error(`a set with id ${spec.id} is live`);
@@ -1066,6 +1072,20 @@ export function createCesiumDraw({
       id: spec.id,
       set(list) {
         checkPulses(list);
+        // A replacement with the same ordered point ids can keep its
+        // collection and pick ids. A reorder or duplicate needs the normal
+        // rebuild to preserve draw order and last-writer semantics.
+        if (
+          kind === 'points' &&
+          record.pointHost &&
+          list.length === items.size &&
+          samePointOrder(items, list) &&
+          patchPoints(record, list)
+        ) {
+          for (const item of list) items.set(item.id, item);
+          requestRender();
+          return;
+        }
         if (onGpu(record, list, true)) {
           items.clear();
           for (const item of list) items.set(item.id, item);
@@ -2137,10 +2157,14 @@ export function createCesiumDraw({
    * of a culled set it stays hidden, even when the update comes after this
    * frame's cull (a frame listener that moves its items).
    */
-  function shownNow(record, placed) {
+  function shownNow(record, placed, horizon) {
     if (!placed.shown || placed.clustered) return false;
     if (!record.spec.horizonCull) return placed.shown;
-    return horizonNow()?.isPointVisible(placed.position) ?? true;
+    return (
+      (horizon === undefined ? horizonNow() : horizon)?.isPointVisible(
+        placed.position,
+      ) ?? true
+    );
   }
 
   /** Each frame, before it draws: the flow lines' clock. */
@@ -3015,13 +3039,13 @@ export function createCesiumDraw({
 
   // Cesium packs visibility into a separate vertex attribute. Restoring only
   // the colours after both alphas reached zero can leave that attribute hidden.
-  function syncPointShown(record, placed, item) {
+  function syncPointShown(record, placed, item, horizon) {
     const point = placed.primitive;
     placed.shown =
       item.show !== false &&
       displayable(item.displayRange) &&
       (point.color.alpha !== 0 || point.outlineColor.alpha !== 0);
-    point.show = shownNow(record, placed);
+    point.show = shownNow(record, placed, horizon);
   }
 
   /** How a point primitive draws an unclamped point item. */
@@ -3243,6 +3267,8 @@ export function createCesiumDraw({
       )
         return false;
     }
+    const alpha = setAlphaOf(record);
+    const horizon = record.spec.horizonCull ? horizonNow() : null;
     for (const item of list) {
       const was = patchable.get(item.id);
       if (!was) {
@@ -3256,8 +3282,8 @@ export function createCesiumDraw({
         was.primitive.position = was.placed.position;
       }
       if (was.dot === undefined) {
-        patchLook(was, item, setAlphaOf(record));
-        syncPointShown(record, was.placed, item);
+        patchLook(was, item, alpha);
+        syncPointShown(record, was.placed, item, horizon);
       } else {
         was.primitive.distanceDisplayCondition = displayConditionOf(
           item.displayRange,

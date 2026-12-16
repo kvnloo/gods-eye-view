@@ -10646,3 +10646,31 @@ test('beforeRender skips billboard dissolve scans for static icon sets and retir
   dissolveSet.dispose();
   staticSet.dispose();
 });
+
+test('same-order point snapshots retain picks and re-evaluate the horizon, reordered snapshots rebuild', () => {
+  const { scene, draw } = drawOver();
+  const set = draw.points({ id: 'events', horizonCull: true });
+  const pin = (id, lon, meta) => ({
+    id,
+    pos: { lon, lat: 0, height: 5 },
+    pixelSize: 6,
+    color: [1, 0, 0, 1],
+    meta,
+  });
+  set.set([pin('a', 0, 1), pin('b', 180, 2)]);
+  const host = scene.added[0];
+  const pick = host.get(0).id;
+  assert.ok(host.get(0).show);
+  assert.ok(!host.get(1).show);
+  set.set([pin('a', 180, 3), pin('b', 0, 4)]);
+  assert.equal(scene.added[0], host);
+  assert.equal(host.get(0).id, pick);
+  assert.equal(pick.meta, 3);
+  assert.ok(!host.get(0).show);
+  assert.ok(host.get(1).show);
+  set.set([pin('b', 0, 5), pin('a', 180, 6)]);
+  assert.equal(scene.added[0].get(0).id.id, 'b');
+  set.set([pin('a', 0, 7), pin('a', 0, 8)]);
+  assert.equal(set.size(), 1);
+  assert.equal(scene.added[0].get(0).id.meta, 8);
+});

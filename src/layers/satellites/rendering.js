@@ -761,7 +761,7 @@ export function createRendering({
   }
 
   /** Send the dots changed since the last frame to the points set. */
-  function _flushPoints() {
+  function _flushPoints(options) {
     if (!sets) return;
     if (cleared) {
       cleared = false;
@@ -784,7 +784,7 @@ export function createRendering({
       }
       dirty.clear();
       flushItems.length = count;
-      if (count) sets.points.upsert(flushItems);
+      if (count) sets.points.upsert(flushItems, options);
     }
   }
 
@@ -1385,8 +1385,10 @@ export function createRendering({
   let lastRegionalSpotlightMs = Number.NEGATIVE_INFINITY;
   const REGIONAL_SPOTLIGHT_RECONCILE_MS = 500;
 
+  const siderealDate = new Date(0);
   function _reckonPoints(nowMs, { roundRobinCore = false } = {}) {
-    const gmst = gstime(new Date(nowMs));
+    siderealDate.setTime(nowMs);
+    const gmst = gstime(siderealDate);
     // The pace's reading, at most every PACE_READ_MS: how far the fastest
     // dot in view moved on screen since the last one.
     const wallMs = performance.now();
@@ -1497,13 +1499,15 @@ export function createRendering({
    * @param {{frame: number}} [t] The frame port's tick.
    */
 
+  const currentFrame = { requestRender: false };
   function _preRenderTick(t) {
     if (layerState._enabled) _tick();
     // The frame's sample is taken from here on (the tracked dot above was
     // drawn from the last one, as the camera framed it).
     renderedFrame = Number.isFinite(t?.frame) ? t.frame : renderedFrame + 1;
     if (layerState._enabled) _tickAfterFrame();
-    _flushPoints();
+    // Already drawing. The pace owns the next frame, including at idle.
+    _flushPoints(currentFrame);
     _applyPace();
   }
 

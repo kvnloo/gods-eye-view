@@ -24,6 +24,36 @@ const DARK_CASING_STYLE = Object.freeze({
 const BUCKET_RANK = Object.freeze({ jam: 0, slow: 1, free: 2 });
 
 export function createRendering({ state: layerState, parts }) {
+  // The submitted positions are copies. Compare against those, since height
+  // refinement mutates road waypoints in place between flow updates.
+  let drawnHeat = null;
+  function unchangedHeat(kept, specTable, clampTo) {
+    if (
+      !drawnHeat ||
+      drawnHeat.under !== layerState._heatSet ||
+      drawnHeat.over !== layerState._heatOverSet ||
+      drawnHeat.specTable !== specTable ||
+      drawnHeat.clampTo !== clampTo ||
+      drawnHeat.rows.length !== kept.length
+    )
+      return false;
+    for (let i = 0; i < kept.length; i++) {
+      const { bucket, road } = kept[i];
+      const row = drawnHeat.rows[i];
+      if (
+        bucket !== row.bucket ||
+        road.waypoints.length !== row.positions.length
+      )
+        return false;
+      for (let j = 0; j < row.positions.length; j++) {
+        const a = road.waypoints[j],
+          b = row.positions[j];
+        if (a.x !== b.x || a.y !== b.y || a.z !== b.z) return false;
+      }
+    }
+    return true;
+  }
+
   /**
    * At high altitude only major roads render — shared by the render pass and
    * the late-flow glow-line rebuild so lines never mark roads without dots.
@@ -44,6 +74,7 @@ export function createRendering({ state: layerState, parts }) {
   /** Take every road line down and reset any alpha modulation. */
 
   function removeHeatLines() {
+    drawnHeat = null;
     if (layerState._heatLineCount) {
       layerState._heatSet?.clear();
       layerState._heatOverSet?.clear();
@@ -136,6 +167,17 @@ export function createRendering({ state: layerState, parts }) {
       ? LOW_TIER_LINE_SPEC[profile] || LOW_TIER_LINE_SPEC.normal
       : GLOW_LINE_SPEC[profile] || GLOW_LINE_SPEC.normal;
 
+    if (layerState._heatAlphaModulated) {
+      layerState._heatOverSet?.setOptions?.({ alpha: 1 });
+      layerState._heatSet.setOptions?.({ alpha: 1 });
+      layerState._heatAlphaModulated = false;
+    }
+    const clampTo = showAllBuckets ? 'both' : 'tiles';
+    if (unchangedHeat(kept, specTable, clampTo)) {
+      parts.animation.syncRenderDemand?.();
+      return;
+    }
+    const rows = [];
     const styles = {};
     for (const bucket of ['free', 'slow', 'jam']) {
       const spec = specTable[bucket];
@@ -149,12 +191,12 @@ export function createRendering({ state: layerState, parts }) {
     const overJam = [];
     const jamItems = [];
     const hasOverSet = Boolean(layerState._heatOverSet);
-    const clampTo = showAllBuckets ? 'both' : 'tiles';
 
     for (let i = 0; i < kept.length; i++) {
       const { road, bucket } = kept[i];
       const spec = specTable[bucket];
       const positions = road.waypoints.map((p) => ({ x: p.x, y: p.y, z: p.z }));
+      rows.push({ bucket, positions });
       if (!lowTier && spec.casing) {
         casings.push({
           id: `heat:c:${i}`,
@@ -187,16 +229,18 @@ export function createRendering({ state: layerState, parts }) {
       ...underByBucket.slow,
       ...underByBucket.jam,
     ];
-    if (layerState._heatAlphaModulated) {
-      layerState._heatOverSet?.setOptions?.({ alpha: 1 });
-      layerState._heatSet.setOptions?.({ alpha: 1 });
-      layerState._heatAlphaModulated = false;
-    }
     if (underItems.length || layerState._heatLineCount)
       layerState._heatSet.set(underItems);
     if (hasOverSet && (overJam.length || layerState._heatOverSet.size?.()))
       layerState._heatOverSet.set(overJam);
 
+    drawnHeat = {
+      under: layerState._heatSet,
+      over: layerState._heatOverSet,
+      specTable,
+      clampTo,
+      rows,
+    };
     layerState._heatJam = jamItems;
     layerState._heatJamStyle = styles.jam;
     layerState._heatLineCount = kept.length;
@@ -255,6 +299,9 @@ export function createRendering({ state: layerState, parts }) {
         base.color[3] * factor,
       ],
     };
+    // The fallback rewrites individual styles. A subsequent refresh must
+    // restore the base style even when the road coordinates stayed put.
+    drawnHeat = null;
     for (const item of jam) item.style = style;
     layerState._heatSet.upsert(jam);
   }

@@ -154,17 +154,18 @@ function imageUrl(image) {
 
 /** What a row's segment and course easing are written from: copies, a
  *  segment's points too when `deep` (a move's, written in place later). */
-function motionOf(item, deep = false) {
-  return {
-    pos: item.pos ? { ...item.pos } : undefined,
-    course: item.course,
-    motion: item.motion
-      ? deep
-        ? segmentCopy(item.motion)
-        : { ...item.motion }
-      : undefined,
-    courseGlide: item.courseGlide ? { ...item.courseGlide } : undefined,
-  };
+function motionOf(item, deep, own = {}) {
+  own.pos = item.pos ? copyFlat(own.pos, item.pos) : undefined;
+  own.course = item.course;
+  own.motion = item.motion
+    ? deep
+      ? segmentCopy(item.motion)
+      : copyFlat(own.motion, item.motion)
+    : undefined;
+  own.courseGlide = item.courseGlide
+    ? copyFlat(own.courseGlide, item.courseGlide)
+    : undefined;
+  return own;
 }
 
 /**
@@ -312,7 +313,15 @@ function segmentCopy(motion) {
 }
 
 /** Whether two `motionOf`s write the same segment. */
-const sameMotion = (a, b) => Boolean(a) && sameValue(a, b);
+function sameMotion(a, b) {
+  return (
+    Boolean(a) &&
+    a.course === b.course &&
+    sameValue(a.pos, b.pos) &&
+    sameValue(a.motion, b.motion) &&
+    sameValue(a.courseGlide, b.courseGlide)
+  );
+}
 
 /** Whether a value is an array or a typed array, read by value. */
 const listLike = (value) =>
@@ -675,9 +684,24 @@ export function createGpuIcons({
     });
     const msScratch = new Cesium.JulianDate();
     const dateScratch = new Date(0);
+    // Feed batches commonly share both segment endpoints in time. Cache
+    // two conversions only until the next epoch shift.
+    let lastMs = NaN,
+      previousMs = NaN,
+      lastTau,
+      previousTau;
     const tauOf = (ms) => {
+      if (ms === lastMs) return lastTau;
+      if (ms === previousMs) return previousTau;
       dateScratch.setTime(ms);
-      return set.seconds(Cesium.JulianDate.fromDate(dateScratch, msScratch));
+      const tau = set.seconds(
+        Cesium.JulianDate.fromDate(dateScratch, msScratch),
+      );
+      previousMs = lastMs;
+      previousTau = lastTau;
+      lastMs = ms;
+      lastTau = tau;
+      return tau;
     };
     const host = new IconSetPrimitive({
       set,
@@ -1138,9 +1162,12 @@ export function createGpuIcons({
       if (!motion && !added) return;
       // A write moving it as it already moves (a restyle, a focus change)
       // keeps its segment and course easing as they are.
-      const from = motionOf(item, moved.get(item.id) === item);
-      if (!added && sameMotion(written.get(item.id), from)) return;
-      written.set(item.id, from);
+      // Keep the original shallow endpoint identity for item upserts.
+      // The separate rebase snapshot in writeMoving owns its coordinates.
+      const last = written.get(item.id);
+      if (!added && sameMotion(last, item)) return;
+      const from = motionOf(item, moved.get(item.id) === item, last);
+      if (!last) written.set(item.id, from);
       writeMoving(row, from);
     }
 
@@ -1162,6 +1189,7 @@ export function createGpuIcons({
      * from the epoch moves no other row's.
      */
     function rewriteMoving() {
+      lastMs = previousMs = NaN;
       for (let row = 0; row < set.count; row++) {
         const id = set.idAt(row);
         const kept = drawn.get(id);

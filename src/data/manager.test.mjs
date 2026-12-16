@@ -3652,3 +3652,32 @@ test('periodic polls realign to the deadline after a between-ticks resume', asyn
 test('periodic polls realign to the deadline after a failed resume refresh', async (t) => {
   await resumeBetweenTicks(t, { failResume: true });
 });
+
+test('self-managed layer readouts share a timer per cadence through disable and teardown', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const manager = new DataLayerManager({});
+  let publications = 0;
+  manager.subscribeActivity((event) => {
+    if (event.type === 'status') publications++;
+  });
+  for (const id of ['flights', 'satellites', 'traffic']) {
+    const layer = makeSlowLayer(id, { updateInterval: 0 });
+    if (id === 'traffic') layer.module.statsRefreshInterval = 500;
+    manager.register(layer.module);
+    await manager.setEnabled(id, true);
+  }
+  const ticks = () => {
+    publications = 0;
+    t.mock.timers.tick(500);
+    t.mock.timers.tick(500);
+    return publications;
+  };
+  assert.equal(ticks(), 3);
+  await manager.setEnabled('flights', false);
+  assert.equal(ticks(), 3);
+  await manager.setEnabled('satellites', false);
+  assert.equal(ticks(), 2);
+  await manager.destroyAll();
+  assert.equal(ticks(), 0);
+  assert.equal(manager._statsTimers.size, 0);
+});

@@ -60,7 +60,8 @@ export function startApplicationChrome({
     .then(([restored] = []) => {
       if (disposed || signal.aborted) return;
       // A bare address, or a share of only a view, opens with the opening
-      // unless a newer navigation took the camera or the link was refused.
+      // unless a newer navigation took the camera, the link was refused,
+      // or startup placed the camera directly at a streamed view.
       // Hold the restored address through the flight so a reload or a copied
       // link opens at the destination.
       const shareLink = styleManager.shareLinkManager;
@@ -73,6 +74,7 @@ export function startApplicationChrome({
       const wanted =
         !!playOpening &&
         !navigatedSince &&
+        !restored?.placedAtBoot &&
         !shareLink?.rejectedShareCode &&
         (!styleManager.hasShareState || sharesOnlyAView(restored));
       if (wanted) shareLink?.holdWrites?.(true, 'opening');

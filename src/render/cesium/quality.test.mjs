@@ -41,12 +41,15 @@ function fixture({
   gl = null,
   adaptive = false,
   dpr = 1,
+  canvas,
 } = {}) {
   const primitives = new Collection();
   const scene = {
     preUpdate: event(),
     preRender: event(),
     postRender: event(),
+    camera: { moveStart: event(), moveEnd: event() },
+    canvas,
     primitives,
     globe: { maximumScreenSpaceError: 2 },
     msaaSupported,
@@ -498,4 +501,38 @@ test('the msaa default stays within what the context can draw', () => {
   assert.deepEqual(msaa.options, [0, 2]);
   assert.equal(msaa.default, 2);
   assert.equal(quality.get().msaa, 2);
+});
+
+test('native 8K uses a small buffer during startup and camera motion', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { scene, widget, quality, dispose, requests } = fixture({
+    adaptive: true,
+    dpr: 4,
+    canvas: { clientWidth: 1920, clientHeight: 1080 },
+  });
+  t.after(dispose);
+  quality.set({ pixelRatio: 4 });
+  assert.equal(widget.resolutionScale, 0.25);
+
+  t.mock.timers.tick(2200);
+  assert.equal(widget.resolutionScale, 1);
+  scene.camera.moveStart.raise();
+  assert.equal(widget.resolutionScale, 1 / 6);
+  scene.camera.moveEnd.raise();
+  assert.equal(widget.resolutionScale, 1);
+  assert.equal(requests.at(-1), 'quality');
+});
+
+test('camera motion leaves a fixed quality ratio alone', (t) => {
+  const { scene, widget, quality, dispose } = fixture({
+    adaptive: true,
+    dpr: 4,
+    canvas: { clientWidth: 1920, clientHeight: 1080 },
+  });
+  t.after(dispose);
+  quality.set({ pixelRatio: 2 });
+  scene.camera.moveStart.raise();
+  scene.camera.moveEnd.raise();
+  assert.equal(widget.resolutionScale, 2);
+  assert.equal(widget.useBrowserRecommendedResolution, true);
 });

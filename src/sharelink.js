@@ -423,7 +423,10 @@ export class ShareLinkManager {
   /**
    * Apply a parsed state to the viewer + style manager.
    */
-  async applyState(state, { applyCamera = true, navigationToken = null } = {}) {
+  async applyState(
+    state,
+    { applyCamera = true, navigationToken = null, cameraDurationS = 3 } = {},
+  ) {
     if (this._destroyed || !state)
       return { succeeded: false, reason: 'unavailable' };
     const view = {
@@ -459,7 +462,7 @@ export class ShareLinkManager {
       // navigation. A later user or voice command wins over delayed restore.
       this._camera.flyTo(view.destination, {
         orientation: view.orientation,
-        durationS: 3.0,
+        durationS: cameraDurationS,
         easing: 'cubicInOut',
         onComplete: () => {
           if (

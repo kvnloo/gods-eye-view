@@ -244,7 +244,16 @@ export class ShareRestoration {
         this.navigation._beginDeferredNavigation('shared view', {
           cancelPendingSelection: false,
         });
-      this._initialShareRestoreTimeout = setTimeout(() => {
+      // A cold camera-only photoreal link can start fetching its destination
+      // under the cover. Shares that restore layers or a subject still wait
+      // for the normal coordinated restore.
+      const placeAtBoot =
+        savedState.mapStack === 'photoreal' &&
+        !savedState.layerStateInvalid &&
+        !savedState.layerState?.enabledLayerIds?.length &&
+        !savedState.spotlight &&
+        savedState.shareView?.kind !== 'thing';
+      const restore = () => {
         this._initialShareRestoreTimeout = null;
         if (this._disposed) return;
         const generation = this._initialShareNavigationGeneration;
@@ -255,9 +264,14 @@ export class ShareRestoration {
           applyCamera,
           navigationToken: generation,
           layersPromise: this._layerStateRestorePromise,
+          ...(placeAtBoot && { cameraDurationS: 0 }),
           settle: (result) => this._settleInitialShareRestore(result),
         });
-      }, 1500);
+      };
+      this._initialShareRestoreTimeout = setTimeout(
+        restore,
+        placeAtBoot ? 0 : 1500,
+      );
     } else {
       this.syncShareState();
       if (this.shareLinkManager?.rejectedShareCode)
@@ -342,7 +356,7 @@ export class ShareRestoration {
    */
   async _runShareRestore(
     state,
-    { applyCamera, navigationToken, layersPromise, settle },
+    { applyCamera, navigationToken, layersPromise, cameraDurationS, settle },
   ) {
     const generation = this._shareRestoreGeneration;
     const current = () =>
@@ -382,12 +396,16 @@ export class ShareRestoration {
       const share = await this.shareLinkManager.applyState(state, {
         applyCamera,
         navigationToken,
+        ...(cameraDurationS !== undefined && { cameraDurationS }),
       });
       layers ??= await (layersPromise || Promise.resolve([]));
       if (!current()) return;
       const tracking =
         share.camera === 'applied'
-          ? await this._layerStateCoordinator?.restoreShareTrackingSelection?.()
+          ? ((await this._layerStateCoordinator?.restoreShareTrackingSelection?.()) ??
+            (cameraDurationS === 0
+              ? { status: 'skipped', reason: 'no-shared-target' }
+              : undefined))
           : {
               status: 'superseded',
               cleared:
@@ -413,6 +431,10 @@ export class ShareRestoration {
         tracking,
         navigationToken,
         thing: state?.shareView?.kind === 'thing',
+        ...(cameraDurationS === 0 &&
+          share.camera === 'applied' && {
+            placedAtBoot: true,
+          }),
       });
     } catch (error) {
       if (!current()) return;

@@ -32,6 +32,28 @@
  * `frame(t)`, the ratio goes out through `onChange`.
  */
 
+import { isHighResolution } from './memoryClass.js';
+
+const PREVIEW_PIXELS = 1920 * 1080;
+const MOTION_PIXELS = 1280 * 720;
+
+/**
+ * The temporary pixel ratio for a high-resolution drawing buffer, or null
+ * when the normal adaptive ladder should handle it. Use total pixels so
+ * native 8K monitors and 4× DPR displays follow the same budget.
+ */
+export function interactivePixelRatio(
+  width,
+  height,
+  nativeRatio,
+  moving = false,
+) {
+  if (!isHighResolution(width, height, nativeRatio)) return null;
+  return Math.sqrt(
+    (moving ? MOTION_PIXELS : PREVIEW_PIXELS) / (width * height),
+  );
+}
+
 /** Pixel ratios tried below the display's, highest first. */
 export const RATIO_STEPS = Object.freeze([3, 2, 1.5, 1]);
 /** One frame at 60 fps, ms. */

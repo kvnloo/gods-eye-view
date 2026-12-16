@@ -4,7 +4,11 @@
  * the routes `selectMapStartupRoute` (`src/maps/startupRoute.js`) names.
  */
 import { unloadFailedTiles } from './internals.js';
-import { browserMemoryClass, isConstrainedMemoryClass } from './memoryClass.js';
+import {
+  browserMemoryClass,
+  isConstrainedMemoryClass,
+  isHighResolution,
+} from './memoryClass.js';
 import { attachTileTreePruning } from './photorealTilePruning.js';
 import { openingPlaying } from '../../app/openingState.js';
 
@@ -14,6 +18,18 @@ export { browserMemoryClass, isConstrainedMemoryClass } from './memoryClass.js';
 const clean = (value) => String(value || '').trim();
 
 const MIB = 1024 * 1024;
+const photorealTilesets = new WeakSet();
+const visiblePhotorealTilesets = new WeakSet();
+
+/** Whether the tileset came from the application's Google tile loader. */
+export function isPhotorealTileset(tileset) {
+  return photorealTilesets.has(tileset);
+}
+
+/** Whether a streamed Google tileset has produced a visible preview tile. */
+export function hasPhotorealPreview(tileset) {
+  return visiblePhotorealTilesets.has(tileset);
+}
 
 /**
  * The photorealistic tileset's memory budget for a device. Desktops keep
@@ -37,7 +53,17 @@ export function photorealCacheBudget(device = {}) {
 }
 
 const browserBudget = () => photorealCacheBudget(browserMemoryClass());
-const browserStreaming = () => photorealStreamingOptions(browserMemoryClass());
+const highResolutionViewport = () =>
+  isHighResolution(
+    globalThis.innerWidth,
+    globalThis.innerHeight,
+    globalThis.devicePixelRatio ?? 1,
+  );
+const browserStreaming = () =>
+  photorealStreamingOptions({
+    ...browserMemoryClass(),
+    highResolution: highResolutionViewport(),
+  });
 
 /** The wait before failed tiles are asked for again, doubled up to the most. */
 export const TILE_RETRY_MS = 5_000;
@@ -135,6 +161,14 @@ export const TILE_REQUEST_LIMITS = Object.freeze({
   }),
 });
 
+const LARGE_VIEW_REQUEST_LIMITS = Object.freeze({
+  ...TILE_REQUEST_LIMITS,
+  requestsByServer: Object.freeze({
+    ...TILE_REQUEST_LIMITS.requestsByServer,
+    'tile.googleapis.com:443': 24,
+  }),
+});
+
 /**
  * Raise Cesium's request scheduler to at least `TILE_REQUEST_LIMITS`. A
  * Cesium without a scheduler (a test's stand-in) is left alone.
@@ -166,12 +200,23 @@ export function configureTileRequests(Cesium, limits = TILE_REQUEST_LIMITS) {
  * or <= 4 GB memory) disable `preloadFlightDestinations` so camera flights do
  * not prefetch a second city's 3D Tiles into memory while already in flight.
  *
- * @param {{touchOnly?: boolean, deviceMemory?: number}} [device]
+ * @param {{touchOnly?: boolean, deviceMemory?: number, highResolution?: boolean}} [device]
  */
 export function photorealStreamingOptions(device = {}) {
+  const constrained = isConstrainedMemoryClass(device);
   return {
     ...PHOTOREAL_STREAMING_OPTIONS,
-    preloadFlightDestinations: !isConstrainedMemoryClass(device),
+    preloadFlightDestinations: !constrained,
+    ...(device.highResolution && !constrained
+      ? {
+          // Leave a coarse ancestor available while prioritizing the nested
+          // tilesets and final detail over intermediate renderable levels.
+          baseScreenSpaceError: 8192,
+          skipScreenSpaceErrorFactor: 32,
+          skipLevels: 2,
+          progressiveResolutionHeightFraction: 0.35,
+        }
+      : {}),
   };
 }
 
@@ -208,7 +253,13 @@ export async function loadPhotorealisticTileset(
   const googleKey = clean(googleApiKey);
   const ionToken = clean(cesiumToken);
   const errors = [];
-  configureTileRequests(Cesium);
+  const limits =
+    highResolutionViewport() &&
+    !isConstrainedMemoryClass(browserMemoryClass()) &&
+    !globalThis.navigator?.connection?.saveData
+      ? LARGE_VIEW_REQUEST_LIMITS
+      : TILE_REQUEST_LIMITS;
+  configureTileRequests(Cesium, limits);
 
   const attempts = [];
   if (googleKey)
@@ -236,6 +287,11 @@ export async function loadPhotorealisticTileset(
       retryFailedTiles(tileset, requestRender);
       attachTileTreePruning(tileset);
       collideAfterOpening(tileset);
+      photorealTilesets.add(tileset);
+      const stopWatching = tileset.tileVisible?.addEventListener(() => {
+        visiblePhotorealTilesets.add(tileset);
+        stopWatching();
+      });
       return { tileset, route: attempt.route, errors };
     } catch (error) {
       errors.push(error instanceof Error ? error : new Error(String(error)));

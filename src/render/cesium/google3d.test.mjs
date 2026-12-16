@@ -9,6 +9,8 @@ import {
   createGoogleIonTileset,
   createGoogleTokenTileset,
   loadPhotorealisticTileset,
+  hasPhotorealPreview,
+  isPhotorealTileset,
   photorealCacheBudget,
   photorealStreamingOptions,
   PHOTOREAL_STREAMING_OPTIONS,
@@ -32,6 +34,7 @@ function fakeTileset(props) {
   return {
     ...props,
     tileFailed: new RealCesium.Event(),
+    tileVisible: new RealCesium.Event(),
     allTilesLoaded: new RealCesium.Event(),
     root: { _contentState: 3, children: [] },
     destroy() {},
@@ -567,4 +570,33 @@ test('a Cesium without a request scheduler is left alone', async (t) => {
   });
   assert.equal(route, 'google-direct');
   assert.ok(!('RequestScheduler' in Cesium));
+});
+
+test('high-resolution desktop skips more intermediate tiles without taking sibling requests', () => {
+  const standard = photorealStreamingOptions();
+  const large = photorealStreamingOptions({ highResolution: true });
+  assert.ok(large.baseScreenSpaceError > standard.baseScreenSpaceError);
+  assert.ok(
+    large.skipScreenSpaceErrorFactor > standard.skipScreenSpaceErrorFactor,
+  );
+  assert.ok(large.skipLevels > standard.skipLevels);
+  assert.equal(large.loadSiblings, false);
+  assert.equal(large.foveatedMinimumScreenSpaceErrorRelaxation, 0);
+  assert.deepEqual(
+    photorealStreamingOptions({ highResolution: true, deviceMemory: 4 }),
+    photorealStreamingOptions({ deviceMemory: 4 }),
+  );
+});
+
+test('Google tilesets become preview-ready when Cesium first draws their content', async () => {
+  const { tileset } = await loadPhotorealisticTileset(fakeCesium(), {
+    googleApiKey: 'fixture-key',
+  });
+  assert.equal(isPhotorealTileset(tileset), true);
+  assert.equal(hasPhotorealPreview(tileset), false);
+  tileset.tileVisible.raiseEvent({});
+  assert.equal(hasPhotorealPreview(tileset), true);
+  assert.equal(tileset.tileVisible.numberOfListeners, 0);
+  assert.equal(isPhotorealTileset(fakeTileset()), false);
+  tileset.destroy();
 });

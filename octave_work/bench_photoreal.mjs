@@ -332,6 +332,9 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     }
   });
 
+  await page.evaluateOnNewDocument(() => {
+    globalThis.__gevAdaptiveTrace = [];
+  });
   await page.evaluateOnNewDocument((preset) => {
     try {
       if (preset) localStorage.setItem('godsEyeView.qualityPreset', preset);
@@ -439,6 +442,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   const afterCanvas = await canvasSize();
   if (args.shots) await page.screenshot({ path: path.join(args.shots, `${args.label}_${args.scenario}_${tag}_parked.png`) });
   const events = await page.evaluate(() => window.__pr.events);
+  const adaptiveTrace = await page.evaluate(() => (globalThis.__gevAdaptiveTrace || []).slice(-60));
   const pointer = events.filter((e) => /pointer|mouse/.test(e.name)).map((e) => e.duration);
   await page.close();
 
@@ -474,6 +478,7 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
     camera_height_hud: cameraHeight,
     canvas_idle: idleCanvas,
     canvas_motion: motionCanvas,
+    adaptive_trace_tail: adaptiveTrace,
     canvas_after_idle: afterCanvas,
     orbit_p50_ms: round(pct(deltas, 50)),
     orbit_p95_ms: round(pct(deltas, 95)),

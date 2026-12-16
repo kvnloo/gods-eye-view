@@ -225,6 +225,7 @@ export function createCesiumQuality(
     ? createAdaptiveRatio({
         display: devicePixelRatio,
         onChange: (ratio) => {
+          globalThis.__gevAdaptiveTrace?.push(['change', Math.round(performance.now()), ratio]);
           if (followsAdaptive) applyNative(ratio);
         },
       })
@@ -460,6 +461,12 @@ export function createCesiumQuality(
               camPos[2] = p.z;
             }
             // The draw's own time tells a slow frame from an idle gap.
+            globalThis.__gevAdaptiveTrace?.push([
+              'frame',
+              Math.round(tickStarted ? started : now),
+              started === null ? null : Math.round(now - started),
+              moving,
+            ]);
             adaptiveRatio.frame(
               tickStarted ? started : now,
               started === null ? undefined : now - started,

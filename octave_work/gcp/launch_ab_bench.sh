@@ -140,7 +140,7 @@ CREATE_CMD=(
   --boot-disk-size=100GB
   --boot-disk-type=pd-balanced
   --scopes=https://www.googleapis.com/auth/devstorage.read_write
-  --labels="sprint=gev-opt,owner=kvnloo,budget-cap=500,ttl-min=60"
+  --labels="sprint=gev-opt,owner=kvnloo,budget-cap=500,ttl-min=60,run-id=$(printf '%s' "${RUN_ID}" | tr 'A-Z' 'a-z')"
   "${META_FLAGS[@]}"
 )
 
@@ -202,7 +202,7 @@ if "${CREATE_CMD[@]}"; then
   VM_CREATED=1
 else
   if [[ "${MODE}" == "gpu" ]]; then
-    for fb_zone in us-east1-b us-east1-d us-east1-c us-west1-b us-west1-a us-central1-a us-central1-b us-central1-c; do
+    for fb_zone in us-east1-b us-east1-c us-east1-d us-central1-c; do
       [[ "${fb_zone}" == "${ZONE}" ]] && continue
       echo "[LAUNCH] Retrying Spot L4 in fallback zone ${fb_zone}..."
       python3 "${SCRIPT_DIR}/watchdog.py" \

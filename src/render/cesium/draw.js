@@ -3700,18 +3700,16 @@ export function createCesiumDraw({
    */
   function linePositions(item, times = null, timesOut = null) {
     const flat = item.positions instanceof Float64Array;
-    const points = [];
     const n = flat ? item.positions.length / 3 : item.positions.length;
+    const points = new Array(n);
     for (let i = 0; i < n; i++)
-      points.push(
-        flat
-          ? new Cesium.Cartesian3(
-              item.positions[i * 3],
-              item.positions[i * 3 + 1],
-              item.positions[i * 3 + 2],
-            )
-          : toCartesian(item.positions[i]),
-      );
+      points[i] = flat
+        ? new Cesium.Cartesian3(
+            item.positions[i * 3],
+            item.positions[i * 3 + 1],
+            item.positions[i * 3 + 2],
+          )
+        : toCartesian(item.positions[i]);
     if (item.mode !== 'geodesic') {
       if (timesOut) for (let i = 0; i < n; i++) timesOut.push(times[i]);
       return points;
@@ -4955,13 +4953,29 @@ export function createCesiumDraw({
     };
   }
 
-  /** A line's positions as one flat array of numbers, to compare. */
+  /**
+   * A line's positions as one flat array of numbers, to compare: one exact
+   * Float64Array, so a thousand lines kept to compare grow no plain arrays
+   * and leave no spare capacity on the JS heap.
+   */
   function flatPositions(positions) {
-    if (positions instanceof Float64Array) return Array.from(positions);
-    const flat = [];
-    for (const p of positions)
-      if ('x' in p) flat.push(p.x, p.y, p.z);
-      else flat.push(p.lon, p.lat, p.height ?? 0, NaN);
+    if (positions instanceof Float64Array) return positions.slice();
+    let count = 0;
+    for (const p of positions) count += 'x' in p ? 3 : 4;
+    const flat = new Float64Array(count);
+    let at = 0;
+    for (const p of positions) {
+      if ('x' in p) {
+        flat[at++] = p.x;
+        flat[at++] = p.y;
+        flat[at++] = p.z;
+      } else {
+        flat[at++] = p.lon;
+        flat[at++] = p.lat;
+        flat[at++] = p.height ?? 0;
+        flat[at++] = NaN;
+      }
+    }
     return flat;
   }
 

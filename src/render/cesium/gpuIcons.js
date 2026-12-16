@@ -578,6 +578,11 @@ export function createGpuIcons({
   function check(items, spec = {}, record = null) {
     // Atlas slots these items would take anew: they must all fit.
     const fresh = new Set();
+    // The last slot key made: a set of one image asks for it per item, and
+    // builds its string once.
+    let lastPx = -1;
+    let lastUrl = null;
+    let lastKey = '';
     // The sheets the set currently draws views from: its active record slots,
     // then these items' in turn, at most MAX_SET_SHEETS.
     let sheets = record?.sheets ? record.sheets.filter(Boolean) : null;
@@ -641,7 +646,14 @@ export function createGpuIcons({
             'an image is a URL, SVG, blob, keyed canvas or atlas slot',
           );
         const px = rasterPxOf(url, item);
-        if (url !== null && !iconAtlas.has(url, px)) fresh.add(`${px}|${url}`);
+        if (url !== null && !iconAtlas.has(url, px)) {
+          if (px !== lastPx || url !== lastUrl) {
+            lastPx = px;
+            lastUrl = url;
+            lastKey = `${px}|${url}`;
+          }
+          fresh.add(lastKey);
+        }
       }
     }
     // As many as this scene's context addresses (all of them on WebGL 2).

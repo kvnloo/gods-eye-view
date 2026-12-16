@@ -12,11 +12,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT="${GCP_PROJECT_ID:-kraj-gpu-credits}"
 BUCKET="${GCS_BUCKET:-gs://kraj-gpu-credits-phase0/gev-opt}"
-RUN_ID=""; CAND=""; CTRL="bab2cc08e"; PANELS="dense"; BLOCKS=8; ZONE_PREF=""; OUT_DIR="."; DRY=0
+RUN_ID=""; CAND=""; CTRL="bab2cc08e"; PANELS="dense"; BLOCKS=8; PROFILE=0; ZONE_PREF=""; OUT_DIR="."; DRY=0
 MACHINE_TYPE="g2-standard-8"; MAX_S=3600
 while [[ $# -gt 0 ]]; do case "$1" in
   --run-id) RUN_ID="$2"; shift 2;; --cand) CAND="$2"; shift 2;; --ctrl) CTRL="$2"; shift 2;;
-  --panels) PANELS="$2"; shift 2;; --blocks) BLOCKS="$2"; shift 2;; --zone) ZONE_PREF="$2"; shift 2;; --out-dir) OUT_DIR="$2"; shift 2;;
+  --panels) PANELS="$2"; shift 2;; --blocks) BLOCKS="$2"; shift 2;; --profile) PROFILE=1; shift;; --zone) ZONE_PREF="$2"; shift 2;; --out-dir) OUT_DIR="$2"; shift 2;;
   --dry-run) DRY=1; shift;; *) echo "unknown $1" >&2; exit 2;; esac; done
 [[ "$RUN_ID" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || { echo "bad --run-id" >&2; exit 2; }
 [[ "$CAND" =~ ^[0-9a-f]{40}$ ]] || { echo "--cand must be a full 40-char sha" >&2; exit 2; }
@@ -27,7 +27,7 @@ ZONES=(us-east1-b us-east1-c us-east1-d us-central1-a us-central1-b us-central1-
 [[ -n "$ZONE_PREF" ]] && ZONES=("$ZONE_PREF" "${ZONES[@]/$ZONE_PREF}")
 TMP="$(mktemp -d)"; STARTUP="$TMP/startup.sh"
 sed -e "s|__RUN_ID__|${VM_NAME}|" -e "s|__CAND_SHA__|${CAND}|" -e "s|__CTRL_SHA__|${CTRL}|" \
-    -e "s|__OUT_GCS__|${OUT_GCS}|" -e "s|__PANELS__|${PANELS}|" -e "s|__BLOCKS__|${BLOCKS}|" "${SCRIPT_DIR}/multilayer_vm_runner.sh" > "$STARTUP"
+    -e "s|__OUT_GCS__|${OUT_GCS}|" -e "s|__PANELS__|${PANELS}|" -e "s|__BLOCKS__|${BLOCKS}|" -e "s|__PROFILE__|${PROFILE}|" "${SCRIPT_DIR}/multilayer_vm_runner.sh" > "$STARTUP"
 VM_ZONE=""; START=0
 cleanup() {
   rc=$?

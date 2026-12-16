@@ -96,5 +96,10 @@ for panel in $PANELS; do
   gcloud storage cp "$WORK/score_$panel.json" "$OUT_GCS/score_$panel.json" || true
   gcloud storage cp "$WORK/run_$panel.stderr" "$OUT_GCS/run_$panel.stderr" || true
 done
+if [ "__PROFILE__" = 1 ]; then
+  # Allocation attribution on the real L4 (unminified candidate, sampling heap profiler).
+  (cd "$WORK/repo" && node octave_work/multilayer/build_dbg.mjs "$WORK/armBd" && DENSE_ROADS=1 timeout 1500 node octave_work/multilayer/profile_heap.mjs "$WORK/armBd" gpu > "$WORK/profile_l4.log" 2>&1) || true
+  gcloud storage cp "$WORK/profile_l4.log" "$OUT_GCS/profile_l4.log" || true
+fi
 nvidia-smi -q > "$WORK/nvidia_smi.txt" 2>&1; gcloud storage cp "$WORK/nvidia_smi.txt" "$OUT_GCS/nvidia_smi.txt" || true
 finish "$RC"

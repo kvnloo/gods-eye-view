@@ -10,7 +10,10 @@ import {
   createGoogleTokenTileset,
   loadPhotorealisticTileset,
   photorealCacheBudget,
+  lodArmFromSearch,
+  lodPolicyStreaming,
   photorealStreamingOptions,
+  withLodArm,
   PHOTOREAL_STREAMING_OPTIONS,
   TILE_REQUEST_LIMITS,
   TILE_RETRY_MAX_MS,
@@ -567,4 +570,45 @@ test('a Cesium without a request scheduler is left alone', async (t) => {
   });
   assert.equal(route, 'google-direct');
   assert.ok(!('RequestScheduler' in Cesium));
+});
+
+test('LOD arm defaults to control and leaves the shipped streaming options untouched', () => {
+  assert.equal(lodArmFromSearch(''), 'control');
+  assert.equal(lodArmFromSearch('?lodArm=bogus'), 'control');
+  assert.equal(lodArmFromSearch('?lodArm=tpu'), 'tpu');
+  const base = photorealStreamingOptions();
+  assert.deepEqual(withLodArm(base, 'control'), base);
+  assert.throws(() => withLodArm(base, 'x'), /Unknown LOD arm/);
+});
+
+test('tpu LOD arm maps the searched policy onto Cesium knobs', () => {
+  const baseline = {
+    lookahead_s: 0,
+    margin: 0,
+    lod_bias: 0,
+    hysteresis: 0,
+    skip_lod: 0,
+    dir_widen: 0,
+  };
+  assert.deepEqual(lodPolicyStreaming(baseline), {
+    maximumScreenSpaceError: 16,
+    skipLevels: 1,
+    cullRequestsWhileMovingMultiplier: 60,
+  });
+  const coarse = lodPolicyStreaming({
+    ...baseline,
+    lod_bias: -1,
+    skip_lod: 1,
+    margin: 0.5,
+    dir_widen: 0.5,
+  });
+  assert.equal(coarse.maximumScreenSpaceError, 32);
+  assert.equal(coarse.skipLevels, 2);
+  assert.equal(coarse.cullRequestsWhileMovingMultiplier, 30);
+  const tpu = withLodArm(photorealStreamingOptions(), 'tpu');
+  assert.equal(tpu.foveatedScreenSpaceError, true);
+  assert.ok(
+    Number.isFinite(tpu.maximumScreenSpaceError) &&
+      tpu.maximumScreenSpaceError > 0,
+  );
 });

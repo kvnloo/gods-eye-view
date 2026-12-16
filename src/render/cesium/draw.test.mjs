@@ -243,6 +243,33 @@ test('draped lines are ground polylines; a rebuild keeps the old ones until the 
   assert.equal(scene.added.length, 0);
 });
 
+test("a ready ground line's build options let go of its instances", () => {
+  const { scene, draw, frame } = drawOver();
+  const set = draw.lines({ id: 'tracks' });
+  set.set([
+    {
+      id: 'a',
+      positions: [
+        { lon: 0, lat: 0 },
+        { lon: 1, lat: 1 },
+      ],
+      widthPx: 2.5,
+      mode: 'draped',
+      style: { kind: 'solid', color: '#7fe6ed' },
+    },
+  ]);
+  const ground = scene.added[0].get(1);
+  // What Cesium's update leaves in its build options once it has built.
+  ground._primitiveOptions.geometryInstances = ground.geometryInstances;
+  frame();
+  assert.ok(ground._primitiveOptions.geometryInstances, 'kept while building');
+  Object.defineProperty(ground, 'ready', { value: true });
+  frame();
+  assert.equal(ground.show, true);
+  assert.equal(ground._primitiveOptions.geometryInstances, undefined);
+  set.dispose();
+});
+
 for (const kind of ['lines', 'shapes'])
   test(`${kind}: the last ready ground draws through rebuilds queued before the next is ready`, () => {
     const { scene, draw, frame } = drawOver();
@@ -2521,6 +2548,37 @@ test('restyling or moving unclamped points changes them in place; a new clamped 
   assert.equal(scene.added[0].length, 3);
   set.upsert([dot('d', 4, { height: 'clampGround' })]);
   assert.notEqual(scene.added[0], rebuilt, 'a new clamped item rebuilds');
+  set.dispose();
+});
+
+test('a clamped dot moved or re-sent with the look it has stays; one drawn another way rebuilds', () => {
+  const { scene, draw } = drawOver();
+  const set = draw.points({ id: 'ground-dots', blend: 'translucent' });
+  const dot = (lon, extra = {}) => ({
+    id: 'd',
+    pos: { lon, lat: 0 },
+    height: 'clampGround',
+    pixelSize: 6,
+    color: [1, 0, 0, 1],
+    outlineColor: [0, 0, 0, 1],
+    outlineWidth: 1,
+    ...extra,
+  });
+  set.set([dot(0)]);
+  const host = scene.added[0];
+  // A fresh object of the same look, sent again and moved.
+  set.upsert([dot(1, { color: [1, 0, 0, 1] })]);
+  assert.equal(scene.added[0], host, 'same look: changed in place');
+  // A colour changed in place, on the array the set was given.
+  const color = [1, 0, 0, 1];
+  set.upsert([dot(1, { color })]);
+  assert.equal(scene.added[0], host, 'same look again: in place');
+  color[1] = 1;
+  set.upsert([dot(1, { color })]);
+  assert.notEqual(scene.added[0], host, 'a recoloured dot is drawn again');
+  const recoloured = scene.added[0];
+  set.upsert([dot(1, { color: [1, 1, 0, 1], pixelSize: 8 })]);
+  assert.notEqual(scene.added[0], recoloured, 'a resized dot is drawn again');
   set.dispose();
 });
 
@@ -10645,4 +10703,32 @@ test('beforeRender skips billboard dissolve scans for static icon sets and retir
 
   dissolveSet.dispose();
   staticSet.dispose();
+});
+
+test('same-order point snapshots retain picks and re-evaluate the horizon, reordered snapshots rebuild', () => {
+  const { scene, draw } = drawOver();
+  const set = draw.points({ id: 'events', horizonCull: true });
+  const pin = (id, lon, meta) => ({
+    id,
+    pos: { lon, lat: 0, height: 5 },
+    pixelSize: 6,
+    color: [1, 0, 0, 1],
+    meta,
+  });
+  set.set([pin('a', 0, 1), pin('b', 180, 2)]);
+  const host = scene.added[0];
+  const pick = host.get(0).id;
+  assert.ok(host.get(0).show);
+  assert.ok(!host.get(1).show);
+  set.set([pin('a', 180, 3), pin('b', 0, 4)]);
+  assert.equal(scene.added[0], host);
+  assert.equal(host.get(0).id, pick);
+  assert.equal(pick.meta, 3);
+  assert.ok(!host.get(0).show);
+  assert.ok(host.get(1).show);
+  set.set([pin('b', 0, 5), pin('a', 180, 6)]);
+  assert.equal(scene.added[0].get(0).id.id, 'b');
+  set.set([pin('a', 0, 7), pin('a', 0, 8)]);
+  assert.equal(set.size(), 1);
+  assert.equal(scene.added[0].get(0).id.meta, 8);
 });

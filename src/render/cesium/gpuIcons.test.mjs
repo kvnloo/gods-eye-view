@@ -2038,3 +2038,35 @@ test('a look found as written by a refused write is compared again when next wri
   set.upsert([item]);
   assert.deepEqual(offsets, [[0, 6]], 'the look changed since is written');
 });
+
+test('shared feed timestamps survive segment changes and a distant clock rebase', () => {
+  const { part, draw } = drawOver();
+  const set = draw.icons({ id: 'batch', motionClock: { kind: 'scene' } });
+  const now = Date.UTC(2026, 0, 1);
+  const items = Array.from({ length: 50 }, (_, k) =>
+    icon(String(k), {
+      motion: {
+        kind: 'lerp',
+        from: ecef(AT),
+        to: { ...ecef(AT), z: AT.z + 100 + k },
+        t0: now,
+        t1: now + 2000,
+      },
+      meta: k,
+    }),
+  );
+  set.set(items);
+  const { set: gpu, position } = rows(part, 'batch');
+  gpu.rebase(julian(now));
+  for (const item of items) {
+    item.motion.t0 += 1000;
+    item.motion.t1 += 1000;
+  }
+  set.upsert(items);
+  gpu.rebase(julian(now + 86400000));
+  gpu.rebase(julian(now));
+  for (const item of items) {
+    const expected = motionPosition(item.motion, item.pos, now + 2000);
+    assert.ok(distance(position(item.id, now + 2000), expected) < 0.05);
+  }
+});

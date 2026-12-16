@@ -221,3 +221,38 @@ test('no lines in simulation or with the mode off, and removal empties both sets
   rendering.pulseHeatLines(0);
   assert.equal(items().length + overItems().length, 0, 'nothing to pulse');
 });
+
+test('flow refresh keeps ground batches until geometry, style or bucket changes', () => {
+  const { rendering, record, overRecord, state, items } = setup({
+    showLines: true,
+    withOverSet: true,
+  });
+  const street = road(0.6);
+  const refresh = () => rendering.rebuildHeatLines([street]);
+  refresh();
+  const original = items()[0];
+  const writes = record.writes;
+  street.flow.level = 0.61;
+  refresh();
+  assert.equal(record.writes, writes);
+  assert.equal(items()[0], original);
+  street.waypoints[0].z = 12;
+  refresh();
+  assert.equal(items()[0].positions[0].z, 12);
+  assert.equal(original.positions[0].z, 0);
+  state._stylePreset = 'crt';
+  refresh();
+  assert.deepEqual(items().at(-1).style.color, GLOW_LINE_SPEC.crt.slow.color);
+  street.flow.level = 0.2;
+  refresh();
+  assert.equal(overRecord.items.size, 1);
+  rendering.pulseHeatLines(0);
+  refresh();
+  assert.equal(overRecord.spec.alpha, 1);
+  rendering.removeHeatLines();
+  refresh();
+  assert.equal(overRecord.items.size, 1);
+  street.flow.closure = true;
+  refresh();
+  assert.equal(overRecord.items.size, 0);
+});

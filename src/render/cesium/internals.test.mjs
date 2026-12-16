@@ -18,6 +18,7 @@ import {
   lastRenderTime,
   lastSeenCamera,
   materialTexture,
+  releaseBuiltGroundLines,
   onEngineWorkCompleted,
   pickOffscreenView,
   renderPending,
@@ -49,6 +50,7 @@ const WIDGETS = packageSource('@cesium/widgets');
 test('every private field the app reaches is still declared by the installed Cesium', () => {
   const fields = [
     [ENGINE, 'Scene/Scene.js', '_defaultView'],
+    [ENGINE, 'Scene/GroundPolylinePrimitive.js', '_primitiveOptions'],
     [ENGINE, 'Scene/Scene.js', '_picking'],
     [ENGINE, 'Scene/Picking.js', '_pickOffscreenView'],
     [ENGINE, 'Scene/View.js', '_commandExtents'],
@@ -576,4 +578,12 @@ test('camera coasts stop, and wheel movements are forgotten for every modifier',
   forgetWheelMovements({}, 1);
   assert.equal(surfaceHeight({ getHeight: (c, r) => c.h + r }, { h: 5 }, 2), 7);
   assert.equal(surfaceHeight({}, { h: 5 }), undefined);
+});
+
+test('releaseBuiltGroundLines drops the build options instances', () => {
+  const primitive = { _primitiveOptions: { geometryInstances: [{}] } };
+  releaseBuiltGroundLines(primitive);
+  assert.equal(primitive._primitiveOptions.geometryInstances, undefined);
+  releaseBuiltGroundLines({});
+  releaseBuiltGroundLines(undefined);
 });

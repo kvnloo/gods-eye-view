@@ -152,19 +152,38 @@ function imageUrl(image) {
   return null;
 }
 
+/**
+ * What a draw-port icon row picks as: the layer and item ids, and the item's
+ * meta as it is now. A class, so a big set shares its accessor.
+ */
+class ItemRef {
+  #record;
+
+  constructor(set, id, record) {
+    this.set = set;
+    this.id = id;
+    this.#record = record;
+  }
+
+  get meta() {
+    return this.#record.items.get(this.id)?.meta;
+  }
+}
+
 /** What a row's segment and course easing are written from: copies, a
  *  segment's points too when `deep` (a move's, written in place later). */
-function motionOf(item, deep = false) {
-  return {
-    pos: item.pos ? { ...item.pos } : undefined,
-    course: item.course,
-    motion: item.motion
-      ? deep
-        ? segmentCopy(item.motion)
-        : { ...item.motion }
-      : undefined,
-    courseGlide: item.courseGlide ? { ...item.courseGlide } : undefined,
-  };
+function motionOf(item, deep, own = {}) {
+  own.pos = item.pos ? copyFlat(own.pos, item.pos) : undefined;
+  own.course = item.course;
+  own.motion = item.motion
+    ? deep
+      ? segmentCopy(item.motion)
+      : copyFlat(own.motion, item.motion)
+    : undefined;
+  own.courseGlide = item.courseGlide
+    ? copyFlat(own.courseGlide, item.courseGlide)
+    : undefined;
+  return own;
 }
 
 /**
@@ -263,9 +282,13 @@ function createMoved(id) {
     courseGlide: undefined,
     ownPos: null,
     ownGlide: null,
-    segments: new Map(),
-    // Each kind's points, by field (`copyInto`).
-    points: new Map(),
+    // The segment and points of the first kind it moves by (`copyInto`); a
+    // row that moves by more than one kind keeps the others in `more`, made
+    // then.
+    kind: undefined,
+    segment: null,
+    points: null,
+    more: null,
     // Whether the row moves as this says: false once its item is handed over
     // again, the objects kept for its next move.
     active: false,
@@ -289,11 +312,20 @@ function takeMove(moved, move) {
     moved.motion = undefined;
     return;
   }
-  let segment = moved.segments.get(motion.kind);
-  let points = moved.points.get(motion.kind);
-  if (!segment) {
-    moved.segments.set(motion.kind, (segment = {}));
-    moved.points.set(motion.kind, (points = {}));
+  let segment;
+  let points;
+  if (moved.segment === null) {
+    moved.kind = motion.kind;
+    moved.segment = segment = {};
+    moved.points = points = {};
+  } else if (moved.kind === motion.kind) {
+    segment = moved.segment;
+    points = moved.points;
+  } else {
+    const more = (moved.more ??= new Map());
+    let entry = more.get(motion.kind);
+    if (!entry) more.set(motion.kind, (entry = { segment: {}, points: {} }));
+    ({ segment, points } = entry);
   }
   copyInto(segment, motion, points);
   moved.motion = segment;
@@ -312,7 +344,15 @@ function segmentCopy(motion) {
 }
 
 /** Whether two `motionOf`s write the same segment. */
-const sameMotion = (a, b) => Boolean(a) && sameValue(a, b);
+function sameMotion(a, b) {
+  return (
+    Boolean(a) &&
+    a.course === b.course &&
+    sameValue(a.pos, b.pos) &&
+    sameValue(a.motion, b.motion) &&
+    sameValue(a.courseGlide, b.courseGlide)
+  );
+}
 
 /** Whether a value is an array or a typed array, read by value. */
 const listLike = (value) =>
@@ -569,6 +609,11 @@ export function createGpuIcons({
   function check(items, spec = {}, record = null) {
     // Atlas slots these items would take anew: they must all fit.
     const fresh = new Set();
+    // The last slot key made: a set of one image asks for it per item, and
+    // builds its string once.
+    let lastPx = -1;
+    let lastUrl = null;
+    let lastKey = '';
     // The sheets the set currently draws views from: its active record slots,
     // then these items' in turn, at most MAX_SET_SHEETS.
     let sheets = record?.sheets ? record.sheets.filter(Boolean) : null;
@@ -632,7 +677,14 @@ export function createGpuIcons({
             'an image is a URL, SVG, blob, keyed canvas or atlas slot',
           );
         const px = rasterPxOf(url, item);
-        if (url !== null && !iconAtlas.has(url, px)) fresh.add(`${px}|${url}`);
+        if (url !== null && !iconAtlas.has(url, px)) {
+          if (px !== lastPx || url !== lastUrl) {
+            lastPx = px;
+            lastUrl = url;
+            lastKey = `${px}|${url}`;
+          }
+          fresh.add(lastKey);
+        }
       }
     }
     // As many as this scene's context addresses (all of them on WebGL 2).
@@ -675,9 +727,24 @@ export function createGpuIcons({
     });
     const msScratch = new Cesium.JulianDate();
     const dateScratch = new Date(0);
+    // Feed batches commonly share both segment endpoints in time. Cache
+    // two conversions only until the next epoch shift.
+    let lastMs = NaN,
+      previousMs = NaN,
+      lastTau,
+      previousTau;
     const tauOf = (ms) => {
+      if (ms === lastMs) return lastTau;
+      if (ms === previousMs) return previousTau;
       dateScratch.setTime(ms);
-      return set.seconds(Cesium.JulianDate.fromDate(dateScratch, msScratch));
+      const tau = set.seconds(
+        Cesium.JulianDate.fromDate(dateScratch, msScratch),
+      );
+      previousMs = lastMs;
+      previousTau = lastTau;
+      lastMs = ms;
+      lastTau = tau;
+      return tau;
     };
     const host = new IconSetPrimitive({
       set,
@@ -699,13 +766,7 @@ export function createGpuIcons({
       // the item now is, hidden row by row for drill picks.
       pickObject: (id, _set, primitive) => ({
         primitive,
-        id: {
-          set: spec.id,
-          id,
-          get meta() {
-            return record.items.get(id)?.meta;
-          },
-        },
+        id: new ItemRef(spec.id, id, record),
       }),
     });
     record.atlases ??= new Set();
@@ -1138,9 +1199,12 @@ export function createGpuIcons({
       if (!motion && !added) return;
       // A write moving it as it already moves (a restyle, a focus change)
       // keeps its segment and course easing as they are.
-      const from = motionOf(item, moved.get(item.id) === item);
-      if (!added && sameMotion(written.get(item.id), from)) return;
-      written.set(item.id, from);
+      // Keep the original shallow endpoint identity for item upserts.
+      // The separate rebase snapshot in writeMoving owns its coordinates.
+      const last = written.get(item.id);
+      if (!added && sameMotion(last, item)) return;
+      const from = motionOf(item, moved.get(item.id) === item, last);
+      if (!last) written.set(item.id, from);
       writeMoving(row, from);
     }
 
@@ -1162,6 +1226,7 @@ export function createGpuIcons({
      * from the epoch moves no other row's.
      */
     function rewriteMoving() {
+      lastMs = previousMs = NaN;
       for (let row = 0; row < set.count; row++) {
         const id = set.idAt(row);
         const kept = drawn.get(id);

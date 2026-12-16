@@ -55,7 +55,7 @@ import {
   restoreFrameCamera,
 } from './heights.js';
 import { createModelSets } from './drawModels.js';
-import { materialTexture } from './internals.js';
+import { materialTexture, releaseBuiltGroundLines } from './internals.js';
 import { createMeshSets } from './drawMeshes.js';
 import { createQuadSets } from './drawQuads.js';
 import { createCesiumFields } from './drawFields.js';
@@ -989,6 +989,12 @@ export function createCesiumDraw({
     record.listeners.drawn?.clear();
   }
 
+  function samePointOrder(items, list) {
+    let i = 0;
+    for (const id of items.keys()) if (list[i++].id !== id) return false;
+    return true;
+  }
+
   function makeSet(kind, spec, build) {
     if (sets.has(spec.id) || fieldPart.has(spec.id))
       throw new Error(`a set with id ${spec.id} is live`);
@@ -1042,6 +1048,9 @@ export function createCesiumDraw({
       setsVersion += 1;
       if (shouldRequest && !ownerFrames()) requestRender();
     };
+    const putItems = (list) => {
+      for (let i = 0; i < list.length; i++) items.set(list[i].id, list[i]);
+    };
     // Icons changed in place: height queries see through the sets' pick
     // ids, which an icon keeps, so only icons added or gone change them.
     const iconsPatched = (synced, shouldRequest = true) => {
@@ -1066,15 +1075,29 @@ export function createCesiumDraw({
       id: spec.id,
       set(list) {
         checkPulses(list);
+        // A replacement with the same ordered point ids can keep its
+        // collection and pick ids. A reorder or duplicate needs the normal
+        // rebuild to preserve draw order and last-writer semantics.
+        if (
+          kind === 'points' &&
+          record.pointHost &&
+          list.length === items.size &&
+          samePointOrder(items, list) &&
+          patchPoints(record, list)
+        ) {
+          putItems(list);
+          requestRender();
+          return;
+        }
         if (onGpu(record, list, true)) {
           items.clear();
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           record.gpu.replaced();
           record.gpu.sync();
           return patched();
         }
         items.clear();
-        for (const item of list) items.set(item.id, item);
+        putItems(list);
         // Icons are changed where they are, when they can be.
         const synced = syncIcons(record, items.keys(), true);
         if (synced) return iconsPatched(synced);
@@ -1089,7 +1112,7 @@ export function createCesiumDraw({
         if (patchDrawnIcons(record, list))
           return iconsPatched(ICONS_KEPT, shouldRequest);
         if (onGpu(record, list)) {
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           record.gpu.write(list);
           return patched(shouldRequest);
         }
@@ -1097,7 +1120,7 @@ export function createCesiumDraw({
         // only points added change what height queries see through.
         const points = patchPoints(record, list);
         if (points) {
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           if (points === POINTS_ADDED) setsVersion += 1;
           if (shouldRequest) requestRender();
           return;
@@ -1107,7 +1130,7 @@ export function createCesiumDraw({
         // see through.
         if (kind === 'models') {
           const added = modelSets.upsert(record, list);
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           if (added) setsVersion += 1;
           if (shouldRequest) requestRender();
           return;
@@ -1121,13 +1144,13 @@ export function createCesiumDraw({
           (kind === 'quads' && quadSets.upsert(record, list)) ||
           (kind === 'meshes' && meshSets.upsert(record, list))
         ) {
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           if (kind === 'lines') noteFlows(record);
           setsVersion += 1;
           if (shouldRequest) requestRender();
           return;
         }
-        for (const item of list) items.set(item.id, item);
+        putItems(list);
         const synced = syncIcons(
           record,
           list.map((item) => item.id),
@@ -1810,6 +1833,20 @@ export function createCesiumDraw({
   }
 
   /**
+   * Let go of a ready ground primitive's geometry instances. Cesium keeps a
+   * second reference to them (and so to every line's positions) in its
+   * build options, which `releaseGeometryInstances` leaves.
+   */
+  function releaseBuiltInstances(primitive) {
+    if (
+      primitive instanceof Cesium.GroundPolylinePrimitive &&
+      !primitive.isDestroyed() &&
+      primitive.ready
+    )
+      releaseBuiltGroundLines(primitive);
+  }
+
+  /**
    * After a draw: a set whose ground primitives are all ready shows them,
    * and lets go of what drew in their place.
    */
@@ -1818,7 +1855,10 @@ export function createCesiumDraw({
       const ground = record.pending;
       if (!ground || ground.some((p) => !p.isDestroyed() && !p.ready)) continue;
       showPending(record);
-      for (const primitive of ground) primitive.show = true;
+      for (const primitive of ground) {
+        primitive.show = true;
+        releaseBuiltInstances(primitive);
+      }
       record.pending = null;
       retire(record);
       requestRender();
@@ -2137,10 +2177,14 @@ export function createCesiumDraw({
    * of a culled set it stays hidden, even when the update comes after this
    * frame's cull (a frame listener that moves its items).
    */
-  function shownNow(record, placed) {
+  function shownNow(record, placed, horizon) {
     if (!placed.shown || placed.clustered) return false;
     if (!record.spec.horizonCull) return placed.shown;
-    return horizonNow()?.isPointVisible(placed.position) ?? true;
+    return (
+      (horizon === undefined ? horizonNow() : horizon)?.isPointVisible(
+        placed.position,
+      ) ?? true
+    );
   }
 
   /** Each frame, before it draws: the flow lines' clock. */
@@ -2974,6 +3018,8 @@ export function createCesiumDraw({
         placed: place(record, primitive, position, show),
         at: placeOf(item),
         dot: dotLook(item).key,
+        dotSrc: dotSourceOf(item),
+        range: lookCopy(item.displayRange),
         heightReference,
       });
     }
@@ -3015,13 +3061,13 @@ export function createCesiumDraw({
 
   // Cesium packs visibility into a separate vertex attribute. Restoring only
   // the colours after both alphas reached zero can leave that attribute hidden.
-  function syncPointShown(record, placed, item) {
+  function syncPointShown(record, placed, item, horizon) {
     const point = placed.primitive;
     placed.shown =
       item.show !== false &&
       displayable(item.displayRange) &&
       (point.color.alpha !== 0 || point.outlineColor.alpha !== 0);
-    point.show = shownNow(record, placed);
+    point.show = shownNow(record, placed, horizon);
   }
 
   /** How a point primitive draws an unclamped point item. */
@@ -3216,7 +3262,8 @@ export function createCesiumDraw({
     if (record.kind !== 'points' || !patchable) return false;
     // New ids, to tell one sent twice (a rebuild keeps the last).
     let added = null;
-    for (const item of list) {
+    for (let li = 0; li < list.length; li++) {
+      const item = list[li];
       const was = patchable.get(item.id);
       const heightReference = heightReferenceOf(
         item.height,
@@ -3239,11 +3286,14 @@ export function createCesiumDraw({
         if (heightReference !== Cesium.HeightReference.NONE) return false;
       } else if (
         heightReference !== was.heightReference ||
-        dotLook(item).key !== was.dot
+        !dotKeyMatches(was, item)
       )
         return false;
     }
-    for (const item of list) {
+    const alpha = setAlphaOf(record);
+    const horizon = record.spec.horizonCull ? horizonNow() : null;
+    for (let li = 0; li < list.length; li++) {
+      const item = list[li];
       const was = patchable.get(item.id);
       if (!was) {
         const position = toCartesian(item.pos);
@@ -3256,12 +3306,16 @@ export function createCesiumDraw({
         was.primitive.position = was.placed.position;
       }
       if (was.dot === undefined) {
-        patchLook(was, item, setAlphaOf(record));
-        syncPointShown(record, was.placed, item);
+        patchLook(was, item, alpha);
+        syncPointShown(record, was.placed, item, horizon);
       } else {
-        was.primitive.distanceDisplayCondition = displayConditionOf(
-          item.displayRange,
-        );
+        // Only when the range changed: it is a new condition each time.
+        if (!sameLookValue(was.range, item.displayRange)) {
+          was.primitive.distanceDisplayCondition = displayConditionOf(
+            item.displayRange,
+          );
+          was.range = lookCopy(item.displayRange);
+        }
         was.primitive.disableDepthTestDistance = item.disableDepthTest ?? 0;
         was.placed.shown =
           item.show !== false && displayable(item.displayRange);
@@ -3301,6 +3355,34 @@ export function createCesiumDraw({
         (placed) => !gone.has(placed.primitive),
       );
     }
+    return true;
+  }
+
+  /** What a dot's look is drawn from, kept to tell it unchanged. */
+  const dotSourceOf = (item) => [
+    lookCopy(item.pixelSize),
+    lookCopy(item.color),
+    lookCopy(item.outlineColor),
+    lookCopy(item.outlineWidth),
+  ];
+
+  /**
+   * Whether `item` is drawn as the dot `was` is. Points moved every frame
+   * ask every frame; the key is built (colour strings, JSON) only when a
+   * member it is made of changed.
+   */
+  function dotKeyMatches(was, item) {
+    const src = was.dotSrc;
+    if (
+      src &&
+      sameLookValue(src[0], item.pixelSize) &&
+      sameLookValue(src[1], item.color) &&
+      sameLookValue(src[2], item.outlineColor) &&
+      sameLookValue(src[3], item.outlineWidth)
+    )
+      return true;
+    if (dotLook(item).key !== was.dot) return false;
+    was.dotSrc = dotSourceOf(item);
     return true;
   }
 
@@ -3635,18 +3717,16 @@ export function createCesiumDraw({
    */
   function linePositions(item, times = null, timesOut = null) {
     const flat = item.positions instanceof Float64Array;
-    const points = [];
     const n = flat ? item.positions.length / 3 : item.positions.length;
+    const points = new Array(n);
     for (let i = 0; i < n; i++)
-      points.push(
-        flat
-          ? new Cesium.Cartesian3(
-              item.positions[i * 3],
-              item.positions[i * 3 + 1],
-              item.positions[i * 3 + 2],
-            )
-          : toCartesian(item.positions[i]),
-      );
+      points[i] = flat
+        ? new Cesium.Cartesian3(
+            item.positions[i * 3],
+            item.positions[i * 3 + 1],
+            item.positions[i * 3 + 2],
+          )
+        : toCartesian(item.positions[i]);
     if (item.mode !== 'geodesic') {
       if (timesOut) for (let i = 0; i < n; i++) timesOut.push(times[i]);
       return points;
@@ -4890,13 +4970,29 @@ export function createCesiumDraw({
     };
   }
 
-  /** A line's positions as one flat array of numbers, to compare. */
+  /**
+   * A line's positions as one flat array of numbers, to compare: one exact
+   * Float64Array, so a thousand lines kept to compare grow no plain arrays
+   * and leave no spare capacity on the JS heap.
+   */
   function flatPositions(positions) {
-    if (positions instanceof Float64Array) return Array.from(positions);
-    const flat = [];
-    for (const p of positions)
-      if ('x' in p) flat.push(p.x, p.y, p.z);
-      else flat.push(p.lon, p.lat, p.height ?? 0, NaN);
+    if (positions instanceof Float64Array) return positions.slice();
+    let count = 0;
+    for (const p of positions) count += 'x' in p ? 3 : 4;
+    const flat = new Float64Array(count);
+    let at = 0;
+    for (const p of positions) {
+      if ('x' in p) {
+        flat[at++] = p.x;
+        flat[at++] = p.y;
+        flat[at++] = p.z;
+      } else {
+        flat[at++] = p.lon;
+        flat[at++] = p.lat;
+        flat[at++] = p.height ?? 0;
+        flat[at++] = NaN;
+      }
+    }
     return flat;
   }
 

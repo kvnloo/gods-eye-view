@@ -975,6 +975,48 @@ export function overDepthBias(drawOrder = 0) {
 }
 
 /**
+ * A row's pick facade: `show` hides that one row, as drillPick expects. A
+ * class, so the rows of a big set share its accessors instead of holding a
+ * closure pair each.
+ */
+class RowFacade {
+  #set;
+
+  constructor(set, id) {
+    this.id = id;
+    this.#set = set;
+  }
+
+  get show() {
+    const at = this.#set.row(this.id);
+    return at >= 0 && this.#set.shown(at);
+  }
+
+  set show(value) {
+    const at = this.#set.row(this.id);
+    if (at >= 0) this.#set.setShown(at, value);
+  }
+}
+
+/**
+ * What a row picks as when the set builds no pick object of its own: its id,
+ * the set that drew it (ownership for layers whose row ids are upstream ids a
+ * sibling may share), its meta as the set has it now, and its facade.
+ */
+class RowPick {
+  constructor(set, id, primitive) {
+    this.id = id;
+    this.iconSet = set;
+    this.primitive = primitive;
+  }
+
+  get meta() {
+    const at = this.iconSet.row(this.id);
+    return at >= 0 ? this.iconSet.metaAt(at) : undefined;
+  }
+}
+
+/**
  * @param {{ set: object, renderTime: (frameState: object) => Cesium.JulianDate,
  *   requestRender?: () => void, cull?: () => boolean,
  *   positionBoundsPaddingPx?: () => number|undefined,
@@ -1580,30 +1622,10 @@ export class IconSetPrimitive {
     let handle = set.handleAt(row);
     if (!handle) {
       const id = set.idAt(row);
-      const facade = {
-        id,
-        get show() {
-          const at = set.row(id);
-          return at >= 0 && set.shown(at);
-        },
-        set show(value) {
-          const at = set.row(id);
-          if (at >= 0) set.setShown(at, value);
-        },
-      };
+      const facade = new RowFacade(set, id);
       handle = {
         pickId: context.createPickId(
-          this._pickObject?.(id, set, facade) ?? {
-            id,
-            // Which set drew the pick: ownership for layers whose row ids are
-            // upstream ids a sibling may share.
-            iconSet: set,
-            get meta() {
-              const at = set.row(id);
-              return at >= 0 ? set.metaAt(at) : undefined;
-            },
-            primitive: facade,
-          },
+          this._pickObject?.(id, set, facade) ?? new RowPick(set, id, facade),
         ),
       };
       set.setHandle(row, handle);

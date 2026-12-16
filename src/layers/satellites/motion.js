@@ -7,6 +7,8 @@ const MU_KM3_S2 = 398600.8;
 /** Floats in one orbit sample: its time, then position, velocity,
  * acceleration and jerk. */
 const ORBIT_SAMPLE_LENGTH = 13;
+// satellite.js reads the date synchronously and returns numeric components.
+const sampleDate = new Date(0);
 
 /**
  * One SGP4 state of a satellite for dead reckoning: its inertial (TEME)
@@ -26,7 +28,8 @@ export function sampleOrbit(
 ) {
   let state;
   try {
-    state = propagate(satrec, new Date(atMs));
+    sampleDate.setTime(atMs);
+    state = propagate(satrec, sampleDate);
   } catch {
     return null;
   }

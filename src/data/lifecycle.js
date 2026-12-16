@@ -93,6 +93,7 @@ export class LayerLifecycle {
     this._visibilityTarget = visibilityTarget;
     this.viewer = viewer;
     this._activityListeners = new Set();
+    this._statsTimers = new Map();
     this.layers = new Map(); // id → { module, enabled, initialized, intervalId, lifecycleState, lifecycleUncertain }
     this._listeners = new Set();
     this._visibilityRequestListeners = new Set();
@@ -625,7 +626,15 @@ export class LayerLifecycle {
   }
 
   _stopUpdateLoop(entry) {
-    clearInterval(entry.intervalId);
+    const group = entry.statsTimer;
+    if (group) {
+      entry.statsTimer = null;
+      group.entries.delete(entry);
+      if (!group.entries.size) {
+        clearInterval(group.timer);
+        this._statsTimers.delete(group.ms);
+      }
+    } else clearInterval(entry.intervalId);
     entry.intervalId = null;
     entry.removeVisibilityListener?.();
     entry.removeVisibilityListener = null;
@@ -674,10 +683,25 @@ export class LayerLifecycle {
           onVisibilityChange,
         );
     } else if (intervalMs === 0) {
-      entry.intervalId = setInterval(() => {
-        if (!entry.enabled) return;
-        this._publishActivity({ type: 'status' });
-      }, entry.module.statsRefreshInterval || 1000);
+      // Status invalidates the whole panel. Self-managed layers with the
+      // same cadence need one wake-up and one publication between them.
+      // Data polls above keep their own deadlines and visibility catch-up.
+      const ms = entry.module.statsRefreshInterval || 1000;
+      let group = this._statsTimers.get(ms);
+      if (!group) {
+        group = { ms, entries: new Set(), timer: null };
+        group.timer = setInterval(() => {
+          for (const member of group.entries) {
+            if (!member.enabled) continue;
+            this._publishActivity({ type: 'status' });
+            break;
+          }
+        }, ms);
+        this._statsTimers.set(ms, group);
+      }
+      group.entries.add(entry);
+      entry.statsTimer = group;
+      entry.intervalId = group.timer;
     }
   }
 

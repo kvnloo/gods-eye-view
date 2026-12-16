@@ -529,3 +529,16 @@ export function unloadFailedTiles(tileset) {
   }
   return count;
 }
+
+/**
+ * Let go of the geometry instances a built ground polyline primitive still
+ * holds in its build options. `releaseGeometryInstances` frees only the
+ * primitive's own reference; this second one keeps every instance, and so
+ * every line's positions, alive for as long as the primitive lives. Call it
+ * once the primitive is ready: nothing reads them again.
+ * @param {object} primitive Cesium GroundPolylinePrimitive.
+ */
+export function releaseBuiltGroundLines(primitive) {
+  const options = primitive?._primitiveOptions;
+  if (options) options.geometryInstances = undefined;
+}

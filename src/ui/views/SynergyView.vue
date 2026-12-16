@@ -40,9 +40,9 @@ const evidence = computed(() => [
 ]);
 let room,
   globe,
-  waiting,
-  expiry,
+  coverObserver,
   last = 0;
+const expiry = new Map();
 function draw() {
   globe?.draw(
     props.deck.dossiers.filter(
@@ -67,8 +67,15 @@ function change(key, value, actor) {
   }
   if (key === 'viewport') globe?.go(value);
   if (key === 'intent') intent.value = value;
-  if (key === 'presence' && actor !== room?.actor)
-    peers.value.set(actor, { ...value, seen: Date.now() });
+  if (key === 'presence' && actor !== room?.actor) {
+    peers.value.set(actor, value);
+    if (mode.value === 'local') return;
+    clearTimeout(expiry.get(actor));
+    expiry.set(actor, setTimeout(() => {
+      peers.value.delete(actor);
+      expiry.delete(actor);
+    }, 15000));
+  }
 }
 function presence(peerId, cursor, kind = 'human') {
   return {
@@ -83,9 +90,14 @@ function presence(peerId, cursor, kind = 'human') {
     headsDown: false,
   };
 }
-function connect() {
+function disconnect() {
   room?.close();
+  for (const timer of expiry.values()) clearTimeout(timer);
+  expiry.clear();
   peers.value.clear();
+}
+function connect() {
+  disconnect();
   status.value = mode.value === 'relay' ? 'connecting' : '';
   room = connectRoom(mode.value, change, (s) => (status.value = s));
   if (mode.value === 'local')
@@ -94,7 +106,7 @@ function connect() {
       actor: 'demo',
       clock: 1,
       key: 'presence',
-      value: presence('demo', { x: 0.55, y: 0.44 }, 'agent'),
+      value: presence('demo', { x: 0.82, y: 0.06 }, 'agent'),
     });
 }
 function pointer(e) {
@@ -152,24 +164,25 @@ onMounted(() => {
   connect();
   window.addEventListener('gev:jev-shadow', decision);
   window.addEventListener('pointermove', pointer);
-  expiry = setInterval(() => {
-    for (const [id, p] of peers.value)
-      if (id !== 'demo' && Date.now() - p.seen > 15000) peers.value.delete(id);
-  }, 5000);
-  waiting = setInterval(() => {
-    if (!document.querySelector('#loading-screen.hidden')) return;
+  const cover = document.getElementById('loading-screen');
+  function start() {
+    if (cover && !cover.classList.contains('hidden')) return;
     globe = props.connectGlobe?.();
     if (!globe) return;
-    clearInterval(waiting);
+    coverObserver?.disconnect();
     draw();
     globe.focus(dossier.value);
     ready.value = true;
-  }, 100);
+  }
+  if (cover) {
+    coverObserver = new MutationObserver(start);
+    coverObserver.observe(cover, { attributeFilter: ['class'] });
+  }
+  start();
 });
 onBeforeUnmount(() => {
-  clearInterval(waiting);
-  clearInterval(expiry);
-  room?.close();
+  coverObserver?.disconnect();
+  disconnect();
   globe?.clear();
   window.removeEventListener('pointermove', pointer);
   window.removeEventListener('gev:jev-shadow', decision);
@@ -319,7 +332,7 @@ onBeforeUnmount(() => {
   position: fixed;
   z-index: 950;
   color: #e2eef3;
-  background: #09141df5;
+  background: #09141d;
   border: 1px solid #35505c;
   border-radius: 12px;
   font:
@@ -330,11 +343,20 @@ onBeforeUnmount(() => {
 .synergy {
   right: 16px;
   top: 74px;
-  width: min(324px, calc(100vw - 32px));
+  width: min(324px, calc(20vw - 16px));
+  contain: layout paint;
   box-sizing: border-box;
   padding: 14px;
   max-height: calc(100dvh - 140px);
   overflow: auto;
+}
+@media (max-width: 1450px) {
+  .synergy {
+    inset: auto 12px 8px auto;
+    width: min(400px, calc(100vw - 24px));
+    max-height: calc(20dvh - 8px);
+    padding: 8px 12px;
+  }
 }
 .peer {
   pointer-events: none;

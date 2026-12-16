@@ -93,7 +93,7 @@ startup so Cesium can request that area's tiles immediately. A native drawing
 buffer of at least 4K uses a 1080p-area preview during startup and a 720p-area
 buffer during camera motion. The startup preview traverses Google tiles at the
 parked view's detail and restores the display's pixel ratio when it settles.
-Shadows and antialiasing continue to use the selected quality preset.
+The parked buffer uses the selected antialiasing preset.
 
 ### Circular scope mask
 

@@ -1,3 +1,4 @@
+import { canPlacePhotorealShare } from '../sharelink.js';
 import {
   applySpotlight,
   clearSpotlight,
@@ -247,12 +248,7 @@ export class ShareRestoration {
       // A cold camera-only photoreal link can start fetching its destination
       // under the cover. Shares that restore layers or a subject still wait
       // for the normal coordinated restore.
-      const placeAtBoot =
-        savedState.mapStack === 'photoreal' &&
-        !savedState.layerStateInvalid &&
-        !savedState.layerState?.enabledLayerIds?.length &&
-        !savedState.spotlight &&
-        savedState.shareView?.kind !== 'thing';
+      const placeAtBoot = canPlacePhotorealShare(savedState);
       const restore = () => {
         this._initialShareRestoreTimeout = null;
         if (this._disposed) return;

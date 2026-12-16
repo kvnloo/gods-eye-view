@@ -67,6 +67,74 @@ const URL_TO_STYLE = Object.fromEntries(
   Object.entries(STYLE_URL_NAMES).map(([k, v]) => [v, k]),
 );
 
+function readCamera(params) {
+  const lat = parseFloat(params.get('lat'));
+  const lon = parseFloat(params.get('lon'));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const read = (key, fallback) => {
+    const value = parseFloat(params.get(key));
+    return Number.isFinite(value) ? value : fallback;
+  };
+  return {
+    lat,
+    lon,
+    alt: read('alt', 800),
+    heading: read('heading', 0),
+    pitch: read('pitch', -35),
+    roll: read('roll', 0),
+  };
+}
+
+function cameraView(state) {
+  return {
+    destination: { lon: state.lon, lat: state.lat, height: state.alt },
+    orientation: {
+      heading: toRadians(state.heading),
+      pitch: toRadians(state.pitch),
+      roll: toRadians(state.roll),
+    },
+  };
+}
+
+/** Whether startup can place this photoreal share before restoring controls. */
+export function canPlacePhotorealShare(state) {
+  return (
+    state?.mapStack === 'photoreal' &&
+    !state.layerStateInvalid &&
+    !state.layerState?.enabledLayerIds?.length &&
+    !state.spotlight &&
+    state.shareView?.kind !== 'thing'
+  );
+}
+
+/** The destination of a camera-only photoreal URL, for the first scene draw. */
+export function initialPhotorealCamera(location) {
+  if (!location) return null;
+  const code = parseSharePath(location.pathname)?.code;
+  if (code) {
+    const decoded = decodeShareView(code);
+    if (!decoded.ok) return null;
+    const state = {
+      ...toLegacyShareState(decoded.state),
+      spotlight: decoded.state.spotlight,
+      shareView: decoded.state.view,
+    };
+    return canPlacePhotorealShare(state) ? cameraView(state) : null;
+  }
+  const params = new URLSearchParams(location.hash.slice(1));
+  const camera = readCamera(params);
+  if (!camera || params.has('sl')) return null;
+  const layerState = decodeLayerStateParams(params);
+  return canPlacePhotorealShare({
+    mapStack: params.get('map') || 'photoreal',
+    layerState,
+    layerStateInvalid:
+      params.get('v') === '2' && params.has('l') && !layerState,
+  })
+    ? cameraView(camera)
+    : null;
+}
+
 export class ShareLinkManager {
   constructor(
     viewer,
@@ -245,13 +313,9 @@ export class ShareLinkManager {
     if (!hash) return null;
 
     const params = new URLSearchParams(hash);
-    const lat = parseFloat(params.get('lat'));
-    const lon = parseFloat(params.get('lon'));
-
-    // Coordinates drive Cartesian conversion, so reject non-finite URL values
-    // before marking a share restoration as pending. `parseFloat('Infinity')`
-    // is not NaN and would otherwise reach Cesium asynchronously at startup.
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    // Coordinates must be valid before marking a restore as pending.
+    const camera = readCamera(params);
+    if (!camera) return null;
 
     const parseOr = (value, fallback) => {
       const num = parseFloat(value);
@@ -268,12 +332,7 @@ export class ShareLinkManager {
       : 'normal';
     const decodedLayerState = decodeLayerStateParams(params);
     const state = {
-      lat,
-      lon,
-      alt: parseOr(params.get('alt'), 800),
-      heading: parseOr(params.get('heading'), 0),
-      pitch: parseOr(params.get('pitch'), -35),
-      roll: parseOr(params.get('roll'), 0),
+      ...camera,
       style,
       styleParams: decodeStyleParamState(params, style),
       bloom: params.get('bloom') === '1',
@@ -429,14 +488,7 @@ export class ShareLinkManager {
   ) {
     if (this._destroyed || !state)
       return { succeeded: false, reason: 'unavailable' };
-    const view = {
-      destination: { lon: state.lon, lat: state.lat, height: state.alt },
-      orientation: {
-        heading: toRadians(state.heading),
-        pitch: toRadians(state.pitch),
-        roll: toRadians(state.roll),
-      },
-    };
+    const view = cameraView(state);
     let cameraPromise = Promise.resolve({
       status: applyCamera ? 'superseded' : 'skipped',
     });

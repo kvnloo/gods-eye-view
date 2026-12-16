@@ -47,7 +47,7 @@ import {
 } from './adaptiveResolution.js';
 import { hasPhotorealPreview, isPhotorealTileset } from './google3d.js';
 
-const STARTUP_RESOLUTION_LIMIT_MS = 2200;
+const STARTUP_RESOLUTION_LIMIT_MS = 8000;
 
 /** Timer queries kept waiting at most: past it, the oldest is dropped. */
 const MAX_PENDING_QUERIES = 8;
@@ -203,7 +203,8 @@ export function createCesiumQuality(
   // Cesium clamps the count to the context's only when it is set.
   const toContractMsaa = (samples) =>
     samples > 1 ? Math.min(samples, limits.maximumSamples) : 0;
-  const builtMsaa = () => msaaAtBuild ?? toContractMsaa(scene.msaaSamples);
+  const builtMsaa = () =>
+    msaaAtBuild ?? toContractMsaa(parkedMsaa ?? scene.msaaSamples);
   const builtShadows = () =>
     shadowsAtBuild ?? Boolean(scene.shadowMap?.enabled);
 
@@ -217,6 +218,7 @@ export function createCesiumQuality(
   const activePointers = new Set();
   const moving = () => cameraMoving || activePointers.size > 0;
   let nativeTimer;
+  let parkedMsaa;
   let compact = false;
   let startupTileset;
   const compactRatio = () =>
@@ -224,13 +226,18 @@ export function createCesiumQuality(
       scene.canvas?.clientWidth,
       scene.canvas?.clientHeight,
       devicePixelRatio(),
-      moving(),
+      !booting && moving(),
     );
 
   /** Draws at `ratio` drawing-buffer pixels per CSS pixel, from the display's. */
   function applyNative(ratio) {
     if (gone()) return;
     const budget = booting || moving() ? compactRatio() : null;
+    const motionPreview = !booting && budget !== null && moving();
+    if (motionPreview && scene.msaaSupported) {
+      parkedMsaa ??= scene.msaaSamples;
+      if (scene.msaaSamples !== 1) scene.msaaSamples = 1;
+    } else restoreMsaa();
     compact = budget !== null;
     const scale = (budget ?? ratio) / devicePixelRatio();
     if (widget.useBrowserRecommendedResolution !== false)
@@ -249,6 +256,12 @@ export function createCesiumQuality(
         },
       })
     : null;
+
+  function restoreMsaa() {
+    if (parkedMsaa === undefined) return;
+    scene.msaaSamples = parkedMsaa;
+    parkedMsaa = undefined;
+  }
 
   function finishStartup() {
     if (!booting) return;
@@ -451,6 +464,7 @@ export function createCesiumQuality(
         return;
       }
       finishStartup();
+      restoreMsaa();
       compact = false;
       widget.useBrowserRecommendedResolution = true;
       widget.resolutionScale = ratio;
@@ -458,12 +472,13 @@ export function createCesiumQuality(
     msaa(value) {
       const options = msaaOptions();
       if (options.length <= 1) return false;
-      msaaAtBuild ??= toContractMsaa(scene.msaaSamples);
+      msaaAtBuild ??= toContractMsaa(parkedMsaa ?? scene.msaaSamples);
       // The most samples the context has, up to the count asked for.
       const asked = inRange(value, 0, Infinity);
       if (asked === null) return;
       const samples = options.filter((n) => n <= asked).pop() ?? 0;
-      scene.msaaSamples = samples || 1;
+      if (parkedMsaa !== undefined) parkedMsaa = samples || 1;
+      else scene.msaaSamples = samples || 1;
     },
     shadows(value) {
       if (!scene.shadowMap) return false;
@@ -493,7 +508,7 @@ export function createCesiumQuality(
     };
     if (scene.shadowMap) settings.shadows = Boolean(scene.shadowMap.enabled);
     if (msaaOptions().length > 1)
-      settings.msaa = toContractMsaa(scene.msaaSamples);
+      settings.msaa = toContractMsaa(parkedMsaa ?? scene.msaaSamples);
     return settings;
   }
 
@@ -653,6 +668,7 @@ export function createCesiumQuality(
       for (const off of removers) off?.();
       clearTimeout(nativeTimer);
       inputLifetime?.abort();
+      restoreMsaa();
       if (startupTileset && !startupTileset.isDestroyed?.())
         restoreError(startupTileset);
       gpuTimer?.dispose();

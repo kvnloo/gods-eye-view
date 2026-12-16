@@ -514,11 +514,14 @@ test('native 8K uses a small buffer during startup and camera motion', (t) => {
   quality.set({ pixelRatio: 4 });
   assert.equal(widget.resolutionScale, 0.25);
 
-  t.mock.timers.tick(2200);
+  t.mock.timers.tick(8000);
   assert.equal(widget.resolutionScale, 1);
   scene.camera.moveStart.raise();
   assert.equal(widget.resolutionScale, 1 / 6);
+  assert.equal(scene.msaaSamples, 1);
+  assert.equal(quality.get().msaa, 4);
   scene.camera.moveEnd.raise();
+  assert.equal(scene.msaaSamples, 4);
   assert.equal(widget.resolutionScale, 1);
   assert.equal(requests.at(-1), 'quality');
 });

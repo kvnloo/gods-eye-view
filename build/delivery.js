@@ -58,7 +58,8 @@ function attributeOf(tag, name) {
 /**
  * Rewrite a built index.html so Cesium and the style sheets stop blocking
  * the first paint, using no inline script (the page's CSP forbids it):
- * Cesium.js is `defer` and preloaded; Cesium's widgets.css and every Google
+ * Cesium.js is preloaded and the standalone entry evaluates it on demand.
+ * Cesium's widgets.css and every Google
  * font sheet load as `media="print"` and src/main.js turns them to `all`;
  * the imagery host is connected early.
  */
@@ -74,7 +75,7 @@ export function asyncHeadHtml(html) {
       )
         return tag;
       cesiumHref = src;
-      return tag.replace(/^<script\b/i, '<script defer');
+      return '';
     })
     .replace(/<link\b[^>]*>/gi, (tag) => {
       if (!/\srel\s*=\s*["']stylesheet["']/i.test(tag)) return tag;
@@ -88,7 +89,7 @@ export function asyncHeadHtml(html) {
     });
   if (!cesiumHref) return rewritten;
   const hints = [
-    `<link rel="preload" as="script" href="${cesiumHref}">`,
+    `<link rel="preload" as="script" href="${cesiumHref}" data-gev-cesium>`,
     '<link rel="preconnect" href="https://services.arcgisonline.com" crossorigin>',
     // Photorealistic 3D Tiles: the TLS handshake is paid before the root
     // tileset request, not after the Cesium bundle has parsed.
@@ -101,15 +102,39 @@ export function asyncHeadHtml(html) {
 /** Vite plugin applying {@link asyncHeadHtml} to the standalone production build. */
 export function asyncHeadPlugin() {
   let applies = false;
+  let base;
   return {
     name: 'gev-async-head',
     configResolved(config) {
       applies = config.command === 'build' && config.base !== PANEL_BASE;
+      base = config.base;
     },
     transformIndexHtml: {
       order: 'post',
-      handler(html) {
-        return applies ? asyncHeadHtml(html) : html;
+      handler(html, { bundle }) {
+        if (!applies) return html;
+        const startupEntries = [
+          '/src/standalone/bootApplication.js',
+          '/src/app/layerModules.js',
+        ];
+        const tags = Object.values(bundle ?? {})
+          .filter(
+            (entry) =>
+              entry.type === 'chunk' &&
+              startupEntries.some((module) =>
+                entry.facadeModuleId?.replaceAll('\\', '/').endsWith(module),
+              ),
+          )
+          .map((entry) => ({
+            tag: 'link',
+            attrs: {
+              rel: 'modulepreload',
+              crossorigin: true,
+              href: base + entry.fileName,
+            },
+            injectTo: 'head',
+          }));
+        return { html: asyncHeadHtml(html), tags };
       },
     },
   };

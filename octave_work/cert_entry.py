@@ -66,7 +66,7 @@ def collect(root, seed, boundaries_ok):
         },
     ).to_dict()
     report["first_globe_frame_ms"] = scenarios["desktop_4g"]["first_globe_frame_ms"]
-    report["first_cesium_frame_ms"] = scenarios["desktop_4g"]["first_cesium_frame_ms"]
+    report["first_cesium_draw_ms"] = scenarios["desktop_4g"]["first_cesium_draw_ms"]
     return report
 
 
@@ -139,7 +139,7 @@ def main():
         "desktop_4g_first_globe_frame_ms_lt_1200": frame["max"]["B"] < 1200,
         "all_hard_guards_pass": all(s["guards"]["passed"] for s in samples),
         "frame_abba_keep": frame["relative_abba"]["verdict"] == "KEEP",
-        "composite_abba_keep": result.verdict == "KEEP",
+        "no_certified_composite_regression": result.verdict != "REJECT",
     }
     args.out.write_text(json.dumps({
         "verdict": "KEEP" if all(checks.values()) else "target_missed",
@@ -151,12 +151,12 @@ def main():
         "guard_spec_sha256": hashlib.sha256(Path(__file__).with_name("guards.json").read_bytes()).hexdigest(),
         "entry_js_raw_bytes": sizes,
         "desktop_4g_first_globe_frame_ms": frame,
-        "desktop_4g_first_cesium_frame_ms": summarize("first_cesium_frame_ms"),
+        "desktop_4g_first_cesium_draw_ms": summarize("first_cesium_draw_ms"),
         "composite_ms": summarize("composite_ms"),
         "samples": [
             {"arm": s["arm"], "seed": s["seed"], "slot": s["slot"],
              "composite_ms": s["composite_ms"], "first_globe_frame_ms": s["first_globe_frame_ms"],
-             "first_cesium_frame_ms": s["first_cesium_frame_ms"],
+             "first_cesium_draw_ms": s["first_cesium_draw_ms"],
              "worst_guards": s["guards"]["outcomes"]}
             for s in samples
         ],

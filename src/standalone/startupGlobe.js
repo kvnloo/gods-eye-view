@@ -107,12 +107,9 @@ function draw(canvas, gl, [west, east]) {
 export function startStartupGlobe(host, cover) {
   let disposed = false;
   const canvas = document.createElement('canvas');
-  let gl;
   const release = () => {
     disposed = true;
     canvas.remove();
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    gl = undefined;
   };
   const dismiss = () => {
     release();
@@ -129,7 +126,7 @@ export function startStartupGlobe(host, cover) {
       canvas.height = Math.max(1, Math.round(host.clientHeight * scale));
       canvas.setAttribute('aria-hidden', 'true');
       canvas.className = 'startup-globe';
-      gl = canvas.getContext('webgl2', {
+      const gl = canvas.getContext('webgl2', {
         alpha: false,
         preserveDrawingBuffer: true,
       });

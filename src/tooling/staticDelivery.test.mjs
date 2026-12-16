@@ -25,12 +25,12 @@ const BUILT_HEAD = `<!DOCTYPE html><html><head>
   <link rel="stylesheet" crossorigin href="/assets/index-abc.css">
 </head><body></body></html>`;
 
-test('the built head defers Cesium and moves widgets and font sheets off the critical path', () => {
+test('the built head preloads Cesium for the entry and moves widgets and font sheets off the critical path', () => {
   const html = asyncHeadHtml(BUILT_HEAD);
-  assert.match(html, /<script defer src="\/cesium\/Cesium\.js"><\/script>/);
+  assert.doesNotMatch(html, /<script[^>]+src="\/cesium\/Cesium\.js"/);
   assert.match(
     html,
-    /<link rel="preload" as="script" href="\/cesium\/Cesium\.js">/,
+    /<link rel="preload" as="script" href="\/cesium\/Cesium\.js" data-gev-cesium>/,
   );
   assert.match(
     html,

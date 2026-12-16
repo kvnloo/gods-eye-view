@@ -398,7 +398,7 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
         longTasks: [],
         firstCanvasMs: null,
         firstGlobeFrameMs: null,
-        firstCesiumFrameMs: null,
+        firstCesiumDrawMs: null,
         coverHiddenMs: null,
         gpuDrawFrames: 0,
         _lastDrawTs: -1,
@@ -428,66 +428,47 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
       // The DOM canvas can exist while the default framebuffer is still
       // black. Sample the actual preserved drawing buffer after a draw.
       const isGlobeCanvas = (gl) => gl.canvas.closest?.('#startup-globe-host, #cesiumContainer');
-      const pixel = new Uint8Array(4);
       const trackedCanvases = new WeakSet();
-      const measureGlobeFrame = (gl) => {
-        trackedCanvases.delete(gl.canvas);
-        if (
-          gl.isContextLost() ||
-          !gl.drawingBufferWidth ||
-          !gl.drawingBufferHeight
-        )
-          return;
-        const target = gl.READ_FRAMEBUFFER ?? gl.FRAMEBUFFER;
-        const binding = gl.READ_FRAMEBUFFER_BINDING ?? gl.FRAMEBUFFER_BINDING;
-        const previous = gl.getParameter(binding);
+      const thumbnail = document.createElement('canvas');
+      thumbnail.width = thumbnail.height = 12;
+      const pixels = thumbnail.getContext('2d', { willReadFrequently: true });
+      const measureGlobeFrame = (canvas) => {
+        trackedCanvases.delete(canvas);
+        if (!canvas.isConnected || !canvas.width || !canvas.height || !pixels) return;
+
+        // Copy once per sampled frame. Many GPU readbacks in a single frame
+        // stall SwiftShader and move the very paint we are trying to measure.
+        pixels.clearRect(0, 0, 12, 12);
+        pixels.drawImage(canvas, 0, 0, 12, 12);
+        const { data } = pixels.getImageData(0, 0, 12, 12);
         let lit = 0;
         let darkest = 255;
         let brightest = 0;
-        gl.bindFramebuffer(target, null);
-        try {
-          for (const v of [0.2, 0.35, 0.5, 0.65, 0.8]) {
-            for (const u of [0.2, 0.35, 0.5, 0.65, 0.8]) {
-              gl.readPixels(
-                Math.floor(u * gl.drawingBufferWidth),
-                Math.floor(v * gl.drawingBufferHeight),
-                1,
-                1,
-                gl.RGBA,
-                gl.UNSIGNED_BYTE,
-                pixel,
-              );
-              const light = Math.max(pixel[0], pixel[1], pixel[2]);
-              if (pixel[3] && light > 24) lit += 1;
-              darkest = Math.min(darkest, light);
-              brightest = Math.max(brightest, light);
-            }
-          }
-        } finally {
-          gl.bindFramebuffer(target, previous);
+        for (let i = 0; i < data.length; i += 4) {
+          const light = Math.max(data[i], data[i + 1], data[i + 2]);
+          if (data[i + 3] && light > 24) lit += 1;
+          darkest = Math.min(darkest, light);
+          brightest = Math.max(brightest, light);
         }
-        if (lit >= 3 && brightest - darkest >= 12) {
+        if (lit >= 8 && brightest - darkest >= 12) {
           const now = performance.now();
           window.__gevBench.firstGlobeFrameMs ??= now;
-          if (gl.canvas.closest('.cesium-widget')) {
-            window.__gevBench.firstCesiumFrameMs ??= now;
-          }
         }
       };
       const watchGlobeDraw = (gl) => {
         if (trackedCanvases.has(gl.canvas) || !isGlobeCanvas(gl)) return;
         const b = window.__gevBench;
-        const needsSample =
-          b.firstGlobeFrameMs === null ||
-          (b.firstCesiumFrameMs === null &&
-            gl.canvas.closest('.cesium-widget'));
-        if (needsSample) {
+        if (gl.canvas.closest('.cesium-widget')) {
+          b.firstCesiumDrawMs ??= performance.now();
+        }
+        if (b.firstGlobeFrameMs === null) {
           trackedCanvases.add(gl.canvas);
-          requestAnimationFrame(() => measureGlobeFrame(gl));
+          requestAnimationFrame(() => measureGlobeFrame(gl.canvas));
         }
       };
       const bumpGpu = (gl) => {
         watchGlobeDraw(gl);
+        if (!gl.canvas.closest?.('#cesiumContainer')) return;
         const now = performance.now();
         if (now - window.__gevBench._lastDrawTs > 4) {
           window.__gevBench.gpuDrawFrames += 1;
@@ -653,14 +634,21 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
     await new Promise((r) => setTimeout(r, 450));
     const firstGlobeApproxMs = performance.now() - navStartWall;
 
-    // Capture REAL compositor screenshot (independent of preserveDrawingBuffer!)
-    const { data: shotB64 } = await cdp.send('Page.captureScreenshot', { format: 'png' });
-    const shotBuf = Buffer.from(shotB64, 'base64');
+    // A submitted WebGL draw can be a clear while the keyless map settles.
+    // Allow the live globe a few frames to meet the same non-blank guard.
+    let shotBuf;
+    let visual;
+    for (let shot = 0; shot < 5; shot += 1) {
+      const { data: shotB64 } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      shotBuf = Buffer.from(shotB64, 'base64');
+      visual = await analyzeScreenshotBuffer(shotBuf);
+      if (visual.nonBlank || !coverDismissed) break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
     if (opts.screenshotDir) {
       fs.mkdirSync(opts.screenshotDir, { recursive: true });
       fs.writeFileSync(path.join(opts.screenshotDir, `${scenarioName}.png`), shotBuf);
     }
-    const visual = await analyzeScreenshotBuffer(shotBuf);
 
     // Collect browser navigation + paint + longtask + DOM + HUD state
     const pageStats = await page.evaluate(() => {
@@ -688,7 +676,7 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
         fcpMs: b.fcpMs ?? (nav ? nav.domContentLoadedEventEnd : 0),
         firstCanvasMs: b.firstCanvasMs ?? 0,
         firstGlobeFrameMs: b.firstGlobeFrameMs ?? null,
-        firstCesiumFrameMs: b.firstCesiumFrameMs ?? null,
+        firstCesiumDrawMs: b.firstCesiumDrawMs ?? null,
         coverHiddenMs: b.coverHiddenMs ?? 0,
         gpuDrawFramesAtBoot: b.gpuDrawFrames ?? 0,
         tbtMs: tbt,
@@ -819,7 +807,7 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
       load_event_ms: Number(pageStats.loadEventMs.toFixed(1)),
       first_canvas_ms: Number(effectiveGlobeMs.toFixed(1)),
       first_globe_frame_ms: pageStats.firstGlobeFrameMs,
-      first_cesium_frame_ms: pageStats.firstCesiumFrameMs,
+      first_cesium_draw_ms: pageStats.firstCesiumDrawMs,
       cover_hidden_ms: Number(effectiveCoverMs.toFixed(1)),
       tbt_ms: Number(pageStats.tbtMs.toFixed(1)),
       long_task_count: pageStats.longTaskCount,

@@ -4,6 +4,8 @@ import { distance } from '../../geo/vector.js';
 import { TRAIL_DRAW_ORDER } from '../../data/spriteOrder.js';
 import { worldClock } from '../../time/worldClock.js';
 import { gstime } from 'satellite.js';
+import { computePool } from '../../workers/computePool.js';
+import { orbitPathPositions } from './orbitPath.js';
 import { reckonEarthFixed, sampleOrbit } from './motion.js';
 import { chevronNear } from './orbitChevrons.js';
 import {
@@ -1218,13 +1220,50 @@ export function createRendering({
   /** Rebake cadence (ms) when rotating per frame up close (±20 s ultra-fine 0.25 s window). */
   const ORBIT_CLOSE_REBAKE_MS = 10_000;
 
+  function _rebakeOrbitPath(noradId, path, sat, bakeDate) {
+    path.rebaking = true;
+    computePool()
+      .run('orbitPath', {
+        satrec: sat.satrec,
+        referenceMs: bakeDate.getTime(),
+        centered: true,
+      })
+      .then((geodetic) => {
+        path.rebaking = false;
+        if (layerState._orbitPaths.get(noradId) !== path) return;
+        const fresh = orbitPathPositions(geodetic);
+        if (fresh.length < 2) return;
+        const bakeMs = bakeDate.getTime();
+        const gmst = gstime(bakeDate);
+        const was = _chevronIds(path);
+        path.base = fresh;
+        path.bakeMs = bakeMs;
+        path.gmstAtBake = gmst;
+        path.lastRotatedMs = null;
+        _bakeChevrons(path, sat, bakeDate);
+        const kept = new Set(_chevronIds(path));
+        const gone = was.filter((id) => !kept.has(id));
+        if (gone.length) sets?.rings.remove(gone);
+        // Turn the ring to now before it is drawn: the bake is a few ms old.
+        const nowDate = new Date(layerState.now());
+        const nowGmst = gstime(nowDate);
+        path.lastRotatedMs = nowDate.getTime();
+        path.item.positions = _ringPositions(path, nowGmst);
+        sets?.rings.upsert([
+          path.item,
+          ..._chevronItems(path, nowGmst, path.lastRotatedMs),
+        ]);
+      })
+      .catch(() => {
+        path.rebaking = false;
+      });
+  }
+
   function _updateOrbitPathRotations(nowDate, onlyNorads = null) {
     if (layerState._orbitPaths.size === 0) return;
     const gmst = gstime(nowDate);
     const nowMs = nowDate.getTime();
     const changed = [];
-    // Chevrons a rebake no longer makes.
-    const gone = [];
     for (const [noradId, path] of layerState._orbitPaths) {
       if (onlyNorads && !onlyNorads.has(noradId)) continue;
       if (onlyNorads && path.item.show === false) continue;
@@ -1239,31 +1278,16 @@ export function createRendering({
       // Rebake in place so visibility, cockpit dim and station fade survive.
       if (Math.abs(nowMs - path.bakeMs) > limitMs) {
         const sat = layerState._catalog.get(noradId);
-        if (sat?.satrec) {
-          const fresh = parts.orbits.computeOrbitPath(sat.satrec, nowDate, {
-            centered: true,
-          });
-          if (fresh.length >= 2) {
-            const was = _chevronIds(path);
-            path.base = fresh;
-            path.bakeMs = nowMs;
-            path.gmstAtBake = gmst;
-            path.lastRotatedMs = nowMs;
-            path.item.positions = _ringPositions(path, gmst);
-            _bakeChevrons(path, sat, nowDate);
-            const kept = new Set(_chevronIds(path));
-            gone.push(...was.filter((id) => !kept.has(id)));
-            changed.push(path.item, ..._chevronItems(path, gmst, nowMs));
-            continue;
-          }
-        }
+        // SGP4 for a ring's ~2k samples runs on the compute pool; the old
+        // ring keeps turning until the fresh one lands.
+        if (sat?.satrec && !path.rebaking)
+          _rebakeOrbitPath(noradId, path, sat, nowDate);
       }
       if (path.lastRotatedMs === nowMs) continue;
       path.lastRotatedMs = nowMs;
       path.item.positions = _ringPositions(path, gmst);
       changed.push(path.item, ..._chevronItems(path, gmst, nowMs));
     }
-    if (gone.length) sets?.rings.remove(gone);
     if (changed.length) sets?.rings.upsert(changed);
   }
 

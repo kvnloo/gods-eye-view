@@ -124,5 +124,40 @@ python3 scripts/upstream-port.py feature:<slug> [--keep] [--json]
 Exit codes: 0 clean, 1 conflict, 2 bad or ambiguous label, 3 nothing to port,
 4 not portable as atomic commits, 5 gh or fetch failure.
 
-It never pushes, opens PRs or comments. The `oss-factory-gev` cron alone posts
-upstream.
+It never pushes, opens PRs or comments.
+
+## Two-Lane policy
+
+Kevin approved two lanes. The retired `oss-factory-gev` cron no longer owns
+upstream posting; upstream writes are human-gated (Kevin's per-PR OK), never
+automatic. Choose the lane before you branch.
+
+### Track A: upstream-eligible (`bilawalsidhu/gods-eye-view:main`)
+
+- Branch from fresh `upstream/main` (fetched <24h ago), push the branch to the
+  fork, then open the upstream PR once the gates below pass.
+- Small PRs: <= 350 LOC target, 600 LOC hard ceiling.
+- A production caller is required; no dead exports.
+- No `?flag=1` on fixes; fixes restore or improve default behaviour.
+- Zero fork-only infrastructure (factory docs, fork CI, `octave_work/`).
+- <= 2 open non-draft upstream PRs at a time; <= 8 upstream comments per week.
+- Help live carriers first (Rule 13a): unblock or review PRs already in flight
+  before opening new ones.
+- Verify load, UX and perf fixes against the hosted `app.godseyeview.ai` where
+  relevant.
+- Include a before/after evidence table in the PR body and a
+  `changelog.d/<pr>-<slug>.md` entry (never `CHANGELOG.md`).
+- Gates, all required: Kevin's per-PR OK; `contrib-rsi preflight`;
+  `wide_orchestrator.py gate-pr`; local `npm run build`, `npm test`,
+  `npm run check:boundaries`, `npm run format:check`, `npm run test:track`.
+- Do not reference upstream issue or PR numbers in fork commits or PRs.
+
+### Track B: fork product (`kvnloo/gods-eye-view`)
+
+- Scope: city builder, wintercats/dreamloop, cast/TV, mobile shell,
+  OSINT/synergy.ai interface, civ/humanitarian waves, human history atlas, and
+  the `octave_work/` harness.
+- Lives on `nightly` -> `staging` under the Rules above: `?flag=1` default-off
+  flag, one `feature:<slug>` label, `hot_files <= 4`.
+- Promotion to Track A is opt-in: only when Kevin picks a slice, and then it
+  is re-cut as a Track A branch from fresh `upstream/main`.

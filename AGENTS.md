@@ -22,6 +22,27 @@ rules, evidence and commands are in [CONTRIBUTING-FACTORY.md](CONTRIBUTING-FACTO
 - Before asking for review run
   `python3 scripts/factory/hot_files.py --base origin/nightly --head HEAD` and
   `python3 scripts/factory/build_each_commit.py --base origin/nightly --head HEAD`.
-- `python3 scripts/upstream-port.py feature:<slug>` is a local dry run only.
-  Never push to, open PRs on, or comment on `bilawalsidhu/gods-eye-view`; the
-  `oss-factory-gev` cron owns upstream posting.
+- `python3 scripts/upstream-port.py feature:<slug>` is a local dry run only; it
+  never pushes or comments.
+
+## Two-Lane policy (approved by Kevin)
+
+Pick the lane before you branch. Full rules: "Two-Lane policy" in
+[CONTRIBUTING-FACTORY.md](CONTRIBUTING-FACTORY.md).
+
+- **Track A, upstream-eligible** (`bilawalsidhu/gods-eye-view:main`): branch
+  from fresh `upstream/main` (fetched <24h ago), push the branch to the fork,
+  and open a small PR upstream (<= 350 LOC target, 600 LOC hard ceiling). It
+  needs a production caller, no `?flag=1` on fixes, and zero fork-only infra.
+  Every upstream write (push, PR, comment) needs Kevin's per-PR OK first, a
+  passing `contrib-rsi preflight`, `wide_orchestrator.py gate-pr`, and the
+  local gates (`build`, `test`, `check:boundaries`, `format:check`,
+  `test:track`). Never post upstream on your own.
+- **Track B, fork product** (`kvnloo/gods-eye-view`): city builder,
+  wintercats/dreamloop, cast/TV, mobile shell, OSINT/synergy.ai interface,
+  civ/humanitarian waves, human history atlas, `octave_work/` harness. Lives on
+  `nightly` -> `staging` with `?flag=1`, `feature:<slug>`, `hot_files <= 4`
+  (the fork rules above). It moves to Track A only when Kevin picks a slice.
+- The `oss-factory-gev` cron is retired and posts nothing. Do not reference
+  upstream issue or PR numbers in fork commits or PRs (it creates upstream
+  backlinks).

@@ -2042,7 +2042,6 @@
   "Gondola": "ゴンドラ",
   "Good": "良好",
   "Google 3D tiles unavailable — check the key's API restrictions, quota, or network": "Google 3D Tilesを利用できません。キーのAPI制限、割り当て、ネットワークを確認してください",
-  "Google 3D Tiles unavailable ({detail}). Loading the keyless globe...": "Google 3D Tilesを利用できません（{detail}）。キー不要の地球儀を読み込み中…",
   "Google refused GOOGLE_MAPS_API_KEY for Street View — check that the Maps JavaScript API is enabled for it and this site is an allowed referrer": "GoogleがストリートビューへのGOOGLE_MAPS_API_KEYを拒否しました。このキーでMaps JavaScript APIが有効になっていること、このサイトが許可されたリファラーであることを確認してください",
   "Google Street View": "Googleストリートビュー",
   "GOOGLE STREET VIEW": "Googleストリートビュー",

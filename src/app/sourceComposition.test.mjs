@@ -6,7 +6,7 @@ import {
   resolveCatalogSources,
   CATALOG_SOURCE_CONTRACTS,
 } from './sourceComposition.js';
-import { createApplicationCatalog } from './constructCatalog.js';
+import { createApplicationCatalog } from './eagerCatalog.js';
 import { createSurfaceServices } from './surfaceServices.js';
 import { createStandaloneLayerSources } from '../standalone/layerSources.js';
 import { LayerLifecycle } from '../data/lifecycle.js';

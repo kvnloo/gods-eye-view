@@ -7154,13 +7154,21 @@ the browser's time zone, looking straight down. It falls back to a preferred
 language's region, then to the default start view. The lookup runs in the
 browser (`src/homeCountry.js` and `src/data/homeCountries.js`).
 
-Once the startup restore settles and at least one second has passed, the
-loading text fades and the logo glides to the centre. The eye grows past the
-screen edges as the drawn planet in its pupil gives way to the globe. The
+While the standalone page loads, it draws a coarse globe from the two
+bundled Natural Earth tiles. The loading cover remains in place until the
+interactive scene and controls are ready. The full globe starts with keyless
+imagery and switches to photoreal tiles when configured tiles load. The
+Natural Earth globe requires no provider connection.
+
+When the cinematic opening plays, the loading text fades and the logo
+glides to the centre. The eye grows past the screen edges as the drawn
+planet in its pupil gives way to the globe. The
 globe grows to whole-planet size and turns once west to east, stopping over
 the destination. For a closer or angled view, the camera then approaches or
 turns to match it (`src/app/openingIntro.js`).
-A bare address or a link that restores only a view plays the opening.
+On a bare address with a startup globe already visible, the cover fades
+straight into the restored interactive globe. An explicit `?intro=1` keeps
+the opening. A link that restores only a view also plays the opening.
 Links that follow or select something or open Street Level photos skip it,
 as do failed, refused or superseded restores, a newer navigation, Stories
 links, embedded views, reduced motion and `?intro=0`.

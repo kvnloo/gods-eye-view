@@ -12,7 +12,9 @@ import {
   citiesWithin,
   countryName,
   foldName,
+  eachSliced,
   indexCities,
+  indexCitiesSliced,
   latHalfSpan,
   lonHalfSpan,
   nearestCityIn,
@@ -31,26 +33,44 @@ export {
 } from './cityIndex.js';
 
 /** Rows by folded name, each list in the rows' own order (largest first). */
-function indexNames(rows) {
+async function indexNames(rows, options) {
   const names = new Map();
-  for (const row of rows) {
-    const key = foldName(row[0]);
-    const list = names.get(key);
-    if (list) list.push(row);
-    else names.set(key, [row]);
-  }
+  await eachSliced(
+    rows,
+    (row) => {
+      const key = foldName(row[0]);
+      const list = names.get(key);
+      if (list) list.push(row);
+      else names.set(key, [row]);
+    },
+    options,
+  );
   return names;
 }
 
 // Each country in the pack by what a qualifier may call it: its code, its
 // English name and its name in the page language, folded.
-function countryNames(rows) {
+async function countryNames(rows, options) {
+  const codes = new Set();
+  await eachSliced(rows, (row) => row[4] && codes.add(row[4]), options);
   const names = new Map();
-  for (const code of new Set(rows.map((row) => row[4]).filter(Boolean))) {
-    for (const name of [code, countryName(code, 'en'), countryName(code)])
-      names.set(foldName(name), code);
-  }
+  await eachSliced(
+    [...codes],
+    (code) => {
+      for (const name of [code, countryName(code, 'en'), countryName(code)])
+        names.set(foldName(name), code);
+    },
+    options,
+  );
   return names;
+}
+
+/** The pack's three indexes, built in slices that yield to the page. */
+export async function indexPack(pack, options) {
+  const cells = await indexCitiesSliced(pack.rows, options);
+  const names = await indexNames(pack.rows, options);
+  const countries = await countryNames(pack.rows, options);
+  return { meta: pack.meta, rows: pack.rows, cells, names, countries };
 }
 
 let loading = null;
@@ -73,13 +93,7 @@ export function loadCities(fetchImpl = (...args) => globalThis.fetch(...args)) {
       if (!response.ok) throw new Error(`cities pack: HTTP ${response.status}`);
       return response.json();
     })
-    .then((pack) => ({
-      meta: pack.meta,
-      rows: pack.rows,
-      cells: indexCities(pack.rows),
-      names: indexNames(pack.rows),
-      countries: countryNames(pack.rows),
-    }))
+    .then((pack) => indexPack(pack))
     .catch((error) => {
       loading = null;
       throw error;

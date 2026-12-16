@@ -51,6 +51,60 @@ export function indexCities(rows) {
   return cells;
 }
 
+/** Rows visited between looks at the clock while a build is sliced. */
+const SLICE_CHECK_EVERY = 128;
+/** Longest a sliced build holds the page before it yields, in ms. */
+export const INDEX_SLICE_MS = 4;
+
+/** Hand the page back for a task (input, a frame) before the build goes on. */
+export const yieldToPage = () =>
+  new Promise((resolve) => setTimeout(resolve, 0));
+
+/**
+ * Visit every item, yielding to the page whenever a slice has held it for
+ * `sliceMs`: a pack of ~100k rows indexed in one go is a ~400 ms long task
+ * that lands wherever the lazy pack read does, such as in the middle of a
+ * drag. The visit order is the items' own, so a sliced build equals the
+ * one-shot build.
+ */
+export async function eachSliced(
+  items,
+  visit,
+  {
+    sliceMs = INDEX_SLICE_MS,
+    now = () => globalThis.performance.now(),
+    yieldImpl = yieldToPage,
+  } = {},
+) {
+  let sliceStart = now();
+  for (let at = 0; at < items.length; at++) {
+    visit(items[at]);
+    if (
+      at % SLICE_CHECK_EVERY === SLICE_CHECK_EVERY - 1 &&
+      now() - sliceStart >= sliceMs
+    ) {
+      await yieldImpl();
+      sliceStart = now();
+    }
+  }
+}
+
+/** `indexCities` in slices that yield to the page; the same cells. */
+export async function indexCitiesSliced(rows, options) {
+  const cells = new Map();
+  await eachSliced(
+    rows,
+    (row) => {
+      const key = cellKey(row[1], row[2]);
+      const cell = cells.get(key);
+      if (cell) cell.push(row);
+      else cells.set(key, [row]);
+    },
+    options,
+  );
+  return cells;
+}
+
 export function toCity(row, km) {
   return {
     name: row[0],

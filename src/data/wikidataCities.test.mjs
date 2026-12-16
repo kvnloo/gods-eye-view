@@ -383,3 +383,41 @@ test('nearestCities names many points in order, each in its country', async () =
     ['Q16559', null, 'Q128269', null],
   );
 });
+
+test('a sliced pack index equals the one-shot index and yields between slices', async () => {
+  const { indexCities, indexCitiesSliced, eachSliced } =
+    await import('./cityIndex.js');
+  const { indexPack } = await import('./wikidataCities.js');
+  const rows = Array.from({ length: 1000 }, (_, i) => [
+    `Town ${i % 37}`,
+    -80 + (i % 160),
+    -170 + ((i * 7) % 340),
+    1000 - i,
+    i % 3 ? 'FR' : 'DE',
+    `Q${i}`,
+  ]);
+  let tick = 0;
+  let yields = 0;
+  const options = {
+    sliceMs: 4,
+    now: () => (tick += 10),
+    yieldImpl: async () => {
+      yields += 1;
+    },
+  };
+  const cells = await indexCitiesSliced(rows, options);
+  assert.ok(yields > 1, 'the build yields to the page');
+  assert.deepEqual([...cells], [...indexCities(rows)]);
+  const pack = await indexPack({ meta: { n: 1 }, rows }, options);
+  assert.deepEqual([...pack.cells], [...indexCities(rows)]);
+  assert.equal(
+    pack.names.get('town 5').length,
+    rows.filter((row) => row[0] === 'Town 5').length,
+  );
+  assert.equal(pack.countries.get('fr'), 'FR');
+  assert.equal(pack.rows, rows);
+  // The visit order is the items' own order.
+  const seen = [];
+  await eachSliced([3, 1, 2], (n) => seen.push(n), options);
+  assert.deepEqual(seen, [3, 1, 2]);
+});

@@ -314,6 +314,7 @@ const sameColor = (a, b) =>
  */
 export function createModelTint() {
   const states = new Map();
+  const scratchNext = new Cesium.Color();
   return {
     get size() {
       return states.size;
@@ -330,7 +331,7 @@ export function createModelTint() {
         state = {
           base,
           undefinedBase: current === undefined,
-          applied: null,
+          applied: new Cesium.Color(),
           factor: Number.NaN,
           key: null,
         };
@@ -341,15 +342,15 @@ export function createModelTint() {
       ) {
         return;
       }
-      const next = sampler.tint(state.base, factor, new Cesium.Color());
+      const next = sampler.tint(state.base, factor, scratchNext);
       next.red *= factor;
       next.green *= factor;
       next.blue *= factor;
       // Keep models in their owner's opaque/translucent render pass.
       next.alpha = state.base.alpha;
       model.color = next;
-      // Cesium copies on set; compare against what it holds.
-      state.applied = Cesium.Color.clone(model.color ?? next);
+      // Cesium copies on set; compare against what it holds without allocating.
+      Cesium.Color.clone(model.color ?? next, state.applied);
       state.factor = factor;
       state.key = sampler.key;
     },

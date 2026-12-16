@@ -211,7 +211,7 @@ run_arm() { # arm scenario idx
   local diag=""; [[ "${sc}" == *+* ]] && diag="${sc#*+}"
   (cd "${root}" && GEV_BENCH_DIAG="${diag}" node octave_work/bench_photoreal.mjs --label "${arm}${idx}" --dist "${dist}" --repo-root "${root}" \
       --scenario "${sc%%+*}" --runs 1 --screenshot-dir "${SHOTS}" 2> "${WORK}/ab/${sc}_${arm}_${idx}.err" | tail -n1 > "${out}") || echo "{\"error\":\"bench_failed\",\"arm\":\"${arm}\",\"idx\":${idx}}" > "${out}"
-  echo "[AB] ${sc} ${arm}${idx}: $(head -c 400 "${out}")"
+  echo "[AB] ${sc} ${arm}${idx}: $(jq -c 'if .runs then {orbit_p50:.runs[0].orbit_p50_ms,orbit_p95:.runs[0].orbit_p95_ms,in_p95:.runs[0].input_latency_p95_ms,heap_mb:.runs[0].js_heap_used_mb,idle_fps:.runs[0].idle_gpu_fps,mot_w:.runs[0].canvas_motion.w,park_w:.runs[0].canvas_after_idle.w} else . end' "${out}" 2>/dev/null || head -c 300 "${out}")"
 }
 
 for sc in ${SCENARIOS//,/ }; do
@@ -225,6 +225,8 @@ for sc in ${SCENARIOS//,/ }; do
     run_arm A "${sc}" "${ia}"; ia=$((ia+1))
     upload_log
   done
+  SHOTS_GCS="${RECEIPT_GCS%/receipt.json}/shots"
+  gcloud storage cp "${SHOTS}/"*"_${sc}_"*.png "${SHOTS_GCS}/" >/dev/null 2>&1 || true
 done
 
 echo "=== [REMOTE] Assembling AB receipt ==="

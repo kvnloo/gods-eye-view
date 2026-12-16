@@ -57,7 +57,12 @@ export function createCesiumQuery({
   draw: drawPart,
   capabilities,
 }) {
-  const screen = (x, y) => new Cesium.Cartesian2(x, y);
+  const screenScratch = new Cesium.Cartesian2();
+  const screen = (x, y) => {
+    screenScratch.x = x;
+    screenScratch.y = y;
+    return screenScratch;
+  };
   const ecef = (c) => (c ? { x: c.x, y: c.y, z: c.z } : null);
   const finite = (p) =>
     Number.isFinite(p?.x) && Number.isFinite(p?.y) && Number.isFinite(p?.z);

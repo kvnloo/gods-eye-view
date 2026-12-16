@@ -1938,14 +1938,50 @@ function releaseDetectionSurface() {
  * full-viewport buffer; `drawWorldOverlay` sizes lazily on the first frame
  * that actually has paint work.
  */
+/**
+ * Maximum backing-store pixels for a 2D overlay canvas (~4K, 3840x2160).
+ * Keeps Retina phones/tablets (e.g. 390x844 @ 3x = 2.96 MP) and 4K displays
+ * crisp while preventing an 8K DPR=4 viewport from allocating a 132 MB
+ * 7680x4320 2D canvas that stalls Chromium's compositor every frame.
+ */
+const MAX_OVERLAY_BACKING_PIXELS = 8_300_000;
+
+/**
+ * Effective backing-store DPR for the 2D overlay canvases: follows the
+ * display's overlay ratio, bounded by `MAX_OVERLAY_BACKING_PIXELS` and
+ * never exceeding the 3D scene canvas's own live adaptive backing ratio.
+ */
+function effectiveOverlayDpr(width, height, sceneCanvas) {
+  let dpr = overlayPixelRatio(globalThis.window);
+  if (
+    sceneCanvas &&
+    sceneCanvas.width > 0 &&
+    sceneCanvas.clientWidth > 0 &&
+    dpr > 1
+  ) {
+    const sceneDpr = sceneCanvas.width / sceneCanvas.clientWidth;
+    if (Number.isFinite(sceneDpr) && sceneDpr > 0 && sceneDpr < dpr) {
+      dpr = Math.max(1, sceneDpr);
+    }
+  }
+  const area = width * height;
+  if (area > 0 && area * dpr * dpr > MAX_OVERLAY_BACKING_PIXELS) {
+    dpr = Math.max(1, Math.sqrt(MAX_OVERLAY_BACKING_PIXELS / area));
+    // Snap cleanly to half-integer steps (e.g. 2.0 on 1920x1080 @ 4x)
+    dpr = Math.max(1, Math.floor(dpr * 2) / 2);
+  }
+  return dpr;
+}
+
 function ensureCanvasSize() {
   // The renderer's canvas; a viewer with no renderer bound, its own.
   const sceneCanvas = canvasOf(_viewer);
   if (!_canvas || !sceneCanvas) return false;
   const width = Math.max(0, Math.round(Number(sceneCanvas.clientWidth) || 0));
   const height = Math.max(0, Math.round(Number(sceneCanvas.clientHeight) || 0));
-  // CSS pixels on a touch-only device, as the globe is drawn; else the display's.
-  const dpr = overlayPixelRatio(globalThis.window);
+  // CSS pixels on a touch-only device, as the globe is drawn; else bounded
+  // display/scene ratio so 8K motion never composites a 132 MB 2D canvas.
+  const dpr = effectiveOverlayDpr(width, height, sceneCanvas);
   const detection = detectionSurfaceSize(width, height);
   const surface = surfaceCanvasSize(width, height);
   const changed =
@@ -4245,13 +4281,30 @@ function syncPaintVisibility(painted = true) {
   }
 }
 
+function anySharedCustomLaneWantsPaint() {
+  for (let i = 0; i < _customPaintLaneList.length; i++) {
+    const record = _customPaintLaneList[i];
+    if (!record.active || record.target !== PAINT_TARGET_SHARED) continue;
+    if (typeof record.shouldPaint !== 'function') return true;
+    try {
+      if (record.shouldPaint(_customPaintFrame) !== false) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
 function paintFrame(keyhole, timestamp) {
   const started = nowMs();
   const sonar = isCyberSonarActive()
     ? createCyberSonarSampler(_canvasWidth, _canvasHeight, started)
     : null;
   setWorldOverlayGlassWeight(overlayGlassWeight(_eyeHeight, _canvasHeight));
-  clearCanvas(true, false, false);
+  const sharedWillPaint = _paintCount > 0 || anySharedCustomLaneWantsPaint();
+  if (sharedWillPaint || _canvasNeedsClear) {
+    clearCanvas(true, false, false);
+  }
   _detectionSurfacePrepared = false;
   _surfaceCanvasPrepared = false;
   if (
@@ -4269,9 +4322,11 @@ function paintFrame(keyhole, timestamp) {
   // The shared canvas is not clipped either. Cards already avoid solid chrome
   // by placement, and every occluder composites above this host in the DOM, so
   // the clip could only ever carve voids out of legitimate world content.
-  _ctx.save();
-  // Nothing paints past an NVG / FLIR tube's rim.
-  clipToSensorAperture(_ctx);
+  if (sharedWillPaint) {
+    _ctx.save();
+    // Nothing paints past an NVG / FLIR tube's rim.
+    clipToSensorAperture(_ctx);
+  }
   _deferredSurfaceThumbnails.length = 0;
   let itemIndex = 0;
   for (let lane = 0; lane < WORLD_OVERLAY_PAINT_LANES.length; lane++) {
@@ -4304,7 +4359,10 @@ function paintFrame(keyhole, timestamp) {
       itemIndex++;
     }
   }
-  _ctx.restore();
+  if (sharedWillPaint) {
+    _ctx.restore();
+    _canvasNeedsClear = true;
+  }
   // Clear stale pixels on the z4 surface canvas when it held pixels from a
   // prior frame but every surface entry was culled, alpha=0, or clipped.
   // The detection surface (z5) intentionally preserves pixels across held
@@ -4367,12 +4425,29 @@ function drawWorldOverlay() {
   }
   if (_destroyed || !_viewer || !_canvas || !_ctx) return;
   const timestamp = nowMs();
+  const liveSceneCanvas = canvasOf(_viewer);
+  if (
+    _canvas.width > 0 &&
+    _canvasWidth > 0 &&
+    _canvasHeight > 0 &&
+    liveSceneCanvas
+  ) {
+    const wantedDpr = effectiveOverlayDpr(
+      _canvasWidth,
+      _canvasHeight,
+      liveSceneCanvas,
+    );
+    if (wantedDpr !== _canvasDpr) _resizeDirty = true;
+  }
   if (!overlayHasPaintWork(timestamp)) {
     resetFrameDiagnostics();
     _solveDirty = false;
     _pendingCameraMoveEnd = false;
     clearOverlayCooldownTimer();
-    if (
+    if (_resizeDirty && _canvas.width > 0) {
+      ensureCanvasSize();
+      _canvasNeedsClear = false;
+    } else if (
       _canvasNeedsClear ||
       _detectionSurfaceNeedsClear ||
       _surfaceCanvasNeedsClear

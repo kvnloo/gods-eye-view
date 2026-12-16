@@ -89,7 +89,8 @@ const median = (values) => {
  */
 export function rungFor(ladder, from, medianMs, budgetMs) {
   const want = ladder[from] * Math.sqrt((budgetMs * ROOM) / medianMs);
-  for (let i = from + 1; i < ladder.length; i++) if (ladder[i] <= want) return i;
+  for (let i = from + 1; i < ladder.length; i++)
+    if (ladder[i] <= want) return i;
   return ladder.length - 1;
 }
 
@@ -123,10 +124,12 @@ export function createAdaptiveRatio({
   /** Ratio → wait before trying it again after it ran slow, ms. */
   const holdFor = new Map();
   let lastMedian = null;
+  let engaged = false;
 
   function setIndex(next, t, medianMs) {
     const from = ladder[index];
     index = next;
+    if (next === 0) engaged = false;
     changedAt = t;
     samples = [];
     windowStart = t;
@@ -160,19 +163,20 @@ export function createAdaptiveRatio({
     setIndex(heavy ? rungFor(ladder, index, m, budgetMs) : index + 1, t, m);
   }
 
-  function decide(t) {
+  function decide(t, moving = false) {
     if (samples.length < MIN_SAMPLES) return;
     const m = median(samples);
     lastMedian = m;
     samples = [];
     windowStart = t;
     if (m > budgetMs * SLOW && index < ladder.length - 1) stepDown(t, m);
-    else if (m <= budgetMs * ROOM) tryUp(t, m);
+    else if (m <= budgetMs * ROOM && !(engaged && moving)) tryUp(t, m);
   }
 
   /** Frames this far over budget do not wait for a full window. */
   function decideHeavy(t) {
-    if (samples.length < HEAVY_SAMPLES || index >= ladder.length - 1) return false;
+    if (samples.length < HEAVY_SAMPLES || index >= ladder.length - 1)
+      return false;
     const m = median(samples);
     if (m <= budgetMs * HEAVY) return false;
     lastMedian = m;
@@ -210,7 +214,7 @@ export function createAdaptiveRatio({
           (moving && gap <= LOAD_GAP_MAX_MS));
       if (last === null || (longGap && !activeSlow)) {
         // Idle: the view settled, so it is drawn at the display's ratio.
-        if (last !== null) snapUp(t, lastMedian ?? 0);
+        if (last !== null && !moving) snapUp(t, lastMedian ?? 0);
         last = t;
         windowStart = t;
         samples = [];
@@ -224,7 +228,7 @@ export function createAdaptiveRatio({
         return;
       }
       if (decideHeavy(t)) return;
-      if (t - windowStart >= windowMs) decide(t);
+      if (t - windowStart >= windowMs) decide(t, moving);
     },
     /**
      * The user started moving the view at `t`, with `pixels` on the canvas.
@@ -232,8 +236,22 @@ export function createAdaptiveRatio({
      * smaller one is left to the measured frames. True when it stepped.
      */
     engage(t, pixels) {
-      if (index !== 0 || ladder.length < 2 || !(pixels >= MOTION_PIXEL_LIMIT)) return false;
+      if (index !== 0 || ladder.length < 2 || !(pixels >= MOTION_PIXEL_LIMIT))
+        return false;
+      engaged = true;
       setIndex(ladder.length - 1, t, lastMedian ?? 0);
+      return true;
+    },
+    /**
+     * The view has genuinely come to rest (no navigation input and camera at
+     * rest): snap straight back to the display's own ratio and reset the frame
+     * run so the single restored frame is never mistaken for sustained load.
+     * Returns true when the ratio stepped back up.
+     */
+    settle(t) {
+      if (index === 0) return false;
+      last = null;
+      setIndex(0, t, lastMedian ?? 0);
       return true;
     },
     /** Forget the run (the loop went idle or the setting changed). */
@@ -241,6 +259,7 @@ export function createAdaptiveRatio({
       last = null;
       samples = [];
       windowStart = null;
+      engaged = false;
     },
   };
 }

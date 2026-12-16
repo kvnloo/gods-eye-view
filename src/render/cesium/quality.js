@@ -112,21 +112,65 @@ function createGpuTimer(gl, ext) {
  * @param {() => void} touch
  * @returns {() => void}
  */
-function watchNavigationInput(target, touch) {
-  if (!target?.addEventListener) return () => {};
+function watchNavigationInput(target, { onTouch, onDown, onUp }) {
+  // Attach in capture phase on the canvas's parent when present so engage()
+  // runs strictly BEFORE Cesium's ScreenSpaceCameraController handles
+  // pointerdown/mousedown on the canvas (avoiding an 8K ReadPixels stall).
+  const host = target?.parentElement?.addEventListener
+    ? target.parentElement
+    : target;
+  if (!host?.addEventListener) return () => {};
+  const win = globalThis.window;
   const onMove = (e) => {
-    if (e.buttons) touch();
+    if (e.buttons) onTouch();
+  };
+  const onPointerDown = (e) => {
+    onDown?.(e?.pointerId ?? 0);
+    onTouch();
+  };
+  const onMouseDown = () => {
+    onDown?.('mouse');
+    onTouch();
+  };
+  const onPointerUp = (e) => {
+    onUp?.(e?.pointerId ?? 0);
+  };
+  const onMouseUp = () => {
+    onUp?.('mouse');
+  };
+  const onBlur = () => {
+    onUp?.(null);
   };
   const opts = { passive: true, capture: true };
-  target.addEventListener('pointermove', onMove, opts);
-  target.addEventListener('pointerdown', touch, opts);
-  target.addEventListener('wheel', touch, opts);
-  target.addEventListener('touchmove', touch, opts);
+  host.addEventListener('pointermove', onMove, opts);
+  host.addEventListener('pointerdown', onPointerDown, opts);
+  host.addEventListener('mousedown', onMouseDown, opts);
+  host.addEventListener('wheel', onTouch, opts);
+  host.addEventListener('touchmove', onTouch, opts);
+  host.addEventListener('pointerup', onPointerUp, opts);
+  host.addEventListener('pointercancel', onPointerUp, opts);
+  host.addEventListener('mouseup', onMouseUp, opts);
+  if (win && win !== host && typeof win.addEventListener === 'function') {
+    win.addEventListener('pointerup', onPointerUp, opts);
+    win.addEventListener('pointercancel', onPointerUp, opts);
+    win.addEventListener('mouseup', onMouseUp, opts);
+    win.addEventListener('blur', onBlur, opts);
+  }
   return () => {
-    target.removeEventListener('pointermove', onMove, opts);
-    target.removeEventListener('pointerdown', touch, opts);
-    target.removeEventListener('wheel', touch, opts);
-    target.removeEventListener('touchmove', touch, opts);
+    host.removeEventListener('pointermove', onMove, opts);
+    host.removeEventListener('pointerdown', onPointerDown, opts);
+    host.removeEventListener('mousedown', onMouseDown, opts);
+    host.removeEventListener('wheel', onTouch, opts);
+    host.removeEventListener('touchmove', onTouch, opts);
+    host.removeEventListener('pointerup', onPointerUp, opts);
+    host.removeEventListener('pointercancel', onPointerUp, opts);
+    host.removeEventListener('mouseup', onMouseUp, opts);
+    if (win && win !== host && typeof win.removeEventListener === 'function') {
+      win.removeEventListener('pointerup', onPointerUp, opts);
+      win.removeEventListener('pointercancel', onPointerUp, opts);
+      win.removeEventListener('mouseup', onMouseUp, opts);
+      win.removeEventListener('blur', onBlur, opts);
+    }
   };
 }
 
@@ -136,8 +180,13 @@ const COARSEST = 8;
 const MAX_PIXEL_RATIO = 4;
 /** The camera moved between frames by more than this, metres. */
 const CAMERA_EPS_M = 0.01;
+/** Tight pose tolerances used to confirm camera inertia has stopped before restoring native DPR. */
+const INERTIA_POS_EPS_M = 1e-6;
+const INERTIA_DIR_EPS = 1e-9;
 /** A drag, wheel or touch this recent counts as the user moving the view, ms. */
 const INPUT_ACTIVE_MS = 400;
+/** Idle duration after motion/inertia ends before restoring native sharpness, ms. */
+const SETTLE_RESTORE_MS = 450;
 /** Shared, never mutated: the empty reasons and holds of an idle frame. */
 const NONE = Object.freeze([]);
 const MAX_FPS = 240;
@@ -206,6 +255,9 @@ export function createCesiumQuality(
       get: () => frame.diagnostics?.().targetFps ?? 0,
       set: (fps) => frame.setTargetFps(fps),
     },
+    setTimeout: schedule = globalThis.setTimeout,
+    clearTimeout: unschedule = globalThis.clearTimeout,
+    settleMs = SETTLE_RESTORE_MS,
   },
 ) {
   const scene = widget.scene;
@@ -241,21 +293,142 @@ export function createCesiumQuality(
    *  a 2x one). */
   let followsAdaptive = true;
 
+  /** Parked MSAA sample count saved while temporarily lowered during high-DPR motion. */
+  let parkedMsaa = null;
+  /** Active pointers/buttons held on the canvas (never restore mid-drag pause). */
+  const pointersDown = new Set();
+  /** Scratch pose [px, py, pz, dx, dy, dz] for tight inertia-settle detection. */
+  const settlePose = new Float64Array(6);
+  let hasSettlePose = false;
+  let settleTimer = null;
+
+  function clearSettleTimer() {
+    if (settleTimer !== null) {
+      unschedule(settleTimer);
+      settleTimer = null;
+    }
+  }
+
+  /** Returns true when camera position or direction moved beyond tight inertia epsilons. */
+  function cameraMovedTight() {
+    const cam = scene.camera;
+    const p = cam?.positionWC;
+    const d = cam?.directionWC;
+    if (p === undefined && d === undefined) return false;
+    const moved =
+      hasSettlePose &&
+      ((p !== undefined &&
+        (Math.abs(p.x - settlePose[0]) > INERTIA_POS_EPS_M ||
+          Math.abs(p.y - settlePose[1]) > INERTIA_POS_EPS_M ||
+          Math.abs(p.z - settlePose[2]) > INERTIA_POS_EPS_M)) ||
+        (d !== undefined &&
+          (Math.abs(d.x - settlePose[3]) > INERTIA_DIR_EPS ||
+            Math.abs(d.y - settlePose[4]) > INERTIA_DIR_EPS ||
+            Math.abs(d.z - settlePose[5]) > INERTIA_DIR_EPS)));
+    if (p !== undefined) {
+      settlePose[0] = p.x;
+      settlePose[1] = p.y;
+      settlePose[2] = p.z;
+    }
+    if (d !== undefined) {
+      settlePose[3] = d.x;
+      settlePose[4] = d.y;
+      settlePose[5] = d.z;
+    }
+    hasSettlePose = true;
+    return moved;
+  }
+
+  function activeHolds() {
+    return frame.diagnostics?.().holds ?? NONE;
+  }
+
+  function hasCameraHold() {
+    return activeHolds().includes('camera');
+  }
+
+  function isSteppedDown() {
+    return (
+      followsAdaptive &&
+      adaptiveRatio !== null &&
+      adaptiveRatio.ratio() < devicePixelRatio()
+    );
+  }
+
+  function trySettle() {
+    settleTimer = null;
+    if (gone() || !isSteppedDown()) return;
+    if (pointersDown.size > 0) return;
+    const now = performance.now();
+    if (now - inputAt < settleMs) {
+      scheduleSettle(settleMs - (now - inputAt));
+      return;
+    }
+    if (cameraMovedTight() || hasCameraHold()) {
+      scheduleSettle(settleMs);
+      return;
+    }
+    if (adaptiveRatio.settle(now)) {
+      globalThis.__gevAdaptiveTrace?.push([
+        'settle',
+        Math.round(now),
+        adaptiveRatio.ratio(),
+      ]);
+    }
+  }
+
+  function scheduleSettle(delayMs = settleMs) {
+    clearSettleTimer();
+    if (gone() || !isSteppedDown() || pointersDown.size > 0) return;
+    settleTimer = schedule(trySettle, Math.max(1, Math.round(delayMs)));
+    settleTimer?.unref?.();
+  }
+
   /** Draws at `ratio` drawing-buffer pixels per CSS pixel, from the display's. */
   function applyNative(ratio) {
     if (gone()) return;
-    const scale = ratio / devicePixelRatio();
+    const dpr = devicePixelRatio();
+    const scale = ratio / dpr;
+    const prevScale = widget.resolutionScale;
     if (widget.useBrowserRecommendedResolution !== false)
       widget.useBrowserRecommendedResolution = false;
     if (widget.resolutionScale !== scale) widget.resolutionScale = scale;
+    // While stepped down on a >=3x (e.g. 8K) display, drop MSAA to 1x to cut
+    // per-frame FBO resolves and restore the exact configured MSAA when parked.
+    if (ratio < dpr && dpr >= 3) {
+      if (parkedMsaa === null && scene.msaaSamples > 1) {
+        parkedMsaa = scene.msaaSamples;
+        scene.msaaSamples = 1;
+      }
+    } else if (parkedMsaa !== null) {
+      scene.msaaSamples = parkedMsaa;
+      parkedMsaa = null;
+    }
+    // Synchronously resize the drawing buffer when stepping down (so any
+    // immediate pointerdown pick/ReadPixels runs at 1920x1080 instead of 8K)
+    // and when stepping back up (so parked 8K width restores before the
+    // single requested settle frame draws).
+    if (scale !== prevScale && typeof widget.resize === 'function') {
+      widget.resize();
+    }
     frame.requestRender?.('quality');
   }
   const adaptiveRatio = adaptive
     ? createAdaptiveRatio({
         display: devicePixelRatio,
         onChange: (ratio) => {
-          globalThis.__gevAdaptiveTrace?.push(['change', Math.round(performance.now()), ratio]);
+          globalThis.__gevAdaptiveTrace?.push([
+            'change',
+            Math.round(performance.now()),
+            ratio,
+          ]);
           if (followsAdaptive) applyNative(ratio);
+          if (followsAdaptive && ratio < devicePixelRatio()) {
+            cameraMovedTight();
+            scheduleSettle(settleMs);
+          } else {
+            clearSettleTimer();
+          }
         },
       })
     : null;
@@ -390,6 +563,11 @@ export function createCesiumQuality(
         applyNative(adaptiveRatio?.ratio() ?? devicePixelRatio());
         return;
       }
+      clearSettleTimer();
+      if (parkedMsaa !== null) {
+        scene.msaaSamples = parkedMsaa;
+        parkedMsaa = null;
+      }
       widget.useBrowserRecommendedResolution = true;
       widget.resolutionScale = ratio;
     },
@@ -401,7 +579,8 @@ export function createCesiumQuality(
       const asked = inRange(value, 0, Infinity);
       if (asked === null) return;
       const samples = options.filter((n) => n <= asked).pop() ?? 0;
-      scene.msaaSamples = samples || 1;
+      if (parkedMsaa !== null) parkedMsaa = samples || 1;
+      else scene.msaaSamples = samples || 1;
     },
     shadows(value) {
       if (!scene.shadowMap) return false;
@@ -431,7 +610,7 @@ export function createCesiumQuality(
     };
     if (scene.shadowMap) settings.shadows = Boolean(scene.shadowMap.enabled);
     if (msaaOptions().length > 1)
-      settings.msaa = toContractMsaa(scene.msaaSamples);
+      settings.msaa = toContractMsaa(parkedMsaa ?? scene.msaaSamples);
     return settings;
   }
 
@@ -475,18 +654,55 @@ export function createCesiumQuality(
           // bound 8K canvas a frame is drawn every ~300 ms, so a drag's
           // camera step lands between draws and `moving` read false (the
           // frame was classed idle and the ratio never stepped down).
-          watchNavigationInput(widget.canvas ?? scene.canvas, () => {
-            const t = performance.now();
-            const fresh = t - inputAt >= INPUT_ACTIVE_MS;
-            inputAt = t;
-            // First input of a move: a huge canvas drops straight to the
-            // floor rung (see MOTION_PIXEL_LIMIT) rather than drawing 3-4
-            // multi-hundred-ms frames first.
-            const c = widget.canvas ?? scene.canvas;
-            if (fresh && followsAdaptive && adaptiveRatio?.engage(t, c.width * c.height)) {
-              globalThis.__gevAdaptiveTrace?.push(['engage', Math.round(t), c.width * c.height]);
-            }
+          watchNavigationInput(widget.canvas ?? scene.canvas, {
+            onDown: (id) => {
+              pointersDown.add(id);
+              clearSettleTimer();
+            },
+            onUp: (id) => {
+              if (id === null) pointersDown.clear();
+              else pointersDown.delete(id);
+              if (pointersDown.size === 0 && isSteppedDown()) {
+                cameraMovedTight();
+                scheduleSettle(settleMs);
+              }
+            },
+            onTouch: () => {
+              const t = performance.now();
+              const fresh = t - inputAt >= INPUT_ACTIVE_MS;
+              inputAt = t;
+              // First input of a move: a huge canvas drops straight to the
+              // floor rung (see MOTION_PIXEL_LIMIT) rather than drawing 3-4
+              // multi-hundred-ms frames first.
+              const c = widget.canvas ?? scene.canvas;
+              const pixels = c ? c.width * c.height : 0;
+              if (
+                fresh &&
+                followsAdaptive &&
+                adaptiveRatio?.engage(t, pixels)
+              ) {
+                globalThis.__gevAdaptiveTrace?.push([
+                  'engage',
+                  Math.round(t),
+                  pixels,
+                ]);
+              }
+              if (isSteppedDown()) {
+                cameraMovedTight();
+                scheduleSettle(settleMs);
+              }
+            },
           }),
+          ...(typeof scene.camera?.moveEnd?.addEventListener === 'function'
+            ? [
+                scene.camera.moveEnd.addEventListener(() => {
+                  if (pointersDown.size === 0 && isSteppedDown()) {
+                    cameraMovedTight();
+                    scheduleSettle(settleMs);
+                  }
+                }),
+              ]
+            : []),
           scene.postRender.addEventListener(() => {
             if (!followsAdaptive) return;
             const now = performance.now();
@@ -499,10 +715,10 @@ export function createCesiumQuality(
             const inputActive = now - inputAt < INPUT_ACTIVE_MS;
             const moving =
               inputActive ||
-              p !== undefined &&
-              (Math.abs(p.x - camPos[0]) > CAMERA_EPS_M ||
-                Math.abs(p.y - camPos[1]) > CAMERA_EPS_M ||
-                Math.abs(p.z - camPos[2]) > CAMERA_EPS_M);
+              (p !== undefined &&
+                (Math.abs(p.x - camPos[0]) > CAMERA_EPS_M ||
+                  Math.abs(p.y - camPos[1]) > CAMERA_EPS_M ||
+                  Math.abs(p.z - camPos[2]) > CAMERA_EPS_M));
             if (p !== undefined) {
               camPos[0] = p.x;
               camPos[1] = p.y;
@@ -524,6 +740,14 @@ export function createCesiumQuality(
               started === null ? undefined : now - started,
               moving,
             );
+            if (isSteppedDown()) {
+              const tightMoved = cameraMovedTight();
+              if (moving || tightMoved || hasCameraHold()) {
+                scheduleSettle(settleMs);
+              } else if (settleTimer === null) {
+                scheduleSettle(settleMs);
+              }
+            }
           }),
         ]
       : []),
@@ -600,6 +824,8 @@ export function createCesiumQuality(
     dispose() {
       if (disposed) return;
       disposed = true;
+      clearSettleTimer();
+      pointersDown.clear();
       signalListeners.clear();
       for (const off of removers) off();
       gpuTimer?.dispose();
@@ -608,4 +834,3 @@ export function createCesiumQuality(
     },
   };
 }
-

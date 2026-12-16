@@ -22,6 +22,12 @@ Arms (evaluated on 1,000 held-out outage worlds per theater by the float64 verif
   Ablations: B_reroute (B stock + LP recourse) and C_lp (C stock + LP recourse) isolate how much of
   the gain is pre-positioning and how much is rerouting.
 
+Stage-1 real-graph theaters (``--theaters rasuwa,harvey,darfur``)
+  Built offline by ``hum15_graphs.py`` from OpenStreetMap road graphs (Overpass, ODbL) and, for Harvey,
+  FEMA NFHL Special Flood Hazard Areas. Route travel time is the shortest road path; hazards are the
+  bridges / fords / waterway crossings / mapped landslides / SFHA flood zones each path really crosses.
+  Each compact graph is pinned by SHA-256 in ``GRAPH_SHA256`` and refused on mismatch.
+
 T0 only: no private data. Coordinates are approximate public place locations; stock, demand,
 capacities and outage probabilities are synthetic planning assumptions, not field data.
 """
@@ -29,11 +35,14 @@ capacities and outage probabilities are synthetic planning assumptions, not fiel
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import math
 import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 from statistics import NormalDist
 
@@ -93,6 +102,14 @@ THEATERS = {
     },
 }
 
+GRAPH_DIR = Path(__file__).resolve().parent / "graphs"
+# SHA-256 of each compact graph (graphs/<key>.graph.json), written by hum15_graphs.py build.
+GRAPH_SHA256 = {
+    "rasuwa": "18916d4e2d2c983634657e2850d007b713f4d90e625eb924c374a3e1b237ec57",
+    "harvey": "25daec3fa2ece70c46b766f9787f10dd5a039049092f38b6c26a3339c0cb2b8c",
+    "darfur": "170f88ac11ca7cee7678f3512af19775df6901fa79861f3075fd2a2f07886b6b",
+}
+
 RHO_STORM, RHO_CLUSTER = 0.55, 0.60
 P_LOCAL = 0.04  # idiosyncratic per-route local-road failure
 
@@ -111,7 +128,108 @@ def _seg_dist(p, a, b):
     return float(np.linalg.norm(p - (a + t * ab)))
 
 
+@lru_cache(maxsize=None)
+def load_graph(key: str, graph_dir: Path | None = None) -> tuple[dict, str]:
+    """Load a pinned Stage-1 road+hazard graph; refuse unpinned or tampered files."""
+    if key not in GRAPH_SHA256:
+        raise KeyError(f"no pinned graph for theater {key!r}")
+    p = Path(graph_dir or os.environ.get("HUM15_GRAPH_DIR") or GRAPH_DIR) / f"{key}.graph.json"
+    raw = p.read_bytes()
+    got = hashlib.sha256(raw).hexdigest()
+    if got != GRAPH_SHA256[key]:
+        raise ValueError(f"{p.name}: sha256 {got} != pinned {GRAPH_SHA256[key]}")
+    g = json.loads(raw)
+    if g.get("schema") != "gev.hum15.graph.v1" or g.get("key") != key:
+        raise ValueError(f"{p.name}: unexpected schema/key")
+    return g, got
+
+
+# Synthetic calibration target: mean route outage rate in a disaster world, set to the Stage-0 synthetic band
+# (holdout 0.28-0.39). Real graphs cross many more mapped elements per route than the synthetic theaters, so the
+# per-type prior (P_TYPE in hum15_graphs.py) applied to every crossed segment cuts ~70% of routes and makes even
+# the hindsight oracle fail. One scalar per theater rescales the synthetic prior; the real geometry (which route
+# crosses which hazard segment, and the relative p_fail of segment types) is untouched.
+OUTAGE_TARGET = 0.30
+CALIB_WORLDS, CALIB_SEED = 4000, 31_337  # disjoint from train (1000+i) and holdout (900000+i) seeds
+
+
+@lru_cache(maxsize=None)
+def _calibrate_p_scale_cached(key, exists_b, cross_b, shape, p_raw_t, cluster_t) -> float:
+    exists = np.frombuffer(exists_b, bool).reshape(shape[:2])
+    cross = np.frombuffer(cross_b, bool).reshape(shape)
+    p_raw, cluster = np.array(p_raw_t), np.array(cluster_t, int)
+    stub = {"H": len(p_raw), "cluster": cluster, "cross": cross, "exists": exists,
+            "exposure": np.ones(exists.shape[1]), "demand": np.zeros((exists.shape[1], len(TIERS)))}
+
+    def rate(s):
+        w = generate_worlds(dict(stub, p_seg=np.clip(p_raw * s, 1e-9, 1 - 1e-9)), CALIB_WORLDS, seed=CALIB_SEED)
+        return float(1 - w["mask"].sum() / (exists.sum() * CALIB_WORLDS))
+
+    if rate(1.0) <= OUTAGE_TARGET:
+        return 1.0
+    lo, hi = 0.0, 1.0
+    for _ in range(30):  # bisection; rate() is monotone in s for fixed seeds
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if rate(mid) < OUTAGE_TARGET else (lo, mid)
+    return round((lo + hi) / 2, 6)
+
+
+def _calibrate_p_scale(key, exists, cross, p_raw, cluster) -> float:
+    return _calibrate_p_scale_cached(key, exists.tobytes(), cross.tobytes(), cross.shape,
+                                     tuple(float(p) for p in p_raw), tuple(int(c) for c in cluster))
+
+
+def network_from_graph(g: dict, sha: str) -> dict:
+    """Same network dict as build_network(), with routes / hazards taken from the real road graph."""
+    deps = [(d["name"], d["lat"], d["lon"], d["capacity_t"]) for d in g["depots"]]
+    zones = [(z["name"], z["lat"], z["lon"], z["base_demand_t"]) for z in g["zones"]]
+    haz = [(h["name"], h["lat"], h["lon"], h["radius_km"], h["p_fail"], h["cluster"]) for h in g["hazards"]]
+    D, Z, H = len(deps), len(zones), len(haz)
+    prm = g["params"]
+    exists = np.zeros((D, Z), bool)
+    hours = np.zeros((D, Z))
+    km = np.zeros((D, Z))
+    cross = np.zeros((D, Z, max(H, 1)), bool)
+    poly = {}
+    for r in g["routes"]:
+        d, z = r["d"], r["z"]
+        exists[d, z] = True
+        hours[d, z] = 1.0 + r["drive_h"]  # +1 h load/unload, as in the synthetic theaters
+        km[d, z] = r["km"]
+        cross[d, z, r["hazards"]] = True
+        poly[(d, z)] = r["polyline"]
+    if H == 0:  # no mapped hazard crossings: keep a never-failing placeholder segment
+        haz = [("none", 0.0, 0.0, 0.0, 1e-9, 0)]
+        H = 1
+    for z in range(Z):
+        if exists[:, z].sum() < 2:
+            raise ValueError(f"{g['key']}: zone {zones[z][0]} has <2 routes")
+    trips = np.where(exists, prm["horizon_h"] / (2.0 * hours + 2.0), 0.0)
+    cap = trips * prm["truck_t_per_h"] * 6.0
+    base = np.array([z[3] for z in zones], float)
+    demand = base[:, None] * TIER_SHARE[None, :] * 10.0
+    stock = 1.15 * demand.sum(0)
+    dcap = np.array([d[3] for d in deps], float)
+    dcap = dcap / dcap.sum() * 1.6 * stock.sum()
+    rng = np.random.default_rng(sum(map(ord, g["key"])))
+    exposure = rng.uniform(0.5, 1.5, Z)
+    p_raw = np.array([h[4] for h in haz])
+    cluster = np.array([h[5] for h in haz], int)
+    scale = _calibrate_p_scale(g["key"], exists, cross, p_raw, cluster)
+    return {
+        "key": g["key"], "label": g["label"], "D": D, "Z": Z, "H": H, "exists": exists, "hours": hours,
+        "cross": cross, "cap": cap, "demand": demand, "stock": stock, "dcap": dcap, "exposure": exposure,
+        "p_seg": p_raw * scale, "cluster": cluster,
+        "depots": deps, "zones": zones, "hazards": haz,
+        "graph": {"sha256": sha, "p_seg_scale": scale, "p_seg_raw": p_raw.tolist(), "outage_target": OUTAGE_TARGET, "road_graph": g["road_graph"], "sources": g["sources"], "epistemic": g["epistemic"],
+                  "element_types": [h.get("element_types", {}) for h in g["hazards"]], "km": km, "polylines": poly,
+                  "dropped_sites": g.get("dropped_sites", [])},
+    }
+
+
 def build_network(key: str) -> dict:
+    if key not in THEATERS:
+        return network_from_graph(*load_graph(key))
     th = THEATERS[key]
     deps, zones, haz = th["depots"], th["zones"], th["hazards"]
     lat0 = np.mean([d[1] for d in deps + zones])
@@ -184,6 +302,9 @@ def _lp(net, mask, demand, x=None, oracle=False):
     routes = [(d, z) for d in range(D) for z in range(Z) if mask[d, z]]
     nf = len(routes) * T
     nx = D * T if oracle else 0
+    if nf == 0:  # every route cut (real hazard graphs do produce such worlds): nothing can be delivered
+        xs = np.zeros((D, T)) if oracle else np.asarray(x, float)
+        return np.maximum(xs, 0.0), np.zeros((T, D, Z))
     cost = np.zeros(nf + nx)
     hmax = net["hours"].max()
     for r, (d, z) in enumerate(routes):
@@ -585,6 +706,11 @@ def run(cfg) -> dict:
         "theaters": {k: {"summary": t["summary"], "oracle": t["oracle"], "aa_identical": t["aa_identical"],
                          "holdout_outage_rate": t["holdout_outage_rate"], "history": t["hist"]} for k, t in theaters.items()},
         "artifact": art,
+        "graphs": {k: {"sha256": t["net"]["graph"]["sha256"], "pinned_sha256": GRAPH_SHA256.get(k),
+                       "road_graph": t["net"]["graph"]["road_graph"], "p_seg_scale": t["net"]["graph"]["p_seg_scale"],
+                       "source_sha256": [s_["sha256"] for s_ in t["net"]["graph"]["sources"]]}
+                   for k, t in theaters.items() if "graph" in t["net"]},
+        "holdout_worlds_total": cfg["holdout"] * len(theaters),
     }
     rec = tc.write_json(out / "hum15_receipt.json", receipt)
     c, a = pooled["C_minimax_regret"], pooled["A_greedy_nearest"]
@@ -598,10 +724,108 @@ def run(cfg) -> dict:
          "candidate_C": c["outage_regret_ratio"], "split": "holdout"},
         {"id": "hum15.verifier", "metric": "float64_constraint_violations", "value": total_viol, "verified": total_viol == 0},
     ]
-    bundle = tc.claim_bundle("gev.hum15.relief.stage0", "HUM-15 minimax-regret relief pre-positioning (synthetic, L0)",
-                             claims, [art, rec], str(Path(__file__).resolve()), {"device": dev, "timings_s": timings})
+    graph_backed = any("graph" in t["net"] for t in theaters.values())
+    if graph_backed:
+        bundle = stratigraphic_bundle(theaters, claims, [art, rec], {"device": dev, "timings_s": timings})
+    else:
+        bundle = tc.claim_bundle("gev.hum15.relief.stage0", "HUM-15 minimax-regret relief pre-positioning (synthetic, L0)",
+                                 claims, [art, rec], str(Path(__file__).resolve()), {"device": dev, "timings_s": timings})
     tc.write_json(out / "claim_bundle.v1.json", bundle)
     return receipt
+
+
+def _route_out(net, d, z):
+    r = {"d": int(d), "z": int(z), "hours": float(net["hours"][d, z]), "capacity_t": float(net["cap"][d, z]),
+         "hazards": [int(h) for h in np.where(net["cross"][d, z])[0]]}
+    if "graph" in net:
+        r["km"] = float(net["graph"]["km"][d, z])
+        r["path"] = net["graph"]["polylines"][(d, z)]  # [[lat, lon], ...] simplified road path
+    return r
+
+# synergy.ai Strata (kvnloo/synergy.ai strata-core.js @ 8888ab1): LAYER_ORDER and evaluateIndependence(), ported verbatim.
+STRATA = (("L4", "Algorithmic Feed Crust"), ("L3", "Collective Story & Agency Sitrep"), ("L2", "Language & Spoken Cadence"),
+          ("L1", "Perceptual Shell (Umwelt)"), ("L0", "Physical Ground (Monochrome)"))
+
+
+def evaluate_independence(active_shells) -> dict:
+    unique = list(dict.fromkeys(str(s or "").lower() for s in active_shells if s))
+    l4 = [s for s in unique if s in ("feed", "ai")]
+    grounded = [s for s in unique if s in ("agency", "local", "resident")]
+    if not grounded:
+        return {"independentRoots": 1 if l4 else 0, "echoClones": 10 if l4 else 0, "isEchoLoop": bool(l4),
+                "canTriangulate": False, "statusCode": "echo-loop",
+                "verdict": "1 shallow root \u00b7 10 illustrative L4 echoes (no bedrock contact)" if l4 else "No active observer shell"}
+    has_macro = "agency" in grounded
+    has_field = "local" in grounded or "resident" in grounded
+    tri = has_macro and has_field
+    n = len(grounded)
+    return {"independentRoots": n, "echoClones": 0, "isEchoLoop": False, "canTriangulate": tri,
+            "statusCode": "triangulated" if tri else "single-umwelt",
+            "verdict": (f"{n} independent shells intersected (L3 \u2229 L1) \u00b7 invariant isolated" if tri
+                        else f"{n} grounded shell{'' if n == 1 else 's'} \u00b7 missing cross-layer check")}
+
+
+def stratigraphic_bundle(theaters, claims, artifacts, run_meta) -> dict:
+    """claim_bundle.v1 with an explicit synergy.ai L4..L0 stack.
+
+    Epistemic tags are kept apart: ``synthetic`` (Stage-0 "L0/synthetic": model parameters and the TPU
+    simulation itself), ``public_map`` (OSM geometry), ``agency_hazard`` (FEMA NFHL model product) and
+    ``field_observation`` (none). Synergy's L0 is *Physical Ground*; nothing synthetic is ever placed there.
+    """
+    srcs = {}
+    for key, t in theaters.items():
+        for s_ in t["net"].get("graph", {}).get("sources", []):
+            e = srcs.setdefault((s_["source"], s_["epistemic"]), {"source": s_["source"], "license": s_["license"],
+                                                                  "epistemic": s_["epistemic"], "files": []})
+            e["files"].append({"theater": key, "file": s_["file"], "sha256": s_["sha256"]})
+    osm = [v for (n, ep), v in srcs.items() if ep == "public_map"]
+    agency = [v for (n, ep), v in srcs.items() if ep == "agency_hazard"]
+    synthetic = {"epistemic": "synthetic", "stage0_tag": "L0/synthetic", "field_observation": False,
+                 "items": ["depot capacity", "stock", "zone demand and storm surge", "per-element outage probability prior",
+                           "Gaussian copula correlation", "truck throughput"]}
+    layers = {
+        "L4": {"shell": "ai", "entries": [{"kind": "tpu_policy", "epistemic": "synthetic", "stage0_tag": "L0/synthetic",
+                                           "claims": [c["id"] for c in claims],
+                                           "artifacts": [a["sha256"] for a in artifacts]}]},
+        "L3": {"shell": "agency" if agency else None,
+               "entries": [dict(a, shell="agency") for a in agency] + [dict(o, shell=None, note="collective infrastructure map; "
+                           "not an observation of any disaster event") for o in osm]},
+        "L2": {"shell": None, "entries": []},
+        "L1": {"shell": None, "entries": [], "note": "no field / local observation used"},
+        "L0": {"shell": None, "entries": [], "note": "no physical-ground (resident) observation used"},
+    }
+    active = ["ai"] + (["agency"] if agency else [])
+    per_theater = {}
+    for key, t in theaters.items():
+        eps = {s_["epistemic"] for s_ in t["net"].get("graph", {}).get("sources", [])}
+        sh = ["ai"] + (["agency"] if "agency_hazard" in eps else [])
+        per_theater[key] = {"active_shells": sh, "independence": evaluate_independence(sh),
+                            "epistemic_inputs": sorted(eps | {"synthetic"})}
+    return {
+        "schema": "claim_bundle.v1",
+        "id": "gev.hum15.relief.stage1",
+        "title": "HUM-15 minimax-regret relief pre-positioning on public road/hazard graphs",
+        "layer": "L4",
+        "layer_note": ("Model output (synergy L4, shell 'ai') over public map/agency inputs with synthetic parameters "
+                       "(Stage-0 tag L0/synthetic). No field observation; not an operational plan or safety claim."),
+        "claims": [dict(c, epistemic={"class": "synthetic", "stage0_tag": "L0/synthetic", "field_observation": False})
+                   for c in claims],
+        "strata": {"order": [lid for lid, _ in STRATA], "names": dict(STRATA), "layers": layers},
+        "epistemic_tags": {"synthetic": synthetic, "public_map": [o["source"] for o in osm],
+                           "agency_hazard": [a["source"] for a in agency], "field_observation": []},
+        "independence": {
+            "contract": "synergy.ai strata-core.js evaluateIndependence @ 8888ab1",
+            "active_shells": active, "result": evaluate_independence(active), "per_theater": per_theater,
+            "producer": "jax/xla float32 kernels", "checker": "numpy/scipy float64 verifier (separate code path)",
+            "data_class": "T0",
+        },
+        "provenance": {
+            "artifacts": artifacts,
+            "verifier": {"path": str(Path(__file__).resolve()), "sha256": tc.sha256_file(Path(__file__).resolve()),
+                         "dtype": "float64"},
+            "run": run_meta,
+        },
+    }
 
 
 def build_policy_json(theaters, pooled, cfg, dev, timings):
@@ -617,17 +841,25 @@ def build_policy_json(theaters, pooled, cfg, dev, timings):
             "zones": [{"name": z[0], "lat": z[1], "lon": z[2], "base_demand_t": net["demand"][j].tolist(),
                        "fallback_depots": [int(d) for d in np.argsort(hrs[:, j]) if np.isfinite(hrs[d, j])]}
                       for j, z in enumerate(net["zones"])],
-            "routes": [{"d": int(d), "z": int(z), "hours": float(net["hours"][d, z]), "capacity_t": float(net["cap"][d, z]),
-                        "hazards": [int(h) for h in np.where(net["cross"][d, z])[0]]}
-                       for d in range(net["D"]) for z in range(net["Z"]) if net["exists"][d, z]],
-            "hazards": [{"name": h[0], "lat": h[1], "lon": h[2], "radius_km": h[3], "p_fail": h[4], "cluster": h[5]} for h in net["hazards"]],
+            "routes": [_route_out(net, d, z) for d in range(net["D"]) for z in range(net["Z"]) if net["exists"][d, z]],
+            "hazards": [{"name": h[0], "lat": h[1], "lon": h[2], "radius_km": h[3], "p_fail": float(net["p_seg"][i]), "cluster": h[5]}
+                        for i, h in enumerate(net["hazards"])],
             "metrics_holdout": t["summary"], "oracle_holdout": t["oracle"],
+            "holdout_outage_rate": t["holdout_outage_rate"],
         }
+        if "graph" in net:
+            g = net["graph"]
+            th_out[key]["graph"] = {"sha256": g["sha256"], "road_graph": g["road_graph"], "epistemic": g["epistemic"],
+                                    "p_seg_scale_synthetic": g["p_seg_scale"], "outage_target_synthetic": g["outage_target"],
+                                    "sources": [{k: s_[k] for k in ("source", "license", "sha256", "epistemic")} for s_ in g["sources"]]}
+            for i, h in enumerate(th_out[key]["hazards"]):
+                h["element_types"] = g["element_types"][i] if i < len(g["element_types"]) else {}
     return {
         "schema": "gev.relief_policy.v1",
         "tiers": [{"name": n, "priority_weight": float(w)} for n, w in zip(TIERS, TIER_W)],
         "units": {"stock": "tonnes", "unmet": "priority-weighted % of demand"},
-        "data_class": "T0 synthetic on public-gazetteer geography; planning aid, not an operational plan",
+        "data_class": ("T0: public road/hazard geometry (OSM, FEMA NFHL) where graph-backed; synthetic stock, demand and "
+                       "outage probabilities; planning aid, not an operational plan"),
         "outage_model": {"copula": "gaussian", "rho_storm": RHO_STORM, "rho_cluster": RHO_CLUSTER, "p_local": P_LOCAL},
         "arms": {"A_greedy_nearest": "nearest-depot stock + greedy dispatch",
                  "B_nominal": "nominal-network LP plan, no rerouting",

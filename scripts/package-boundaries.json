@@ -5201,6 +5201,7 @@
     ],
     "modules": [
       "src/app/openingState.js",
+      "src/data/humReliefLens.js",
       "src/ui/stores/areas.js",
       "src/ui/areaHighlight.js",
       "scripts/qa-street-level.mjs",

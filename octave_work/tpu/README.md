@@ -61,9 +61,23 @@ All ten checks passed on a Spot v6e-4. The worst held-out regime was
 levels of simulated quality loss. Pooled simulated stall fell from 15.665101
 to 1.079476 ms/frame across 2,000 held-out trajectories. USACiv evaluated
 8,192 worlds across 4,807 land cells and 25 years at 35,052 worlds/s.
-306 worlds were feasible and 45 were on the Pareto front.
+Of 2,048 policies tested under four shocks, 306 were feasible and 45 were on the Pareto front.
 
 The KEEP in ledger entry 12 applies only to simulation. Two fresh browser
 controls measured 2,511.6 and 3,884.2 ms on the L4. Their 42.92% difference
 exceeded the 3% limit and stopped certification before the first comparison.
 The separate diagnostic in entry 14 cannot promote the policy.
+
+[The L4 diagnostic receipt](../gcp/stage1_lod_receipt.json) contains the
+observations in collection order. Each consecutive group of four is one
+control / TPU / TPU / control block. The mean time with unmet tile demand
+was 3,099.45625 ms on control and 3,700.11250 ms on the experimental arm
+(19.38% higher). Only one of eight blocks favored the experimental arm.
+All 32 runs settled on the same 24 level-9 tiles at 7680 × 4320 with SSE 16
+and no blank frames. The largest difference in the 16 paired thumbnails
+was one code point per channel. These checks cover the settled view and
+blank frames. They cannot establish visual equivalence throughout motion.
+
+The control drift makes the timing comparison descriptive only. Keep
+`?lodArm=tpu` experimental. The browser mapping uses a subset of the model
+parameters and does not reproduce the simulated stall reduction.

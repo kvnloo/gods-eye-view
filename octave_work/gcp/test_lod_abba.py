@@ -47,3 +47,23 @@ class TestLodAbba(TestCase):
                 result = lod_abba.run(Path("dist"), io.StringIO())
             self.assertEqual(arms, ["control"] * 2 + ["control", "tpu", "tpu", "control"] * 8)
             self.assertEqual(result["verdict"], verdict)
+
+    def test_no_candidate_after_noisy_controls(self):
+        def result(ms):
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"runs": [sample("control", ms)]}))
+
+        with mock.patch.object(lod_abba.subprocess, "run", side_effect=[result(100), result(105)]) as run:
+            with self.assertRaisesRegex(ValueError, "A/A drift"):
+                lod_abba.run(Path("dist"), io.StringIO())
+            self.assertEqual([call.args[0][-1] for call in run.call_args_list], ["control", "control"])
+
+    def test_thumbnail_rounding_tolerance(self):
+        a, b = sample("control", 100), sample("tpu", 80)
+        pixels = bytearray(base64.b64decode(b["zoom_dive"]["rgba"]))
+        pixels[0] += 1
+        b["zoom_dive"]["rgba"] = base64.b64encode(pixels).decode()
+        lod_abba.compare(a, b)
+        pixels[0] += 1
+        b["zoom_dive"]["rgba"] = base64.b64encode(pixels).decode()
+        with self.assertRaisesRegex(ValueError, "thumbnail changed"):
+            lod_abba.compare(a, b)

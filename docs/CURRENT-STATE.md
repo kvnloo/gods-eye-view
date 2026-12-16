@@ -88,6 +88,16 @@ no-self-wake invariant). The 80 ms focus pass also skips hidden sprites whose
 focus state is at rest (`spriteFocusAtRest`), since advancing them changes
 nothing; with a 12k worldwide feed that is most of the fleet.
 
+Cold camera-only photoreal links place the camera at their destination during
+startup so Cesium can request that area's tiles immediately. With a Google
+browser key, the standalone entry fetches the root tileset JSON alongside
+application startup and hands the response to the renderer once. Desktop
+high-resolution views can issue up to 32 concurrent Google tile requests.
+A native drawing buffer of at least 4K uses a 720p-area startup preview and a
+540p-area motion preview. These previews suspend multisample antialiasing.
+The startup preview traverses Google tiles at parked detail. A settled view
+draws at the display's pixel ratio with the selected antialiasing preset.
+
 ### Circular scope mask
 
 The circular scope is an explicit canvas (`src/scopeMask.js`, DISPLAY-rail
@@ -7154,13 +7164,23 @@ the browser's time zone, looking straight down. It falls back to a preferred
 language's region, then to the default start view. The lookup runs in the
 browser (`src/homeCountry.js` and `src/data/homeCountries.js`).
 
-Once the startup restore settles and at least one second has passed, the
-loading text fades and the logo glides to the centre. The eye grows past the
-screen edges as the drawn planet in its pupil gives way to the globe. The
+While the standalone page loads, it draws a coarse globe from the two
+bundled Natural Earth tiles. On a bare address, the same tiles supply the
+Cesium viewer's first surface frames as the controls load. The viewer then
+takes the keyless imagery and terrain, switching to photoreal tiles when
+configured tiles load. Sun, moon and sky shaders start after the first
+terrain frame. The cover fades when the restored camera has drawn and the
+controls are ready.
+
+When the cinematic opening plays, the loading text fades and the logo
+glides to the centre. The eye grows past the screen edges as the drawn
+planet in its pupil gives way to the globe. The
 globe grows to whole-planet size and turns once west to east, stopping over
 the destination. For a closer or angled view, the camera then approaches or
 turns to match it (`src/app/openingIntro.js`).
-A bare address or a link that restores only a view plays the opening.
+On a bare address with a startup globe already visible, the cover fades
+straight into the restored interactive globe. An explicit `?intro=1` keeps
+the opening. A link that restores only a view also plays the opening.
 Links that follow or select something or open Street Level photos skip it,
 as do failed, refused or superseded restores, a newer navigation, Stories
 links, embedded views, reduced motion and `?intro=0`.
@@ -9837,6 +9857,8 @@ down | auth-failed` (plus `missing-key`/`unsupported`) with
 - **What is not a vessel** (`nonVesselKind`): an MMSI is read as its nine digits (`normalizeMmsi`; AISStream sends it as a number, so the server pads a 7- or 8-digit MMSI back when it stores the row): `00MIDxxxx` is a coast or AIS base station, `99MIDxxxx` an aid to navigation, `111MIDxxx` a search-and-rescue aircraft, and `970`, `972` and `974` an AIS-SART, man-overboard device and EPIRB. Type words name a station (`VTS`, `Manned VTS`, `base station`, `coast station`, `fixed station`, a helicopter landing platform, helipad or heliport), a platform (`platform`, `rig`, `jack-up`, `offshore structure`, `fixed structure`, `steady object`, unless the type names a supply, support or other vessel that serves or moves one (a jack-up barge, a rig mover, an anchor handler), or a landing platform dock), an aid (the aid-report kinds, with or without their commas, or an aid's words: `buoy`, `beacon`, `lightship`, `light vessel`, `LANBY` and so on, unless the type names a tender or layer, so a `Lightship Tender` is a vessel) or an aircraft (`SAR aircraft`, `search and rescue aircraft`, `helicopter`, `rotorcraft`, `aircraft`, checked after station words so `Helicopter Landing Platform` stays a station, and excluding ship compounds such as `Aircraft Carrier`, `Helicopter Carrier`, `Anti-Aircraft Warship`, `Helicopter Support Vessel`, `Helicopter Landing Vessel` or `Aircraft Rescue Vessel` while keeping modifier phrases like `Support Helicopter` as aircraft). An aid whose kind is a platform's (type code 3, `Fixed structure off shore`, or 31, `Light Vessel / LANBY / Rigs`) is a platform on an aid's MMSI, a ship's or none, and also when virtual (a station's, SAR aircraft's or beacon's MMSI still decides what it is), and platform and aircraft words never overrule an AIS ship-type code. An AIS message 9 SAR aircraft report (`sarAircraft: true`, preserved independently of whether altitude is available) or a finite non-negative message 9 altitude (`altitudeM`) on a row with no AIS ship-type code also classifies it as `aircraft` even when its MMSI and type are missing or non-standard. Distress beacons are known by their MMSI alone; a station's, aid's or SAR aircraft's prefix gives way to an AIS ship-type code (1 to 99), which only a ship's own reports carry, while a beacon's prefix always holds; a detailed type that names a vessel is not overruled by a broad `Navigation Aid`, `Platform` or aircraft label; a destination of `STEADY OBJECT` makes a platform only of a row that names no type. Stations, platforms and aids are Other; SAR aircraft and distress beacons are Service. Every category shows by default. Every mark reuses an existing sprite (`nonVesselSprite`, `src/data/vesselSprites.js`): a station is the upright ground-station mast of `src/data/aircraftIcons.js` in the aids' bone white, a platform the aids' upright buoy in the same white, a SAR aircraft the helicopter glyph when its type names a helicopter or rotorcraft else the turboprop glyph turned with its course in the government grey, and a distress beacon the aids' upright buoy in alarm red (`DISTRESS_BEACON_STYLE`, `#ff3030`). None of them gets a ship model: under the 3D toggle a platform whose type is aid type 3 or 31 (which also mark wind-farm turbines and substations) is the special-mark buoy (`buoy_special`) and a distress beacon the red can, both as built and facing north; any other platform, a virtual one, a station and a SAR aircraft have no model and keep their mark. A coast or base station stands on the drawn ground (`groundFloor`, `src/services/groundFloor.js`, given to the layer by `createApplicationVessels({ surface })`): its icon is drawn the vessels' icon lift (`VESSEL_LIFT_M`, 3 m) above its ground's cell, below the sea surface too where the ground is, and the layer's queries read it there. On the photoreal stack the layer offers the cells of stations with no reading of the drawn 3D tiles to the shared sampler (`meshFloor.sampleMeshFloorCells`, `src/services/meshFloorSampler.js`) once a poll, seeing through its own icons, so a station stands on the tiles rather than on the bare earth; a station placed on one is placed again on the next visibility pass when the ground under it changes (its cell arrives, or a tiles reading replaces the bare earth); a cell whose tiles reading the gate has refused `STATION_FLOOR_MAX_REFUSALS` (3) times is not offered again, and its stations keep the bare earth (a refusal is counted when the sampler's `onRefused` reports it, which can be frames after the poll; the counts are dropped when the layer is turned off, and a refusal reported after that is not counted). Until its cell's ground is known a station is not drawn, picked, carded or found at all, and its cell is asked for again on every poll; a share link's restore does not select or follow it yet (it asks again), and a selected one stays selected but has no card and hands no position to the follow camera (its follow target names no drawn icon then, so the camera holds rather than follow the hidden icon), a share link or the Cockpit. A station has no trail. A SAR aircraft's report carries its altitude (AIS message 9, metres; 4095 is not available) and what gave it (`AltFromBaro`: `barometric`, else `gnss`): the server keeps them as the row's `altitude` and `altitude_source`, `normalizeVesselObservation` (`src/sources/live/vessels.js`) as `altitudeM` and `altitudeDatum` (`sea-surface` for every other row), and the layer draws and finds the aircraft at that altitude above the sea surface, never under the drawn ground (`floorAltitudeM`); one that reports none is drawn at the vessels' height, lifted onto the drawn ground over land. The selected SAR aircraft's trail is drawn at the altitude each fix reported, and the Cockpit reads its height there (`getCockpitSubject`); a fix with no altitude adds no vertex and no head is drawn down to it, and the server's track, which holds no altitude, is not spliced in, so its past is never drawn as a path along the sea. AISStream keeps at most `AISSTREAM_STATION_MAX` (5,000, a tenth of the 50,000-row cache) stations, dropping the one heard longest ago (which comes back with its next report); a full cache drops the row heard longest ago, station or ship. None counts in `vessels_in_area`, and the server lists stations, platforms and aids after every vessel and SAR aircraft and distress beacons ahead of them, up to a tenth of a capped request (`aisStreamRows`). AISStream subscribes to `BaseStationReport` (message 4) and `StandardSearchAndRescueAircraftReport` (message 9) by default. A station's, platform's or beacon's card shows its kind alone (`COAST STATION`, `PLATFORM`, `DISTRESS BEACON · EPIRB` when its type names nothing or something else (`Cargo` on a beacon), on its ambient card too (an aid's stays bare)); a SAR aircraft's card shows its speed and heading.
 
 ### Voice Control
+
+- **JEV shadow routing** classifies final user transcripts in a Web Worker with the certified INT8 ONNX model. Enable it with `?jevShadow=1` and a model base URL from `?jevModel=` or `gev.jevShadow.modelUrl` in local storage. A mirror serves the ONNX file, vocabulary and calibration from the private Hugging Face revision listed in the manifest. Set `?jevRevision=` to that revision for SHA-256 verification of all three files. The worker publishes shadow decisions for observation.
 
 `GEV MIC` button (bottom UI) starts an OpenAI Realtime session over WebRTC:
 

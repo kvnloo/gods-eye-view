@@ -10,7 +10,7 @@
 import '../testSupport/registerDom.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createApplicationCatalog } from '../app/constructCatalog.js';
+import { createApplicationCatalog } from '../app/eagerCatalog.js';
 import { createStandaloneLayerSources } from '../standalone/layerSources.js';
 import { createSurfaceServices } from '../app/surfaceServices.js';
 import { LayerPresentation } from '../app/layerPresentation.js';

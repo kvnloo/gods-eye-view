@@ -1,15 +1,20 @@
-import { createStandaloneCatalog } from './catalog.js';
-import { createStandalonePlaceSearch } from './placeSearch.js';
 import { CITY_POIS } from '../cityPois.js';
 import { createApplication } from '../app/application.js';
+import { loadDefaultRenderer } from '../app/defaultRenderer.js';
+import {
+  createStandaloneCatalog,
+  createStandaloneControls,
+  createStandaloneData,
+  createStandalonePlaceSearch,
+  createStandaloneScene,
+  createStandaloneTools,
+  preloadStandaloneTools,
+  startStandalonePhaseLoads,
+} from './lazyPhases.js';
 import { holdBootGate, releaseBootGate } from '../app/bootGate.js';
-import { createStandaloneScene } from './scene.js';
-import { loadDefaultRenderer } from '../app/scene.js';
-import { createStandaloneControls } from './controls.js';
-import { createStandaloneData } from './data.js';
-import { createStandaloneTools, preloadStandaloneTools } from './tools.js';
 import { applyDocumentTranslations, followPageLocale } from '../i18n/page.js';
 import { mountApplicationViews } from '../ui/views/index.js';
+import { initialPhotorealCamera } from '../sharelink.js';
 import { createGoogleTokenSource } from '../maps/googleTokens.js';
 
 // The existing controls and layer catalog contain page-scoped state.
@@ -29,6 +34,7 @@ const BOOT_GATE_BACKSTOP_MS = 8000;
 export function createStandaloneApplication({
   renderer,
   googleApiKey,
+  googleRoot,
   cesiumToken,
   geospatial = {},
   voice = {},
@@ -43,10 +49,6 @@ export function createStandaloneApplication({
   // A failed load is the scene's to report, when it asks for the renderer.
   const rendererPlugin = renderer ?? loadDefaultRenderer();
   if (!renderer) Promise.resolve(rendererPlugin).catch(() => {});
-  // The tool modules (director, annotations, library, voice...) are chunks
-  // of their own; they stream while the scene, controls and data start. A
-  // failed load is tried again, and reported, when the tools phase asks.
-  preloadStandaloneTools().catch(() => {});
   // The page's locale is started (startPageLocale, awaited by the entry)
   // before this runs, so <html lang>/<html dir> and every catalog lookup
   // agree from the first painted frame. Module scripts execute after
@@ -68,27 +70,35 @@ export function createStandaloneApplication({
     createScene: async (context) => {
       // A language switch applies in place; the page's own markup follows.
       context.defer(followPageLocale(document));
-      placeSearch = createStandalonePlaceSearch({
-        // The bundled city and landmark data the offline name provider reads.
-        // The search package takes it as plain data rather than importing it,
-        // so it stays free of application state.
-        presets: CITY_POIS,
-        ...geospatial,
-        resolveApiKey: () => googleApiKey,
-        signal: context.signal,
-      });
+      const search = Promise.resolve(
+        createStandalonePlaceSearch({
+          // The bundled city and landmark data the offline name provider reads.
+          // The search package takes it as plain data rather than importing it,
+          // so it stays free of application state.
+          presets: CITY_POIS,
+          ...geospatial,
+          resolveApiKey: () => googleApiKey,
+          signal: context.signal,
+        }),
+      );
+      search.catch(() => {});
       const scene = await createStandaloneScene({
         ...context,
         // The renderer plugin; the default (Cesium) when none is given.
         renderer: rendererPlugin,
+        initialCamera: initialPhotorealCamera(globalThis.location),
         googleApiKey,
+        googleRoot,
         // Without a key, Google 3D can still load with tokens from the
         // app's server when it offers them.
         googleTokens: googleApiKey ? null : createGoogleTokenSource(),
         cesiumToken,
         loaderStatus,
       });
-      catalog = createStandaloneCatalog({
+      startStandalonePhaseLoads();
+      preloadStandaloneTools().catch(() => {});
+      placeSearch = await search;
+      catalog = await createStandaloneCatalog({
         sources,
         streetLevelProviders,
         nepalBoundaryResolver: (signal) =>

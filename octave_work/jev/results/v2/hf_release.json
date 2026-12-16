@@ -1,0 +1,11 @@
+{
+  "assets": {
+    "calibration.json": "e2529dc15d5798dde18a6daa710b3a33ec5fdddc0f813fd650e63907e2c33fa5",
+    "jev_router.int8.onnx": "1e19520895b854ad116da11ca35253360817ede677bfdb193a6a88bc5c04984f",
+    "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+  },
+  "directory": "jev-router/v2-4cdb6b",
+  "manifest_sha256": "6e0b63425abf8acaca16a76383a1eb5125094f50abc008d1185be8d87f585d87",
+  "repo": "kvnloo/gev-models",
+  "revision": "69e18572cc5589b8b60a383669c40f0b864a4f80"
+}

@@ -16,6 +16,7 @@ function fixture({
   hasShareState = false,
   shareLink,
   navigationGeneration,
+  waitForPresentation,
 } = {}) {
   const timers = new Map();
   const listeners = new Map();
@@ -54,6 +55,7 @@ function fixture({
       removeEventListener: (type) => listeners.delete(type),
     },
     playOpening,
+    waitForPresentation,
     styleManager,
     dataManager: {},
     signal: controller.signal,
@@ -94,6 +96,24 @@ test('welcome waits for restoration, minimum delay, and the cover transition', a
   await f.stop();
   assert.deepEqual(f.events.slice(-2), ['welcome:destroy', 'settings:destroy']);
   assert.equal(f.timers.size, 0);
+});
+
+test('a live-globe handoff leaves the cover up until presentation is ready', async () => {
+  let present;
+  const f = fixture({
+    waitForPresentation: () =>
+      new Promise((resolve) => {
+        present = resolve;
+      }),
+  });
+  f.fire(1000);
+  f.restored();
+  await flush();
+  assert.equal(f.events.includes('hidden'), false);
+  present();
+  await flush();
+  assert.equal(f.events.includes('hidden'), true);
+  await f.stop();
 });
 
 test('reduced motion uses the bounded fallback after the cover hides', async () => {
@@ -227,6 +247,10 @@ test('a link to only a view opens with the opening, ending at that view', async 
 for (const [name, restored] of [
   ['a followed target', { ...VIEW_ONLY, tracking: { status: 'restored' } }],
   ['a shared thing', { ...VIEW_ONLY, thing: true }],
+  [
+    'a camera placed directly during startup',
+    { ...VIEW_ONLY, placedAtBoot: true },
+  ],
   [
     'a camera the person moved first',
     { ...VIEW_ONLY, share: { camera: 'superseded' } },

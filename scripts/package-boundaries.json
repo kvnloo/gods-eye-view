@@ -5174,9 +5174,12 @@
       "src/voice/voiceCard.js",
       "src/voice/voiceCardPresentation.js",
       "src/voice/voiceCost.js",
-      "src/voice/voiceMiniPreview.js"
+      "src/voice/voiceMiniPreview.js",
+      "src/voice/jevShadowRouter.js",
+      "src/voice/jevShadowRouter.worker.js",
+      "src/voice/rippleIntentBridge.js"
     ],
-    "external": ["pinia", "vue", "vue-i18n"]
+    "external": ["onnxruntime-web", "pinia", "vue", "vue-i18n"]
   },
   "application-components": {
     "exports": [
@@ -5201,6 +5204,7 @@
     ],
     "modules": [
       "src/app/openingState.js",
+      "src/data/humReliefLens.js",
       "src/ui/stores/areas.js",
       "src/ui/areaHighlight.js",
       "scripts/qa-street-level.mjs",
@@ -5222,6 +5226,8 @@
       "src/app/atmosphereCompat.js",
       "src/app/catalog.js",
       "src/app/constructCatalog.js",
+      "src/app/defaultRenderer.js",
+      "src/app/layerModules.js",
       "src/app/controls.js",
       "src/app/data.js",
       "src/app/embed.js",
@@ -6441,6 +6447,7 @@
       "src/sources/windBody.js",
       "src/splitFlap.js",
       "src/standalone/catalog.js",
+      "src/standalone/lazyPhases.js",
       "src/standalone/layerSources.js",
       "src/stories/boot.js",
       "src/stories/catalog.js",
@@ -6858,7 +6865,10 @@
       "src/ui/dataAge.js",
       "src/ui/ageTick.js",
       "src/layers/flights/trackedCues.js",
-      "src/ui/worldAgeWatch.js"
+      "src/ui/worldAgeWatch.js",
+      "src/voice/jevShadowRouter.js",
+      "src/voice/jevShadowRouter.worker.js",
+      "src/voice/rippleIntentBridge.js"
     ],
     "external": [
       "@jtarrio/signals",
@@ -6875,6 +6885,7 @@
       "kdbush",
       "mapillary-js",
       "mgrs",
+      "onnxruntime-web",
       "pbf",
       "pinia",
       "satellite.js",
@@ -6898,6 +6909,7 @@
       "src/annotations/worldAnnotationRenderer.js",
       "src/app/catalog.js",
       "src/app/constructCatalog.js",
+      "src/app/layerModules.js",
       "src/app/layers/airQuality.js",
       "src/app/layers/aisLiveVessels.js",
       "src/app/layers/alprCameras.js",
@@ -8688,9 +8700,12 @@
       "src/voice/textProtocol.js",
       "src/voice/voiceCard.js",
       "src/voice/voiceCardPresentation.js",
-      "src/voice/voiceMiniPreview.js"
+      "src/voice/voiceMiniPreview.js",
+      "src/voice/jevShadowRouter.js",
+      "src/voice/jevShadowRouter.worker.js",
+      "src/voice/rippleIntentBridge.js"
     ],
-    "external": ["pinia", "vue", "vue-i18n"]
+    "external": ["onnxruntime-web", "pinia", "vue", "vue-i18n"]
   },
   "alpr-source": {
     "exports": ["./layers/alpr/source"],

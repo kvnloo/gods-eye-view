@@ -12,7 +12,10 @@
  *
  * Usage:
  *   node octave_work/bench_photoreal.mjs --label genesis --dist <dir> [--repo-root <dir>]
- *        [--scenario desktop|8k] [--runs N]
+ *        [--scenario desktop|8k] [--runs N] [--compare-dist <dir>] [--reduced-motion]
+ * A comparison uses N cold-context ABBA blocks on one browser/GPU.
+ * First tile and settle are timestamps from completed draws; a final quiet
+ * period confirms settle without contributing to its timestamp.
  * Prints one JSON object on the last stdout line.
  */
 
@@ -22,16 +25,19 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
+import { warmUpGpu } from './gpu_warmup.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // ---------- args ----------
-const args = { label: 'run', dist: null, repoRoot: path.resolve(__dirname, '..'), scenario: 'desktop', runs: 1, shots: null };
+const args = { label: 'run', dist: null, repoRoot: path.resolve(__dirname, '..'), scenario: 'desktop', runs: 1, shots: null, compareDist: null, reducedMotion: false };
 for (let i = 2; i < process.argv.length; i += 1) {
   const a = process.argv[i];
   if (a === '--label') args.label = process.argv[++i];
   else if (a === '--dist') args.dist = path.resolve(process.argv[++i]);
   else if (a === '--repo-root') args.repoRoot = path.resolve(process.argv[++i]);
+  else if (a === '--reduced-motion') args.reducedMotion = true;
+  else if (a === '--compare-dist') args.compareDist = path.resolve(process.argv[++i]);
   else if (a === '--scenario') args.scenario = process.argv[++i];
   else if (a === '--runs') args.runs = Number(process.argv[++i]) || 1;
   else if (a === '--screenshot-dir') args.shots = path.resolve(process.argv[++i]);
@@ -214,11 +220,12 @@ async function freePort() {
 }
 function startPreview(repoRoot, dist, port) {
   const viteBin = path.join(repoRoot, 'node_modules', '.bin', 'vite');
-  const child = spawn(viteBin, ['preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--outDir', dist], {
+  const child = spawn(viteBin, ['preview', '--bypass-lock', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--outDir', dist], {
     cwd: repoRoot,
     env: { ...process.env, NODE_ENV: 'production' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  child.stderr.pipe(process.stderr, { end: false });
   return {
     async stop() {
       if (child.exitCode !== null) return;
@@ -246,18 +253,71 @@ const PNG_1x1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPh
 
 // ---------- one run ----------
 async function runOnce(browser, baseUrl) {
-  const page = await browser.newPage();
+  const context = await browser.createBrowserContext();
+  try {
+    return await measurePage(await context.newPage(), baseUrl);
+  } finally {
+    if (browser.connected) await context.close().catch(() => {});
+  }
+}
+
+async function measurePage(page, baseUrl) {
   await page.setViewport(scenario.viewport);
+  if (args.reducedMotion)
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  const errors = [];
+  const redact = (value) => String(value).replace(/([?&](?:key|token|session)=)[^\s&#]+/gi, '$1[redacted]');
+  page.on('pageerror', (error) => errors.push({ type: 'page', message: redact(error.message) }));
+  page.on('response', (response) => {
+    if (response.status() >= 400)
+      errors.push({ type: 'http', message: redact(response.url()), status: response.status() });
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error')
+      errors.push({ type: 'console', message: redact(message.text()) });
+  });
   const cdp = await page.createCDPSession();
   const t0 = { wall: 0 };
   const tiles = []; // {kind, depth, start, end, bytes}
   let inflight = 0;
   let peak = 0;
   let firstRootAt = null;
+  let interceptionFailures = 0;
   await cdp.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }, { urlPattern: 'http://*' }] });
   cdp.on('Fetch.requestPaused', async (ev) => {
     const u = new URL(ev.request.url);
     try {
+      if (ev.request.method === 'OPTIONS' && u.origin !== baseUrl) {
+        const headers = ev.request.headers;
+        await cdp.send('Fetch.fulfillRequest', {
+          requestId: ev.requestId,
+          responseCode: 204,
+          responseHeaders: [
+            { name: 'Access-Control-Allow-Origin', value: '*' },
+            { name: 'Access-Control-Allow-Methods', value: 'GET, HEAD, POST, OPTIONS' },
+            {
+              name: 'Access-Control-Allow-Headers',
+              value: headers['Access-Control-Request-Headers'] ?? headers['access-control-request-headers'] ?? '*',
+            },
+          ],
+        });
+        return;
+      }
+      // Provider settings are dev-only, and weather is external to tile
+      // streaming. Empty them without changing the app's offline fallback.
+      if (u.origin === baseUrl && ['/api/setup/status', '/api/weather-effects'].includes(u.pathname)) {
+        await cdp.send('Fetch.fulfillRequest', { requestId: ev.requestId, responseCode: 204 });
+        return;
+      }
+      if (u.origin === baseUrl && u.pathname === '/favicon.ico') {
+        await cdp.send('Fetch.fulfillRequest', {
+          requestId: ev.requestId,
+          responseCode: 200,
+          responseHeaders: [{ name: 'Content-Type', value: 'image/png' }],
+          body: PNG_1x1,
+        });
+        return;
+      }
       if (u.hostname === '127.0.0.1' || u.hostname === 'localhost') {
         await cdp.send('Fetch.continueRequest', { requestId: ev.requestId });
         return;
@@ -319,59 +379,181 @@ async function runOnce(browser, baseUrl) {
         body: img ? PNG_1x1 : Buffer.from('{}').toString('base64'),
       });
     } catch {
+      interceptionFailures += 1;
       try {
         await cdp.send('Fetch.continueRequest', { requestId: ev.requestId });
       } catch {}
     }
   });
 
-  await page.evaluateOnNewDocument((preset) => {
+  await page.evaluateOnNewDocument(({ preset, leafDepth, destination }) => {
     try {
       if (preset) localStorage.setItem('godsEyeView.qualityPreset', preset);
       else localStorage.removeItem('godsEyeView.qualityPreset');
       // Skip first-run onboarding so nothing covers the scene.
       localStorage.setItem('godsEyeView.welcomeSeen', '1');
     } catch {}
-    window.__pr = { events: [] };
+    const probe = { events: [], firstVisible: null, firstLeaf: null, coverHidden: null, settled: null, draws: 0, tileFailures: 0 };
+    document.addEventListener('DOMContentLoaded', () => {
+      const cover = document.getElementById('loading-screen');
+      if (!cover || cover.classList.contains('hidden')) {
+        probe.coverHidden = performance.now();
+        return;
+      }
+      const observer = new MutationObserver(() => {
+        if (cover.classList.contains('hidden')) {
+          probe.coverHidden = performance.now();
+          observer.disconnect();
+        }
+      });
+      observer.observe(cover, { attributeFilter: ['class'] });
+    }, { once: true });
+    window.__pr = probe;
+    window.addEventListener('pointerup', () => {
+      probe.orbitEndedAt = performance.now();
+    }, { capture: true });
+    const scenes = new WeakSet();
+    let cesium;
+    let drawn;
+    let selected = [];
+    let tileSetCreatedAt = null;
+    let lastSize;
+    const frameSizes = [];
+    Object.defineProperty(window, '__CESIUM__', {
+      configurable: true,
+      get: () => cesium,
+      set(value) {
+        cesium = value;
+        const { fromUrl } = value.Cesium3DTileset;
+        value.Cesium3DTileset.fromUrl = async function (...args) {
+          const tileset = await fromUrl.apply(this, args);
+          const url = args[0]?.url ?? args[0];
+          if (!String(url).includes('tile.googleapis.com')) return tileset;
+          tileSetCreatedAt = performance.now();
+          tileset.tileFailed.addEventListener(() => { probe.tileFailures += 1; });
+          tileset.tileVisible.addEventListener((tile) => {
+            drawn = tileset;
+            selected.push(new URL(tile.content.url).pathname);
+          });
+          return tileset;
+        };
+        const { render } = value.Scene.prototype;
+        value.Scene.prototype.render = function (...args) {
+          if (!scenes.has(this)) {
+            scenes.add(this);
+            this.postRender.addEventListener(() => {
+              probe.draws += 1;
+              const canvas = this.canvas;
+              const width = canvas.width;
+              const height = canvas.height;
+              const size = width + 'x' + height;
+              const now = performance.now();
+              if (probe.orbitEndedAt !== undefined) {
+                probe.firstPostOrbitNativeDraw ??= width === 7680 && height === 4320 ? now : null;
+              }
+              if (lastSize !== size) {
+                frameSizes.push({ at: now, size });
+                probe.frameSizes = frameSizes;
+                lastSize = size;
+              }
+              if (!selected.length) {
+                probe.settled = null;
+                return;
+              }
+              probe.firstVisible ??= now;
+              const leaves = selected.filter((url) => url.includes('/glb/' + leafDepth + '/'));
+              if (leaves.length) probe.firstLeaf ??= now;
+              const atFullResolution = width === canvas.clientWidth * devicePixelRatio &&
+                height === canvas.clientHeight * devicePixelRatio;
+              const camera = this.camera.positionCartographic;
+              const atDestination = Math.abs(camera.longitude - destination.longitude) <= 1e-8 &&
+                Math.abs(camera.latitude - destination.latitude) <= 1e-8 &&
+                Math.abs(camera.height - destination.height) <= 0.05;
+              if (!drawn.tilesLoaded || !atFullResolution || !atDestination ||
+                  !leaves.length || probe.tileFailures) {
+                probe.settled = null;
+                return;
+              }
+              const coverage = [...selected].sort();
+              const previous = probe.settled;
+              if (previous?.selected.length === coverage.length &&
+                  previous.selected.every((path, index) => path === coverage[index]) &&
+                  previous.screenSpaceError === drawn.maximumScreenSpaceError &&
+                  previous.effectiveError === drawn.memoryAdjustedScreenSpaceError) return;
+              probe.settled = {
+                at: now,
+                width,
+                height,
+                selected: coverage,
+                leafCount: leaves.length,
+                screenSpaceError: drawn.maximumScreenSpaceError,
+                effectiveError: drawn.memoryAdjustedScreenSpaceError,
+                camera: {
+                  ...camera.clone(),
+                  heading: this.camera.heading,
+                  pitch: this.camera.pitch,
+                  roll: this.camera.roll,
+                },
+                tileSetCreatedAt,
+              };
+            });
+          }
+          selected = [];
+          return render.apply(this, args);
+        };
+      },
+    });
     try {
       new PerformanceObserver((list) => {
         for (const e of list.getEntries()) window.__pr.events.push({ name: e.name, duration: e.duration });
       }).observe({ type: 'event', buffered: true, durationThreshold: 16 });
     } catch {}
-  }, scenario.preset);
+  }, {
+    preset: scenario.preset,
+    leafDepth: MAX_DEPTH,
+    destination: { longitude: rad(TARGET.lon), latitude: rad(TARGET.lat), height: ALT_M },
+  });
 
   const hash = `#lat=${TARGET.lat}&lon=${TARGET.lon}&alt=${ALT_M}&heading=0&pitch=-35&map=photoreal`;
   t0.wall = performance.now();
-  await page.goto(`${baseUrl}/${hash}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(`${baseUrl}/?welcome=0${hash}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
 
   const canvasSize = () =>
     page.evaluate(() => {
-      const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      const c = window.__godsEyeView?.viewer?.canvas ??
+        document.querySelector('#cesiumContainer .cesium-widget canvas');
       return c ? { w: c.width, h: c.height, cssW: c.clientWidth, cssH: c.clientHeight } : null;
     });
 
-  // Wait until streaming settles: a leaf tile has landed (or 75 s passed
-  // since root.json), nothing is in flight, and nothing new for 3 s.
-  const deadline = Date.now() + 150000;
-  let lastCount = -1;
-  let quietSince = Date.now();
+  // Confirm stability after the rendered frame; the confirmation window
+  // is not part of its timestamp. Missing fixture geometry is a failed run.
+  const deadline = Date.now() + 25000;
+  let state;
+  let confirmed = false;
   while (Date.now() < deadline) {
-    await sleep(250);
-    const done = tiles.filter((t) => t.end !== null).length;
-    if (done !== lastCount || inflight > 0) {
-      lastCount = done;
-      quietSince = Date.now();
-      continue;
+    state = await page.evaluate(() => {
+      const { firstVisible, firstLeaf, coverHidden, settled } = window.__pr;
+      return { firstVisible, firstLeaf, coverHidden, settled, now: performance.now() };
+    });
+    if (state.settled && state.coverHidden !== null &&
+        state.now - Math.max(state.settled.at, state.coverHidden) >= 750 && inflight === 0) {
+      confirmed = true;
+      break;
     }
-    const leaf = tiles.some((t) => t.kind === 'glb' && t.depth === MAX_DEPTH && t.end !== null);
-    const sinceRoot = firstRootAt === null ? 0 : performance.now() - t0.wall - firstRootAt;
-    if ((leaf || sinceRoot > 75000) && Date.now() - quietSince > 3000) break;
+    await sleep(125);
   }
-  const settledAt = performance.now() - t0.wall;
+  if (!confirmed) state.settled = null;
   const idleCanvas = await canvasSize();
+  const idleStarted = performance.now();
+  const idleStartDraws = await page.evaluate(() => window.__pr.draws);
+  await sleep(1500);
+  const idleEndDraws = await page.evaluate(() => window.__pr.draws);
+  const idleGpuFps = (idleEndDraws - idleStartDraws) * 1000 / (performance.now() - idleStarted);
+  const heap = (await page.metrics()).JSHeapUsedSize / (1024 * 1024);
   const glRenderer = await page.evaluate(() => {
     try {
-      const gl = document.createElement('canvas').getContext('webgl2');
+      const canvas = document.querySelector('#cesiumContainer .cesium-widget canvas');
+      const gl = canvas.getContext('webgl2');
       const ext = gl.getExtension('WEBGL_debug_renderer_info');
       return gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
     } catch { return null; }
@@ -419,11 +601,20 @@ async function runOnce(browser, baseUrl) {
   const motionTiles = tiles.slice(motionStartIdx);
   const motionPeak = peak;
   // After motion: idle long enough for the adaptive ratio to snap back.
-  await sleep(5000);
+  await sleep(3500);
+  const postOrbitIdleStart = await page.evaluate(() => window.__pr.draws);
+  const postOrbitIdleAt = performance.now();
+  await sleep(1500);
   const afterCanvas = await canvasSize();
+  const postOrbit = await page.evaluate(() => {
+    const { draws, orbitEndedAt, firstPostOrbitNativeDraw } = window.__pr;
+    return { draws, orbitEndedAt, firstPostOrbitNativeDraw };
+  });
+  const postOrbitIdleGpuFps = (postOrbit.draws - postOrbitIdleStart) * 1000 /
+    (performance.now() - postOrbitIdleAt);
   const events = await page.evaluate(() => window.__pr.events);
   const pointer = events.filter((e) => /pointer|mouse/.test(e.name)).map((e) => e.duration);
-  await page.close();
+  const { tileFailures, frameSizes } = await page.evaluate(() => window.__pr);
 
   const glbs = bootTiles.filter((t) => t.kind === 'glb');
   const leaves = glbs.filter((t) => t.depth === MAX_DEPTH);
@@ -441,11 +632,39 @@ async function runOnce(browser, baseUrl) {
   };
   return {
     root_json_ms: round(firstRootAt),
-    first_tile_ms: round(glbs.length ? Math.min(...glbs.map((t) => t.end)) : null),
+    first_tile_ms: state.firstVisible !== null && state.coverHidden !== null
+      ? round(Math.max(state.firstVisible, state.coverHidden))
+      : null,
+    first_tile_draw_ms: round(state.firstVisible),
+    cover_hidden_ms: round(state.coverHidden),
+    first_tile_download_ms: round(glbs.length ? Math.min(...glbs.map((t) => t.end)) : null),
+    first_leaf_visible_ms: round(state.firstLeaf),
+    root_response_ms: round(bootTiles.find((t) => t.kind === 'root')?.end),
+    last_tile_download_ms: round(bootTiles.length ? Math.max(...bootTiles.map((t) => t.end)) : null),
+    tile_set_created_ms: round(state.settled?.tileSetCreatedAt),
+    frame_sizes: frameSizes,
+    settled_selection: state.settled,
+    idle_gpu_fps: round(idleGpuFps, 2),
+    post_orbit_idle_gpu_fps: round(postOrbitIdleGpuFps, 2),
+    post_orbit_native_draw_ms: round(postOrbit.firstPostOrbitNativeDraw),
+    orbit_ended_ms: round(postOrbit.orbitEndedAt),
+    post_orbit_restore_ms: postOrbit.firstPostOrbitNativeDraw !== undefined &&
+      postOrbit.firstPostOrbitNativeDraw !== null
+      ? round(postOrbit.firstPostOrbitNativeDraw - postOrbit.orbitEndedAt)
+      : null,
+    js_heap_used_mb: round(heap, 2),
+    interception_failures: interceptionFailures,
+    tile_failures: tileFailures,
+    console_errors: errors.filter((e) => e.type === 'console').length,
+    page_errors: errors.filter((e) => e.type === 'page').length,
+    errors,
     first_leaf_ms: round(leaves.length ? Math.min(...leaves.map((t) => t.end)) : null),
     root_to_first_tile_ms: round(glbs.length && firstRootAt !== null ? Math.min(...glbs.map((t) => t.end)) - firstRootAt : null),
     root_to_first_leaf_ms: round(leaves.length && firstRootAt !== null ? Math.min(...leaves.map((t) => t.end)) - firstRootAt : null),
-    settled_ms: round(settledAt),
+    settled_ms: state.settled && state.coverHidden !== null
+      ? round(Math.max(state.settled.at, state.coverHidden))
+      : null,
+    boot_bytes: bootTiles.reduce((sum, tile) => sum + tile.bytes, 0),
     boot_requests: bootTiles.length,
     boot_glb: glbs.length,
     boot_leaf_glb: leaves.length,
@@ -473,9 +692,17 @@ async function runOnce(browser, baseUrl) {
 const port = await freePort();
 const preview = startPreview(args.repoRoot, args.dist, port);
 const baseUrl = `http://127.0.0.1:${port}`;
+let comparePreview;
+let compareUrl = args.compareDist ? baseUrl : null;
 let browser;
 try {
   await waitForServer(baseUrl);
+  if (args.compareDist && args.compareDist !== args.dist) {
+    const comparePort = await freePort();
+    comparePreview = startPreview(args.repoRoot, args.compareDist, comparePort);
+    compareUrl = `http://127.0.0.1:${comparePort}`;
+    await waitForServer(compareUrl);
+  }
   const angleBackend = process.env.GEV_BENCH_ANGLE || 'swiftshader';
   const gpuArgs =
     angleBackend !== 'swiftshader'
@@ -501,15 +728,19 @@ try {
   ];
   if (process.env.GEV_BENCH_NO_SANDBOX === '1') chromeArgs.push('--no-sandbox', '--disable-setuid-sandbox');
   const exe = [process.env.PUPPETEER_EXECUTABLE_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find((p) => fs.existsSync(p));
-  browser = await puppeteer.launch({ headless: 'new', executablePath: exe, args: chromeArgs, protocolTimeout: 240000 });
+  browser = await puppeteer.launch({ headless: 'new', executablePath: exe, args: chromeArgs, protocolTimeout: 60000, dumpio: process.env.GEV_BENCH_DUMPIO === '1' });
+  process.stderr.write(JSON.stringify({ gpu_warmup: await warmUpGpu(browser) }) + '\n');
   const runs = [];
   for (let i = 0; i < args.runs; i += 1) {
-    const r = await runOnce(browser, baseUrl);
-    process.stderr.write(`[${args.label}/${args.scenario} #${i}] ${JSON.stringify(r)}\n`);
-    runs.push(r);
+    const order = compareUrl ? ['A', 'B', 'B', 'A'] : ['A'];
+    for (const arm of order) {
+      const r = { block: i, arm, ...(await runOnce(browser, arm === 'A' ? baseUrl : compareUrl)) };
+      process.stderr.write(JSON.stringify({ label: args.label, ...r }) + '\n');
+      runs.push(r);
+    }
   }
-  console.log(JSON.stringify({ label: args.label, scenario: args.scenario, runs }));
+  console.log(JSON.stringify({ label: args.label, scenario: args.scenario, reduced_motion: args.reducedMotion, runs }));
 } finally {
   await browser?.close();
-  await preview.stop();
+  await Promise.all([preview.stop(), comparePreview?.stop()]);
 }

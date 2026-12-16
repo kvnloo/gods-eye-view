@@ -39,30 +39,9 @@ import {
   ringPolylines,
 } from '../ui/cockpitOrbitalGeo.js';
 import { registerWorldOverlayPaintLane } from '../overlays/worldOverlay.js';
+import { loadDefaultRenderer } from './defaultRenderer.js';
 
-let defaultLoad = null;
-
-/**
- * The application's composition root picks the renderer: the one given, else
- * the default (Cesium), loaded only then, so a page on the stub never
- * loads it. This is the only part of an adapter the application imports. A
- * page that starts on the default calls this as it starts, so the renderer
- * loads beside the rest of the page rather than after it.
- * @returns {Promise<object>} The default `RendererPlugin`.
- */
-export function loadDefaultRenderer() {
-  if (defaultLoad) return defaultLoad;
-  const load = (async () => {
-    const { cesiumRenderer } = await import('../render/cesium/application.js');
-    return cesiumRenderer;
-  })();
-  defaultLoad = load;
-  // A load that failed is tried again by the next call.
-  load.catch(() => {
-    if (defaultLoad === load) defaultLoad = null;
-  });
-  return load;
-}
+export { loadDefaultRenderer };
 
 /**
  * Construct the application globe using the caller's local configuration.
@@ -77,11 +56,13 @@ export async function createApplicationScene({
   renderer: givenPlugin,
   requestServices,
   googleApiKey,
+  googleRoot,
   googleTokens = null,
   cesiumToken,
   credits,
   MapController = MapStackController,
   mapOptions = {},
+  initialCamera = null,
   loaderStatus,
   signal,
   defer,
@@ -107,6 +88,7 @@ export async function createApplicationScene({
   const renderer = await rendererPlugin.create({
     container,
     googleApiKey: googleApiKey || undefined,
+    googleRoot,
     googleTokens: googleTokens
       ? (options) => googleTokens.token(options)
       : undefined,
@@ -117,12 +99,11 @@ export async function createApplicationScene({
   // bound to the renderer.
   const scene = createSceneHost(renderer, { container });
   const viewer = scene.host;
-  // The governor keeps its holds on the renderer's frame port. The loop
-  // draws every frame until the application's tools are up (they release
-  // 'boot'), as it did before anything could hold it. A camera move holds
-  // it drawing every frame too.
+  if (initialCamera) renderer.camera.setView(initialCamera);
+  // The governor keeps its holds on the renderer's frame port. The
+  // parked camera and its tile loads request frames as they need them.
   installRenderGovernor(renderer.frame, { camera: renderer.camera });
-  holdContinuousRender('boot');
+  governorRequestRender('startup');
   defer(() => {
     try {
       uninstallRenderGovernor(renderer.frame);
@@ -204,42 +185,28 @@ export async function createApplicationScene({
   // The map stacks, and the photoreal base among them, switch through the
   // scene's map engine: the renderer's own, or its globe port.
   const engine = mapOptions.engine ?? mapEngineFor(viewer);
-  const photoreal = (await engine.loadPhotoreal?.(viewer, {
-    googleApiKey,
-    googleTokens,
-    cesiumToken,
-  })) ?? { tileset: null, route: 'none', errors: [] };
-  const tileset = photoreal.tileset;
-  // A provider can finish after cancellation; retain ownership of its result.
+  // Keyless first: the globe starts on the keyless stack at once and the
+  // photoreal tileset, when a key is set, is swapped in as it arrives. Boot
+  // never waits on the Google handshake.
+  const photorealLoad = Promise.resolve()
+    .then(() =>
+      engine.loadPhotoreal?.(viewer, {
+        googleApiKey,
+        googleTokens,
+        cesiumToken,
+      }),
+    )
+    .then(
+      (result) => result ?? { tileset: null, route: 'none', errors: [] },
+      (error) => ({ tileset: null, route: 'none', errors: [error] }),
+    );
+  let tileset = null;
   defer(() => {
     if (!tileset || engine.isDestroyed(tileset)) return;
     engine.removeTileset(viewer, tileset);
     engine.release(tileset);
   });
-  signal.throwIfAborted();
-  if (tileset) {
-    engine.addTileset(viewer, tileset);
-    // NOTE: Cesium World Terrain intentionally disabled — conflicts with Google 3D Tiles at high zoom.
-    // Google Photorealistic 3D Tiles provide their own terrain/elevation.
-    renderer.globe.setGlobeVisible(false);
-    console.info(`[Init] Google 3D Tiles loaded via ${photoreal.route}.`);
-  } else {
-    if (photoreal.errors.length) {
-      const tileError = photoreal.errors.at(-1);
-      console.warn(
-        '[Init] Google 3D Tiles unavailable, using the keyless globe:',
-        tileError,
-      );
-      const tileErrorDetail = describeError(tileError);
-      loaderStatus.textContent = t(
-        'Google 3D Tiles unavailable ({detail}). Loading the keyless globe...',
-        {
-          detail: tileErrorDetail,
-        },
-      );
-    }
-    renderer.globe.setGlobeVisible(true);
-  }
+  renderer.globe.setGlobeVisible(true);
 
   loaderStatus.textContent = t('Initializing systems...');
 
@@ -247,9 +214,9 @@ export async function createApplicationScene({
     requestRender: governorRequestRender,
     ...mapOptions,
     engine,
-    googleTileset: tileset,
+    googleTileset: null,
     cesiumToken,
-    initialStack: tileset ? 'photoreal' : 'esri-imagery',
+    initialStack: 'esri-imagery',
     // Rebroadcast stack changes as 'gev:map-stack-changed' (subscribeMapStack
     // in mapStackEvents.js) so layers react without coupling MapStackController
     // to them. Fires on 'switching'/'ready'/'error'; listeners derive the
@@ -263,15 +230,46 @@ export async function createApplicationScene({
     onError: (message) => console.warn('[MapStack]', message),
   });
   defer(() => mapStackController.destroy());
-  await mapStackController.setStack(tileset ? 'photoreal' : 'esri-imagery', {
+  await mapStackController.setStack('esri-imagery', {
     silent: true,
+    progressiveTerrain: true,
   });
+  // The hot swap. A provider can finish after cancellation, so its result is
+  // released unless the scene is still up.
+  const photoreal = photorealLoad.then(async (loaded) => {
+    const loadedTileset = loaded.tileset;
+    if (signal.aborted) {
+      if (loadedTileset) engine.release(loadedTileset);
+      return loaded;
+    }
+    if (!loadedTileset) {
+      if (loaded.errors.length)
+        console.warn(
+          '[Init] Google 3D Tiles unavailable, using the keyless globe:',
+          loaded.errors.at(-1),
+        );
+      return loaded;
+    }
+    tileset = loadedTileset;
+    engine.showTileset(tileset, false);
+    engine.addTileset(viewer, tileset);
+    await mapStackController.attachPhotoreal(loadedTileset);
+    console.info(`[Init] Google 3D Tiles loaded via ${loaded.route}.`);
+    return loaded;
+  });
+  photoreal.catch((error) =>
+    console.warn('[Init] Photoreal hot swap failed:', error),
+  );
 
   signal.throwIfAborted();
   return {
     renderer,
     viewer,
-    tileset,
+    get tileset() {
+      return tileset;
+    },
+    photoreal,
+    initialCamera,
     mapStackController,
     operations,
     input,

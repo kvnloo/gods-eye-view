@@ -11,7 +11,7 @@
  */
 import * as Cesium from 'cesium';
 import { provideMapEngine } from '../../maps/engine.js';
-import { loadPhotorealisticTileset } from './google3d.js';
+import { loadPhotorealisticTileset, photorealCesium } from './google3d.js';
 import { viewerBehind } from './viewers.js';
 import {
   createEsriImagery,
@@ -91,7 +91,7 @@ export const cesiumMapEngine = Object.freeze({
    * @returns {Promise<{tileset: object|null, route: string, errors: Error[]}>}
    */
   loadPhotoreal: (host, credentials) =>
-    loadPhotorealisticTileset(Cesium, credentials, {
+    loadPhotorealisticTileset(photorealCesium, credentials, {
       requestRender: () => cesiumMapEngine.requestRender(host),
     }),
 });

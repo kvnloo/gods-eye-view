@@ -1,0 +1,115 @@
+{
+ "aa": {
+  "model_b_sha256": "2a2e0fb4ef1d2a0b8f97645475ee628bfb06d252c6f4836e27542afcbc32d1a0",
+  "macro_f1_b": 0.957809467,
+  "drift": 0.006805307
+ },
+ "schema": "gev.jev.heldout.receipt.v1",
+ "model_sha256": "0709806316c7bd76cfbb223d1ec6cb9408178366c99f87d0e4b1c1bab3188fe5",
+ "heldout_tokens_sha256": "2546ed8e0c2c145544fc6de4a5425c58fc8bcffa835738b81c2c294bf91a0de1",
+ "calibration": {
+  "temperature": 0.8531917386100345,
+  "tau_direct": 0.85,
+  "tau_any": 0.5
+ },
+ "heldout": {
+  "n": 2000,
+  "macro_f1_6class": 0.951004,
+  "accuracy": 0.9505,
+  "false_direct_rate": 0.021609,
+  "false_direct_rate_argmax": 0.030012,
+  "direct_recall_at_tau": 0.943114,
+  "abstain_rate": 0.013,
+  "fired_accuracy": 0.957447,
+  "ece_raw": 0.050565,
+  "ece_calibrated": 0.019678,
+  "per_class": {
+   "direct": {
+    "precision": 0.8656,
+    "recall": 0.9641,
+    "f1": 0.9122
+   },
+   "manipulate": {
+    "precision": 0.9307,
+    "recall": 0.9251,
+    "f1": 0.9279
+   },
+   "query": {
+    "precision": 0.9627,
+    "recall": 0.9309,
+    "f1": 0.9466
+   },
+   "delegate": {
+    "precision": 0.9844,
+    "recall": 0.9459,
+    "f1": 0.9648
+   },
+   "ask": {
+    "precision": 0.9969,
+    "recall": 0.976,
+    "f1": 0.9863
+   },
+   "ignore": {
+    "precision": 0.9756,
+    "recall": 0.961,
+    "f1": 0.9682
+   }
+  },
+  "confusion": [
+   [
+    322,
+    9,
+    0,
+    0,
+    1,
+    2
+   ],
+   [
+    20,
+    309,
+    0,
+    5,
+    0,
+    0
+   ],
+   [
+    22,
+    0,
+    310,
+    0,
+    0,
+    1
+   ],
+   [
+    4,
+    14,
+    0,
+    315,
+    0,
+    0
+   ],
+   [
+    3,
+    0,
+    0,
+    0,
+    325,
+    5
+   ],
+   [
+    1,
+    0,
+    12,
+    0,
+    0,
+    320
+   ]
+  ]
+ },
+ "gates": {
+  "macro_f1_6class>=0.90": true,
+  "false_direct_rate<=0.02": false,
+  "aa_seed_drift<=0.003": false
+ },
+ "pass": false
+}

@@ -17,7 +17,6 @@ import { makeFixtureRoot } from './fixtureRoot.mjs';
 
 const BUILT_HEAD = `<!DOCTYPE html><html><head>
   <link rel="stylesheet" href="/cesium/Widgets/widgets.css">
-  <script src="/cesium/Cesium.js"></script>
   <meta charset="UTF-8" />
   <link rel="stylesheet" href="/style.critical.css" />
   <link href="https://fonts.googleapis.com/css2?family=Inter&display=swap" rel="stylesheet" />
@@ -25,13 +24,8 @@ const BUILT_HEAD = `<!DOCTYPE html><html><head>
   <link rel="stylesheet" crossorigin href="/assets/index-abc.css">
 </head><body></body></html>`;
 
-test('the built head defers Cesium and moves widgets and font sheets off the critical path', () => {
+test('the built head moves Cesium widget and font sheets off the critical path', () => {
   const html = asyncHeadHtml(BUILT_HEAD);
-  assert.match(html, /<script defer src="\/cesium\/Cesium\.js"><\/script>/);
-  assert.match(
-    html,
-    /<link rel="preload" as="script" href="\/cesium\/Cesium\.js">/,
-  );
   assert.match(
     html,
     /<link rel="preconnect" href="https:\/\/services\.arcgisonline\.com" crossorigin>/,
@@ -231,4 +225,45 @@ test('the preview server streams sidecars with immutable caching and no double c
     'accept-encoding': 'br',
   });
   assert.notEqual(escape.res.headers['content-encoding'], 'br');
+});
+
+test('only index queries select an alternate document, including uncompressed responses', async (t) => {
+  const root = await makeFixtureRoot('gev-delivery-index-');
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dist = path.join(root, 'dist');
+  await mkdir(dist, { recursive: true });
+  await writeFile(path.join(dist, 'index.html'), 'home');
+  await writeFile(path.join(dist, 'alt.html'), 'other'.repeat(400));
+  await writeFile(path.join(dist, 'asset.js'), 'asset');
+  await precompressDirectory(dist);
+  const lookups = [];
+  const server = await preview({
+    root,
+    logLevel: 'silent',
+    plugins: [
+      staticDeliveryPlugin({
+        indexVariant(url) {
+          lookups.push(url.pathname);
+          if (url.searchParams.get('alt') === '1') return '/alt.html';
+        },
+      }),
+    ],
+    preview: { host: '127.0.0.1', port: 0 },
+  });
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
+  assert.equal((await get(origin, '/')).body.toString(), 'home');
+  assert.equal((await get(origin, '/asset.js?alt=1')).body.toString(), 'asset');
+  assert.deepEqual(lookups, []);
+  assert.equal((await get(origin, '/?seed=1')).body.toString(), 'home');
+  assert.equal(
+    (await get(origin, '/?alt=1')).body.toString(),
+    'other'.repeat(400),
+  );
+  const br = await get(origin, '/index.html?alt=1', {
+    'accept-encoding': 'br',
+  });
+  assert.equal(br.res.headers['cache-control'], 'no-cache');
+  assert.equal(brotliDecompressSync(br.body).toString(), 'other'.repeat(400));
+  assert.deepEqual(lookups, ['/', '/', '/index.html']);
 });

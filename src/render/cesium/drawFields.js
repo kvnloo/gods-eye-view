@@ -25,6 +25,20 @@
  *   rises alike and keeps its order.
  */
 import * as Cesium from 'cesium';
+
+const fieldCesium = {
+  BlendingState: Cesium.BlendingState,
+  Cartesian4: Cesium.Cartesian4,
+  Ellipsoid: Cesium.Ellipsoid,
+  EllipsoidSurfaceAppearance: Cesium.EllipsoidSurfaceAppearance,
+  GeometryInstance: Cesium.GeometryInstance,
+  Material: Cesium.Material,
+  Math: Cesium.Math,
+  Matrix4: Cesium.Matrix4,
+  Primitive: Cesium.Primitive,
+  Rectangle: Cesium.Rectangle,
+  RectangleGeometry: Cesium.RectangleGeometry,
+};
 import { listenerList, uncaught } from './common.js';
 import { createWindStreamlines } from './drawStreamlines.js';
 
@@ -108,7 +122,7 @@ export function orderShells(primitives, primitive, height) {
  * `tick()` after each render while `awake()`; without, it listens itself. */
 export function createShellSurface({
   scene,
-  cesium = Cesium,
+  cesium = fieldCesium,
   rectangle,
   height,
   onSettled = () => {},
@@ -413,7 +427,7 @@ async function decode(ref) {
 export function createCesiumFields({
   scene,
   report = uncaught,
-  cesium = Cesium,
+  cesium = fieldCesium,
   resolveImage = (ref) => ref,
 }) {
   const fields = new Map();

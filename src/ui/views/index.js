@@ -88,7 +88,15 @@ export function mountApplicationViews(
     if (mounted.has(host)) continue;
     if (!Object.hasOwn(APPLICATION_VIEWS, name))
       throw new Error(`Unknown application view: ${name}`);
-    const app = createApp(APPLICATION_VIEWS[name])
+    const props =
+      name === 'scene-chrome'
+        ? {
+            externalGlobe: Boolean(
+              doc.querySelector('[data-standalone-globe]'),
+            ),
+          }
+        : undefined;
+    const app = createApp(APPLICATION_VIEWS[name], props)
       .use(applicationPinia())
       .use(applicationI18n());
     app.mount(host);

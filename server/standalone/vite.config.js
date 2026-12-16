@@ -1,3 +1,4 @@
+import { synergyPlugin, wantsSynergy } from './synergy.js';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import { resolveAllowedHosts } from '../../build/allowedHosts.js';
@@ -35,12 +36,14 @@ export function applyEnvFiles(read, env = process.env) {
 /** Load this checkout's configuration and attach its local provider middleware. */
 export function standaloneConfig(
   { command, mode },
-  { nominatimStorageDir } = {},
+  { nominatimStorageDir, panel } = {},
 ) {
   applyEnvFiles(() => loadEnv(mode, root, ''));
   const tools = standaloneVoiceTools();
   return createBrowserViteConfig({
+    indexVariant: (url) => (wantsSynergy(url) ? '/synergy.html' : undefined),
     plugins: [
+      synergyPlugin(),
       ...localProviderPlugins({
         realtime: { tools },
         gemini: { tools },
@@ -60,6 +63,7 @@ export function standaloneConfig(
     port: process.env.PORT,
     allowedHosts: resolveAllowedHosts(process.env.GEV_ALLOWED_HOSTS),
     command,
+    panel,
   });
 }
 

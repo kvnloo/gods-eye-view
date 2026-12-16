@@ -1408,12 +1408,16 @@ test('hillshade shading owns a free globe material, follows the terrain, gives i
 test('photoreal turned off is kept hidden, and the same spec shows it without loading it again', async () => {
   const scene = fakeScene();
   const loads = [];
+  const googleRoot = {
+    url: 'https://tile.googleapis.com/v1/3dtiles/root.json?key=key',
+    take: () => null,
+  };
   const { port } = createCesiumGlobe(
     { scene },
     {
       capabilities: new Set(['photoreal']),
       requestRender: () => {},
-      credentials: { worldDataToken: 'ion' },
+      credentials: { googleRoot, worldDataToken: 'ion' },
       loadPhotoreal: async (_sdk, credentials) => {
         loads.push(credentials);
         return { tileset: fakeTileset(), route: 'direct', errors: [] };
@@ -1424,6 +1428,7 @@ test('photoreal turned off is kept hidden, and the same spec shows it without lo
   assert.deepEqual(await port.setPhotoreal(spec), { route: 'google' });
   assert.equal(loads.length, 1);
   assert.equal(loads[0].googleApiKey, 'key');
+  assert.equal(loads[0].googleRoot, googleRoot);
   assert.equal(loads[0].cesiumToken, 'ion');
   const first = cesiumPhotorealOf(scene);
   assert.equal(first.show, true);

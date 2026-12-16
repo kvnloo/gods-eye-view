@@ -785,7 +785,13 @@ export function createCesiumPorts(
     const offTick = scene.preUpdate.addEventListener(
       () => (lastTick = performance.now()),
     );
-    const off = onEngineWorkCompleted(Cesium, () => (completed += 1));
+    const off = onEngineWorkCompleted(
+      {
+        RequestScheduler: Cesium.RequestScheduler,
+        TaskProcessor: Cesium.TaskProcessor,
+      },
+      () => (completed += 1),
+    );
     try {
       let quiet = 0;
       while (performance.now() < end) {

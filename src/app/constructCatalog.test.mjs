@@ -1,7 +1,7 @@
 import { createSurfaceServices } from './surfaceServices.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createApplicationCatalog } from './constructCatalog.js';
+import { createApplicationCatalog } from './eagerCatalog.js';
 import { createApplicationFlights } from './layers/flights.js';
 import { createApplicationVessels } from './layers/aisLiveVessels.js';
 import { createApplicationTransit } from './layers/transit.js';

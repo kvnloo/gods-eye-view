@@ -15,7 +15,7 @@
  * the scene has no part for (stars without a sky box, say) is kept as set.
  */
 import * as Cesium from 'cesium';
-import { loadPhotorealisticTileset } from './google3d.js';
+import { loadPhotorealisticTileset, photorealCesium } from './google3d.js';
 import { provideUnboundGlobe } from '../rendererOf.js';
 import { isBaseTileset, markBaseTileset } from '../baseTilesets.js';
 import { listenerList, uncaught } from './common.js';
@@ -142,7 +142,7 @@ export function cesiumPhotorealOf(scene) {
  *   requestRender: (reason: string) => void,
  *   report?: (error: unknown) => void,
  *   credits?: import('../contract/credits').CreditsPort | null,
- *   credentials?: {googleApiKey?: string, googleTokens?: () => Promise<string>,
+ *   credentials?: {googleApiKey?: string, googleRoot?: {url: string, take: () => Promise<object|null>|null}, googleTokens?: () => Promise<string>,
  *     worldDataToken?: string},
  *   loadPhotoreal?: typeof loadPhotorealisticTileset}} options
  * @returns {{port: import('../contract/globe').GlobePort, dispose: () => void}}
@@ -359,9 +359,10 @@ export function createCesiumGlobe(
       spec.key ?? (spec.token ? '' : (credentials.googleApiKey ?? ''));
     const token = spec.token ?? credentials.googleTokens;
     const result = await loadPhotoreal(
-      Cesium,
+      photorealCesium,
       {
         googleApiKey,
+        googleRoot: credentials.googleRoot,
         // A renewal names the token it replaces.
         googleTokens: token ? { token: (options) => token(options) } : null,
         cesiumToken: spec.fallback ? (credentials.worldDataToken ?? '') : '',

@@ -2230,7 +2230,6 @@
   "Gondola": "רכבל",
   "Good": "טוב",
   "Google 3D tiles unavailable — check the key's API restrictions, quota, or network": "ה-Google 3D tiles אינם זמינים — בדוק את מגבלות ה-API של המפתח, את המכסה או את הרשת",
-  "Google 3D Tiles unavailable ({detail}). Loading the keyless globe...": "Google 3D Tiles אינם זמינים ({detail}). טוען גלובוס ללא מפתח...",
   "Google refused GOOGLE_MAPS_API_KEY for Street View — check that the Maps JavaScript API is enabled for it and this site is an allowed referrer": "Google דחה את GOOGLE_MAPS_API_KEY עבור Street View — ודא ש-Maps JavaScript API מופעל עבורו ושהאתר הזה הוא מפנה מורשה",
   "Google Street View": "Google Street View",
   "GOOGLE STREET VIEW": "GOOGLE STREET VIEW",

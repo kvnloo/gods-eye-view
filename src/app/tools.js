@@ -1,3 +1,4 @@
+import { humReliefEnabled, mountHumReliefLens } from '../data/humReliefLens.js';
 import { followedOf, onFollowChanged } from '../data/followed.js';
 import { getSelectedEntityContext } from '../data/contextStore.js';
 import { LAYER_RESTORE_ORIGINS } from '../data/layerState.js';
@@ -413,6 +414,11 @@ function buildApplicationTools(
     connect: connectDisplay,
   });
   defer(() => geoFileImport?.destroy());
+  // ?humRelief=1: the HUM-15 Relief Lens (octave_work/tpu Stage-1) drawn as one
+  // verified import; off by default.
+  if (geoFileImport && humReliefEnabled(globalThis.location?.search)) {
+    mountHumReliefLens(geoFileImport).catch(() => {});
+  }
   if (library !== false) {
     // DATA ▸ Library: entries register their layers only when a viewer adds
     // them, after the core catalog is sealed. The browser dialog and the
@@ -529,10 +535,6 @@ function buildApplicationTools(
   }
   if (startChrome)
     defer(startChrome({ loadingScreen, styleManager, dataManager, signal }));
-  // Idle render governor: the loop draws on demand whenever nothing animates
-  // per frame. It goes idle only now, after every module above has had its
-  // chance to hold.
-  releaseContinuousRender('boot');
   // The renderer may keep a turned-off layer's draw commands (and so all its
   // entities) alive; trim them after each disable.
   if (scene.trimStaleCommands)

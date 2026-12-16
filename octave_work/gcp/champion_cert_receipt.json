@@ -1,0 +1,1371 @@
+{
+ "a_a_gate": {
+  "failed_metrics": [
+   "js_heap_used_mb"
+  ],
+  "limit_pct": 3.0,
+  "photoreal_aa_drift_pct": {
+   "first_tile_ms": 2.0938320205329846,
+   "idle_gpu_fps": 0.0,
+   "js_heap_used_mb": 8.0462804581985,
+   "orbit_p95_ms": 0.0,
+   "settled_ms": 1.5498670946504038
+  }
+ },
+ "candidate": "aa6eb345dfbfd0b1e9fbb15f0647e30aa254f71f",
+ "control": "bab2cc08e971fd6b8fcd0bacc2ea7d4161f63356",
+ "experiment": "gev-champion-stack-v1",
+ "gcs_stage": "gs://kraj-gpu-credits-phase0/gev-opt/s8/s8c-12161843/",
+ "genesis": "f2a2438edf3485f78ddb8f1a039e42c0f164eb54",
+ "hashes": {
+  "champion_stats_py_as_run": "sha256:8b503f1f5ecb1c64e05cbdedc2cc3fdf4002457d10a3a5d7a5d4f14dfbbb812f",
+  "results_tarball": "sha256:46e79f0d500f2286d55bdb36268675ad7734f598e9e35968e50863d2d7a5bb04",
+  "static_sizes_json": "sha256:a01228643088240e7b983ea2ff73243895b24dfa14c04e78519267d4e1dd4081"
+ },
+ "report": {
+  "gev": {
+   "blocks_complete": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "blocks_seen": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "guards": {
+    "base": {
+     "samples": [],
+     "violations": 0
+    },
+    "champ": {
+     "samples": [],
+     "violations": 0
+    },
+    "gen": {
+     "samples": [],
+     "violations": 0
+    }
+   },
+   "metrics": {
+    "composite_ms": {
+     "base_vs_champ": {
+      "candidate_mean": 2536.156875,
+      "change_pct": -36.74284460943663,
+      "ci95_pct": [
+       -37.50528483243927,
+       -35.980404386434
+      ],
+      "control_mean": 4009.280625,
+      "delta": -1473.12375,
+      "delta_ci95": [
+       -1503.6921181380512,
+       -1442.5553818619487
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 2536.156875,
+      "change_pct": -53.89933576478391,
+      "ci95_pct": [
+       -54.541948303701275,
+       -53.25672322586656
+      ],
+      "control_mean": 5501.345625,
+      "delta": -2965.1887500000003,
+      "delta_ci95": [
+       -3000.541086795432,
+       -2929.8364132045685
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "label": "bench_gev composite (ms)"
+    },
+    "desktop_4g.first_canvas_ms": {
+     "base_vs_champ": {
+      "candidate_mean": 200.25625,
+      "change_pct": -93.30871865126022,
+      "ci95_pct": [
+       -93.53031680749939,
+       -93.08712049502104
+      ],
+      "control_mean": 2992.79375,
+      "delta": -2792.5375,
+      "delta_ci95": [
+       -2799.169475770041,
+       -2785.9055242299587
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "duplicate_drift_pct": {
+      "base": 0.4179117306402847,
+      "champ": 2.276692499721296,
+      "gen": 0.2917787289902394
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 200.25625,
+      "change_pct": -94.14708907143654,
+      "ci95_pct": [
+       -94.65832041931505,
+       -93.63585772355802
+      ],
+      "control_mean": 3421.48125,
+      "delta": -3221.225,
+      "delta_ci95": [
+       -3238.7166847117855,
+       -3203.7333152882143
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "key": "first_canvas_ms",
+     "label": "4G globe first canvas (ms)",
+     "scenario": "desktop_4g"
+    },
+    "desktop_4g.first_cesium_draw_ms": {
+     "base_vs_champ": {
+      "candidate_mean": 1786.8437500000073,
+      "change_pct": -46.965143673363,
+      "ci95_pct": [
+       -47.88580272321707,
+       -46.04448462350893
+      ],
+      "control_mean": 3369.187499999989,
+      "delta": -1582.3437499999818,
+      "delta_ci95": [
+       -1613.3624796252836,
+       -1551.32502037468
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "duplicate_drift_pct": {
+      "base": 0.7287396904932939,
+      "champ": 0.852116691711106,
+      "gen": 0.2993446909239582
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 1786.8437500000073,
+      "change_pct": -51.91866224245559,
+      "ci95_pct": [
+       -52.84420554288923,
+       -50.99311894202195
+      ],
+      "control_mean": 3716.293749999988,
+      "delta": -1929.4499999999807,
+      "delta_ci95": [
+       -1963.8459078275396,
+       -1895.0540921724219
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "key": "first_cesium_draw_ms",
+     "label": "4G Cesium first draw (ms)",
+     "scenario": "desktop_4g"
+    },
+    "desktop_4g.first_globe_frame_ms": {
+     "base_vs_champ": {
+      "candidate_mean": 218.25625000000582,
+      "change_pct": -96.72651326464697,
+      "ci95_pct": [
+       -98.40130756151615,
+       -95.05171896777782
+      ],
+      "control_mean": 6667.3937499999865,
+      "delta": -6449.137499999981,
+      "delta_ci95": [
+       -6560.802630274791,
+       -6337.47236972517
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "duplicate_drift_pct": {
+      "base": 4.396077775152148,
+      "champ": 1.947343071745311,
+      "gen": 2.2722428711846256
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 218.25625000000582,
+      "change_pct": -96.39128808311777,
+      "ci95_pct": [
+       -110.47096684890292,
+       -82.31160931733261
+      ],
+      "control_mean": 6048.037499999986,
+      "delta": -5829.78124999998,
+      "delta_ci95": [
+       -6681.325501634201,
+       -4978.236998365759
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "key": "first_globe_frame_ms",
+     "label": "4G globe first frame (ms)",
+     "scenario": "desktop_4g"
+    },
+    "desktop_4g.transfer_kb_total": {
+     "base_vs_champ": {
+      "candidate_mean": 3770.5,
+      "change_pct": -12.105459461979583,
+      "ci95_pct": [
+       -12.105459461979583,
+       -12.105459461979583
+      ],
+      "control_mean": 4289.8,
+      "delta": -519.3000000000002,
+      "delta_ci95": [
+       -519.3000000000002,
+       -519.3000000000002
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "duplicate_drift_pct": {
+      "base": 0.0,
+      "champ": 0.0,
+      "gen": 0.0
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 3770.5,
+      "change_pct": -47.7820709903472,
+      "ci95_pct": [
+       -47.7820709903472,
+       -47.7820709903472
+      ],
+      "control_mean": 7220.7,
+      "delta": -3450.2,
+      "delta_ci95": [
+       -3450.2,
+       -3450.2
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "key": "transfer_kb_total",
+     "label": "4G transfer (KB)",
+     "scenario": "desktop_4g"
+    },
+    "desktop_local.first_canvas_ms": {
+     "base_vs_champ": {
+      "candidate_mean": 139.39375,
+      "change_pct": -87.0416528675928,
+      "ci95_pct": [
+       -88.49119829766481,
+       -85.59210743752081
+      ],
+      "control_mean": 1075.70625,
+      "delta": -936.3125,
+      "delta_ci95": [
+       -951.9053507878739,
+       -920.7196492121261
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "duplicate_drift_pct": {
+      "base": 0.9276830435701371,
+      "champ": 5.330410297168467,
+      "gen": 1.3308081755495291
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 139.39375,
+      "change_pct": -88.91429366708586,
+      "ci95_pct": [
+       -90.92798426133075,
+       -86.90060307284095
+      ],
+      "control_mean": 1257.41875,
+      "delta": -1118.025,
+      "delta_ci95": [
+       -1143.3455230990219,
+       -1092.7044769009783
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "key": "first_canvas_ms",
+     "label": "Local globe first canvas (ms)",
+     "scenario": "desktop_local"
+    },
+    "desktop_local.idle_gpu_fps": {
+     "base_vs_champ": {
+      "candidate_mean": 0,
+      "change_pct": null,
+      "ci95_pct": null,
+      "control_mean": 0,
+      "delta": 0,
+      "delta_ci95": [
+       0.0,
+       0.0
+      ],
+      "n_blocks": 8,
+      "p_value": 1.0
+     },
+     "duplicate_drift_pct": {
+      "base": 0.0,
+      "champ": 0.0,
+      "gen": 0.0
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 0,
+      "change_pct": null,
+      "ci95_pct": null,
+      "control_mean": 0,
+      "delta": 0,
+      "delta_ci95": [
+       0.0,
+       0.0
+      ],
+      "n_blocks": 8,
+      "p_value": 1.0
+     },
+     "key": "idle_gpu_fps",
+     "label": "Local idle FPS",
+     "scenario": "desktop_local"
+    },
+    "desktop_local.js_heap_used_mb": {
+     "base_vs_champ": {
+      "candidate_mean": 41.068125,
+      "change_pct": -1.4458626430489083,
+      "ci95_pct": [
+       -2.876238719812099,
+       -0.015486566285717764
+      ],
+      "control_mean": 41.670625,
+      "delta": -0.6024999999999991,
+      "delta_ci95": [
+       -1.1985466510377005,
+       -0.006453348962297878
+      ],
+      "n_blocks": 8,
+      "p_value": 0.03125
+     },
+     "duplicate_drift_pct": {
+      "base": 2.6660441446189993,
+      "champ": 0.6739417078306674,
+      "gen": 0.9545393891740476
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 41.068125,
+      "change_pct": -22.18814390261232,
+      "ci95_pct": [
+       -23.51501987593679,
+       -20.861267929287834
+      ],
+      "control_mean": 52.77875,
+      "delta": -11.710624999999997,
+      "delta_ci95": [
+       -12.41093355277099,
+       -11.010316447229004
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "key": "js_heap_used_mb",
+     "label": "Local JS heap (MB)",
+     "scenario": "desktop_local"
+    },
+    "desktop_local.orbit_frame_p95_ms": {
+     "base_vs_champ": {
+      "candidate_mean": 120.83125,
+      "change_pct": -21.620854617692366,
+      "ci95_pct": [
+       -36.692286016927525,
+       -6.54942321845722
+      ],
+      "control_mean": 154.1625,
+      "delta": -33.331250000000004,
+      "delta_ci95": [
+       -56.565745430845894,
+       -10.096754569154111
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "duplicate_drift_pct": {
+      "base": 54.36717199340908,
+      "champ": 31.292001005060577,
+      "gen": 7.664188210463293
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 120.83125,
+      "change_pct": 3.562245553889008,
+      "ci95_pct": [
+       -21.73079416899501,
+       28.855285276773024
+      ],
+      "control_mean": 116.675,
+      "delta": 4.15625,
+      "delta_ci95": [
+       -25.35440409667493,
+       33.66690409667493
+      ],
+      "n_blocks": 8,
+      "p_value": 0.90625
+     },
+     "key": "orbit_frame_p95_ms",
+     "label": "Local orbit frame p95 (ms)",
+     "scenario": "desktop_local"
+    },
+    "desktop_warm.cover_hidden_ms": {
+     "base_vs_champ": {
+      "candidate_mean": 1526.88125,
+      "change_pct": -42.38170373043333,
+      "ci95_pct": [
+       -44.8363819787381,
+       -39.92702548212856
+      ],
+      "control_mean": 2649.99375,
+      "delta": -1123.1125000000002,
+      "delta_ci95": [
+       -1188.161320162686,
+       -1058.0636798373143
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "duplicate_drift_pct": {
+      "base": 3.9065576151269292,
+      "champ": 1.168003502528766,
+      "gen": 2.5299260103356866
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 1526.88125,
+      "change_pct": -59.652214412176626,
+      "ci95_pct": [
+       -61.45285910437089,
+       -57.85156971998234
+      ],
+      "control_mean": 3784.3,
+      "delta": -2257.41875,
+      "delta_ci95": [
+       -2325.5605470867076,
+       -2189.276952913292
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "key": "cover_hidden_ms",
+     "label": "Warm cover hidden (ms)",
+     "scenario": "desktop_warm"
+    },
+    "mobile_4g.first_canvas_ms": {
+     "base_vs_champ": {
+      "candidate_mean": 327.95625,
+      "change_pct": -95.09415193142115,
+      "ci95_pct": [
+       -95.85555197432781,
+       -94.3327518885145
+      ],
+      "control_mean": 6685.00625,
+      "delta": -6357.05,
+      "delta_ci95": [
+       -6407.949640455813,
+       -6306.150359544187
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "duplicate_drift_pct": {
+      "base": 0.5334436629087357,
+      "champ": 2.687269312656313,
+      "gen": 0.6313262170595744
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 327.95625,
+      "change_pct": -95.7422517794374,
+      "ci95_pct": [
+       -96.32511749220343,
+       -95.15938606667135
+      ],
+      "control_mean": 7702.575,
+      "delta": -7374.61875,
+      "delta_ci95": [
+       -7419.514418675089,
+       -7329.723081324911
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "key": "first_canvas_ms",
+     "label": "Mobile 4G first canvas (ms)",
+     "scenario": "mobile_4g"
+    },
+    "mobile_4g.tbt_ms": {
+     "base_vs_champ": {
+      "candidate_mean": 2095.5625,
+      "change_pct": -30.752390590470682,
+      "ci95_pct": [
+       -32.21025056175018,
+       -29.29453061919119
+      ],
+      "control_mean": 3026.1875,
+      "delta": -930.625,
+      "delta_ci95": [
+       -974.7425762183636,
+       -886.5074237816364
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "duplicate_drift_pct": {
+      "base": 0.9158982537949032,
+      "champ": 0.6329565932286433,
+      "gen": 1.8312844969177882
+     },
+     "gen_vs_champ": {
+      "candidate_mean": 2095.5625,
+      "change_pct": -42.20532974799186,
+      "ci95_pct": [
+       -43.94560958968143,
+       -40.4650499063023
+      ],
+      "control_mean": 3625.875,
+      "delta": -1530.3125,
+      "delta_ci95": [
+       -1593.4128717098615,
+       -1467.2121282901385
+      ],
+      "n_blocks": 8,
+      "p_value": 0.0078125
+     },
+     "key": "tbt_ms",
+     "label": "Mobile 4G TBT (ms)",
+     "scenario": "mobile_4g"
+    }
+   },
+   "noise": {}
+  },
+  "photo": {
+   "aa_drift_pct": {
+    "first_tile_ms": 2.0938320205329846,
+    "idle_gpu_fps": 0.0,
+    "js_heap_used_mb": 8.0462804581985,
+    "orbit_p95_ms": 0.0,
+    "settled_ms": 1.5498670946504038
+   },
+   "pairs": {
+    "aa": {
+     "blocks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "metrics": {
+      "first_tile_ms": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 3091.575,
+       "change_pct": -4.534427488724242,
+       "ci95_pct": [
+        -10.250148219498504,
+        1.181293242050015
+       ],
+       "control_mean": 3238.41875,
+       "delta": -146.84375000000006,
+       "delta_ci95": [
+        -331.94272184303065,
+        38.25522184303057
+       ],
+       "drift_pct": 2.0938320205329846,
+       "label": "8K first tile (ms)",
+       "n_blocks": 8,
+       "p_value": 0.0078125
+      },
+      "idle_gpu_fps": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 0,
+       "change_pct": null,
+       "ci95_pct": null,
+       "control_mean": 0,
+       "delta": 0,
+       "delta_ci95": [
+        0.0,
+        0.0
+       ],
+       "drift_pct": 0.0,
+       "label": "8K idle FPS",
+       "n_blocks": 8,
+       "p_value": 1.0
+      },
+      "js_heap_used_mb": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 56.04875,
+       "change_pct": -0.9717529097374009,
+       "ci95_pct": [
+        -8.033667017412334,
+        6.090161197937519
+       ],
+       "control_mean": 56.598749999999995,
+       "delta": -0.5500000000000007,
+       "delta_ci95": [
+        -4.546955111017663,
+        3.4469551110176613
+       ],
+       "drift_pct": 8.0462804581985,
+       "label": "8K JS heap (MB)",
+       "n_blocks": 8,
+       "p_value": 0.765625
+      },
+      "orbit_p95_ms": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 56.287499999999994,
+       "change_pct": -3.534704370179949,
+       "ci95_pct": [
+        -14.01232232697811,
+        6.942913586618212
+       ],
+       "control_mean": 58.349999999999994,
+       "delta": -2.0625,
+       "delta_ci95": [
+        -8.176190077791727,
+        4.051190077791726
+       ],
+       "drift_pct": 0.0,
+       "label": "8K orbit p95 (ms)",
+       "n_blocks": 8,
+       "p_value": 0.75
+      },
+      "settled_ms": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 4654.799999999999,
+       "change_pct": -2.0996633545451306,
+       "ci95_pct": [
+        -4.7219599956570955,
+        0.5226332865668717
+       ],
+       "control_mean": 4754.63125,
+       "delta": -99.83125000000018,
+       "delta_ci95": [
+        -224.5117855660109,
+        24.849285566010536
+       ],
+       "drift_pct": 1.5498670946504038,
+       "label": "8K full settle (ms)",
+       "n_blocks": 8,
+       "p_value": 0.0625
+      }
+     }
+    },
+    "bc": {
+     "blocks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "metrics": {
+      "first_tile_ms": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 3128.80625,
+       "change_pct": -57.95734838756815,
+       "ci95_pct": [
+        -59.043472189752194,
+        -56.87122458538414
+       ],
+       "control_mean": 7441.98125,
+       "delta": -4313.175,
+       "delta_ci95": [
+        -4394.004129710323,
+        -4232.345870289678
+       ],
+       "drift_pct": 81.87054549100263,
+       "label": "8K first tile (ms)",
+       "n_blocks": 8,
+       "p_value": 0.0078125
+      },
+      "idle_gpu_fps": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 0,
+       "change_pct": null,
+       "ci95_pct": null,
+       "control_mean": 0,
+       "delta": 0,
+       "delta_ci95": [
+        0.0,
+        0.0
+       ],
+       "drift_pct": 0.0,
+       "label": "8K idle FPS",
+       "n_blocks": 8,
+       "p_value": 1.0
+      },
+      "js_heap_used_mb": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 56.231875,
+       "change_pct": -6.703927993695299,
+       "ci95_pct": [
+        -14.613913900919126,
+        1.206057913528521
+       ],
+       "control_mean": 60.2725,
+       "delta": -4.040625000000001,
+       "delta_ci95": [
+        -8.80817125593148,
+        0.7269212559314777
+       ],
+       "drift_pct": 9.697080960794244,
+       "label": "8K JS heap (MB)",
+       "n_blocks": 8,
+       "p_value": 0.0859375
+      },
+      "orbit_p95_ms": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 56.3,
+       "change_pct": -82.89760969034194,
+       "ci95_pct": [
+        -87.3834321903587,
+        -78.41178719032519
+       ],
+       "control_mean": 329.19374999999997,
+       "delta": -272.89375,
+       "delta_ci95": [
+        -287.66079730614894,
+        -258.1267026938511
+       ],
+       "drift_pct": 142.0841118474875,
+       "label": "8K orbit p95 (ms)",
+       "n_blocks": 8,
+       "p_value": 0.0078125
+      },
+      "settled_ms": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 4694.337500000001,
+       "change_pct": -54.3281576363067,
+       "ci95_pct": [
+        -55.42680784011374,
+        -53.229507432499645
+       ],
+       "control_mean": 10278.40625,
+       "delta": -5584.068749999999,
+       "delta_ci95": [
+        -5696.992481213741,
+        -5471.145018786258
+       ],
+       "drift_pct": 74.89855782597014,
+       "label": "8K full settle (ms)",
+       "n_blocks": 8,
+       "p_value": 0.0078125
+      }
+     }
+    },
+    "gc": {
+     "blocks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "metrics": {
+      "first_tile_ms": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 3215.5875,
+       "change_pct": -58.67036723152496,
+       "ci95_pct": [
+        -62.04747631151592,
+        -55.293258151534005
+       ],
+       "control_mean": 7780.34375,
+       "delta": -4564.75625,
+       "delta_ci95": [
+        -4827.506945235759,
+        -4302.005554764241
+       ],
+       "drift_pct": 83.00777251201704,
+       "label": "8K first tile (ms)",
+       "n_blocks": 8,
+       "p_value": 0.0078125
+      },
+      "idle_gpu_fps": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 0,
+       "change_pct": null,
+       "ci95_pct": null,
+       "control_mean": 0,
+       "delta": 0,
+       "delta_ci95": [
+        0.0,
+        0.0
+       ],
+       "drift_pct": 0.0,
+       "label": "8K idle FPS",
+       "n_blocks": 8,
+       "p_value": 1.0
+      },
+      "js_heap_used_mb": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 58.131875,
+       "change_pct": -15.827149321266969,
+       "ci95_pct": [
+        -24.01533733127112,
+        -7.6389613112628245
+       ],
+       "control_mean": 69.0625,
+       "delta": -10.930625000000003,
+       "delta_ci95": [
+        -16.58559234440912,
+        -5.275657655590888
+       ],
+       "drift_pct": 17.83470335837119,
+       "label": "8K JS heap (MB)",
+       "n_blocks": 8,
+       "p_value": 0.0078125
+      },
+      "orbit_p95_ms": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 56.293749999999996,
+       "change_pct": -83.82043866424762,
+       "ci95_pct": [
+        -87.52068966937702,
+        -80.1201876591182
+       ],
+       "control_mean": 347.93125,
+       "delta": -291.6375,
+       "delta_ci95": [
+        -304.5118295752843,
+        -278.76317042471567
+       ],
+       "drift_pct": 144.3883521351003,
+       "label": "8K orbit p95 (ms)",
+       "n_blocks": 8,
+       "p_value": 0.0078125
+      },
+      "settled_ms": {
+       "blocks_dropped_for_missing": [],
+       "candidate_mean": 4713.84375,
+       "change_pct": -66.85576347561957,
+       "ci95_pct": [
+        -68.6992276867474,
+        -65.01229926449172
+       ],
+       "control_mean": 14222.2125,
+       "delta": -9508.36875,
+       "delta_ci95": [
+        -9770.55014746805,
+        -9246.18735253195
+       ],
+       "drift_pct": 100.245623973277,
+       "label": "8K full settle (ms)",
+       "n_blocks": 8,
+       "p_value": 0.0078125
+      }
+     }
+    }
+   },
+   "parked_8k": {
+    "aa": {
+     "A_control": [
+      16,
+      16
+     ],
+     "B_candidate": [
+      16,
+      16
+     ]
+    },
+    "bc": {
+     "A_control": [
+      16,
+      16
+     ],
+     "B_candidate": [
+      16,
+      16
+     ]
+    },
+    "gc": {
+     "A_control": [
+      16,
+      16
+     ],
+     "B_candidate": [
+      16,
+      16
+     ]
+    }
+   },
+   "renderer_ok": true,
+   "renderers": [
+    "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)"
+   ]
+  },
+  "smoke": {
+   "gev-opt-s8-ph0-s8c-12161843_base_0": {
+    "checks": [
+     {
+      "console_errors": [],
+      "detail": {
+       "viewer": true
+      },
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "boot",
+      "page_errors": [],
+      "passed": true,
+      "query": "",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": null,
+      "error": "Waiting failed: 60000ms exceeded",
+      "failed_local_requests": [],
+      "marker_seen": false,
+      "name": "humRelief",
+      "page_errors": [],
+      "passed": false,
+      "query": "?humRelief=1",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": null,
+      "error": "Waiting failed: 60000ms exceeded",
+      "failed_local_requests": [],
+      "marker_seen": false,
+      "name": "synergy",
+      "page_errors": [],
+      "passed": false,
+      "query": "?synergy=1",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": {
+       "viewer": true
+      },
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "jevShadow",
+      "page_errors": [],
+      "passed": true,
+      "query": "?jevShadow=1&rippleBridge=1",
+      "webgl_context_lost": 0
+     }
+    ],
+    "gpu_warmup": {
+     "attempts": 2,
+     "ok": true,
+     "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)"
+    },
+    "ok": false
+   },
+   "gev-opt-s8-ph0-s8c-12161843_champ_0": {
+    "checks": [
+     {
+      "console_errors": [],
+      "detail": {
+       "viewer": true
+      },
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "boot",
+      "page_errors": [],
+      "passed": true,
+      "query": "",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": "HUM-15 RELIEF (ROAD + AIRLIFT) \u00b7 L4 MODEL \u00b7 L0/synthetic \u00b7 NO FIELD OBS \u00b7 p95 unmet 24.1% \u00b7 sha:69088a82",
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "humRelief",
+      "page_errors": [],
+      "passed": true,
+      "query": "?humRelief=1",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": "false",
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "synergy",
+      "page_errors": [],
+      "passed": true,
+      "query": "?synergy=1",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": {
+       "viewer": true
+      },
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "jevShadow",
+      "page_errors": [],
+      "passed": true,
+      "query": "?jevShadow=1&rippleBridge=1",
+      "webgl_context_lost": 0
+     }
+    ],
+    "gpu_warmup": {
+     "attempts": 2,
+     "ok": true,
+     "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)"
+    },
+    "ok": true
+   },
+   "gev-opt-s8-ph0-s8c-12161843_champ_1": {
+    "checks": [
+     {
+      "console_errors": [],
+      "detail": {
+       "viewer": true
+      },
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "boot",
+      "page_errors": [],
+      "passed": true,
+      "query": "",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": "HUM-15 RELIEF (ROAD + AIRLIFT) \u00b7 L4 MODEL \u00b7 L0/synthetic \u00b7 NO FIELD OBS \u00b7 p95 unmet 24.1% \u00b7 sha:69088a82",
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "humRelief",
+      "page_errors": [],
+      "passed": true,
+      "query": "?humRelief=1",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": "false",
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "synergy",
+      "page_errors": [],
+      "passed": true,
+      "query": "?synergy=1",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": {
+       "viewer": true
+      },
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "jevShadow",
+      "page_errors": [],
+      "passed": true,
+      "query": "?jevShadow=1&rippleBridge=1",
+      "webgl_context_lost": 0
+     }
+    ],
+    "gpu_warmup": {
+     "attempts": 2,
+     "ok": true,
+     "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)"
+    },
+    "ok": true
+   },
+   "gev-opt-s8-ph0-s8c-12161843_champ_2": {
+    "checks": [
+     {
+      "console_errors": [],
+      "detail": {
+       "viewer": true
+      },
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "boot",
+      "page_errors": [],
+      "passed": true,
+      "query": "",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": "HUM-15 RELIEF (ROAD + AIRLIFT) \u00b7 L4 MODEL \u00b7 L0/synthetic \u00b7 NO FIELD OBS \u00b7 p95 unmet 24.1% \u00b7 sha:69088a82",
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "humRelief",
+      "page_errors": [],
+      "passed": true,
+      "query": "?humRelief=1",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": "false",
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "synergy",
+      "page_errors": [],
+      "passed": true,
+      "query": "?synergy=1",
+      "webgl_context_lost": 0
+     },
+     {
+      "console_errors": [],
+      "detail": {
+       "viewer": true
+      },
+      "error": null,
+      "failed_local_requests": [],
+      "marker_seen": true,
+      "name": "jevShadow",
+      "page_errors": [],
+      "passed": true,
+      "query": "?jevShadow=1&rippleBridge=1",
+      "webgl_context_lost": 0
+     }
+    ],
+    "gpu_warmup": {
+     "attempts": 2,
+     "ok": true,
+     "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)"
+    },
+    "ok": true
+   }
+  },
+  "static": {
+   "base": {
+    "cesium_br": 1313413,
+    "cesium_files": [
+     "cesium/Cesium.js"
+    ],
+    "cesium_raw": 5726887,
+    "entry": "/assets/index-78RdForc.js",
+    "entry_br": 1377843,
+    "entry_js_raw_bytes": 5323951
+   },
+   "champ": {
+    "cesium_br": 888456,
+    "cesium_files": [
+     "assets/cesium-engine-DdYBMdVA.js"
+    ],
+    "cesium_raw": 4135297,
+    "entry": "/assets/index-BTy_jhWW.js",
+    "entry_br": 3773,
+    "entry_js_raw_bytes": 9141
+   },
+   "gen": {
+    "cesium_br": 1313413,
+    "cesium_files": [
+     "cesium/Cesium.js"
+    ],
+    "cesium_raw": 5726887,
+    "entry": "/assets/index-B0jwHmAC.js",
+    "entry_br": 1770062,
+    "entry_js_raw_bytes": 7031514
+   }
+  },
+  "table": "| Metric | Genesis | Champion | Change | 95% CI (pct of genesis) | p |\n|---|---:|---:|---:|---:|---:|\n| Entry JS raw (B) | 7,031,514 | 9,141 | -99.9% | static | static |\n| Cesium Brotli (B) | 1,313,413 | 888,456 | -32.4% | static | static |\n| 4G globe first canvas (ms) | 3,421.5 | 200.3 | -94.1% | [-94.7, -93.6]% | 0.0078 |\n| 4G Cesium first draw (ms) | 3,716.3 | 1,786.8 | -51.9% | [-52.8, -51.0]% | 0.0078 |\n| Mobile 4G TBT (ms) | 3,625.9 | 2,095.6 | -42.2% | [-43.9, -40.5]% | 0.0078 |\n| 8K first tile (ms) | 7,780.34 | 3,215.59 | -58.7% | [-62.0, -55.3]% | 0.0078 |\n| 8K full settle (ms) | 14,222.21 | 4,713.84 | -66.9% | [-68.7, -65.0]% | 0.0078 |\n| 8K orbit p95 (ms) | 347.93 | 56.29 | -83.8% | [-87.5, -80.1]% | 0.0078 |\n| 8K idle FPS | 0.00 | 0.00 | n/a (control 0) | n/a | 1.0000 |\n| 8K JS heap (MB) | 69.06 | 58.13 | -15.8% | [-24.0, -7.6]% | 0.0078 |\n| Parked 8K count (runs at 7680x4320 with settled leaves / total) | 16/16 | 16/16 | | | |",
+  "vms": [
+   {
+    "angle": "vulkan",
+    "driver": "580.196.07",
+    "gpu": "NVIDIA L4",
+    "machine_type": "g2-standard-8",
+    "node": "v24.14.1",
+    "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+    "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+    "vm": "gev-opt-s8-gev0-s8c-12161843",
+    "zone": "us-central1-a"
+   },
+   {
+    "angle": "vulkan",
+    "driver": "580.196.07",
+    "gpu": "NVIDIA L4",
+    "machine_type": "g2-standard-8",
+    "node": "v24.14.1",
+    "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+    "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+    "vm": "gev-opt-s8-gev1-s8c-12161843",
+    "zone": "us-central1-a"
+   },
+   {
+    "angle": "vulkan",
+    "driver": "580.196.07",
+    "gpu": "NVIDIA L4",
+    "machine_type": "g2-standard-8",
+    "node": "v24.14.1",
+    "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+    "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+    "vm": "gev-opt-s8-gev2-s8c-12161843",
+    "zone": "us-central1-b"
+   },
+   {
+    "angle": "vulkan",
+    "driver": "580.196.07",
+    "gpu": "NVIDIA L4",
+    "machine_type": "g2-standard-8",
+    "node": "v24.14.1",
+    "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+    "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+    "vm": "gev-opt-s8-gev3-s8c-12161843",
+    "zone": "us-central1-a"
+   },
+   {
+    "angle": "vulkan",
+    "driver": "580.196.07",
+    "gpu": "NVIDIA L4",
+    "machine_type": "g2-standard-8",
+    "node": "v24.14.1",
+    "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+    "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+    "vm": "gev-opt-s8-ph0-s8c-12161843",
+    "zone": "us-central1-a"
+   },
+   {
+    "angle": "vulkan",
+    "driver": "580.196.07",
+    "gpu": "NVIDIA L4",
+    "machine_type": "g2-standard-8",
+    "node": "v24.14.1",
+    "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+    "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+    "vm": "gev-opt-s8-ph1-s8c-12161843",
+    "zone": "us-central1-a"
+   },
+   {
+    "angle": "vulkan",
+    "driver": "580.196.07",
+    "gpu": "NVIDIA L4",
+    "machine_type": "g2-standard-8",
+    "node": "v24.14.1",
+    "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+    "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+    "vm": "gev-opt-s8-ph2-s8c-12161843",
+    "zone": "us-central1-a"
+   }
+  ]
+ },
+ "run_id": "s8c-12161843",
+ "vms": [
+  {
+   "angle": "vulkan",
+   "driver": "580.196.07",
+   "gpu": "NVIDIA L4",
+   "machine_type": "g2-standard-8",
+   "node": "v24.14.1",
+   "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+   "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+   "slice": "gev0",
+   "vm": "gev-opt-s8-gev0-s8c-12161843",
+   "zone": "us-central1-a"
+  },
+  {
+   "angle": "vulkan",
+   "driver": "580.196.07",
+   "gpu": "NVIDIA L4",
+   "machine_type": "g2-standard-8",
+   "node": "v24.14.1",
+   "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+   "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+   "slice": "gev1",
+   "vm": "gev-opt-s8-gev1-s8c-12161843",
+   "zone": "us-central1-a"
+  },
+  {
+   "angle": "vulkan",
+   "driver": "580.196.07",
+   "gpu": "NVIDIA L4",
+   "machine_type": "g2-standard-8",
+   "node": "v24.14.1",
+   "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+   "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+   "slice": "gev2",
+   "vm": "gev-opt-s8-gev2-s8c-12161843",
+   "zone": "us-central1-b"
+  },
+  {
+   "angle": "vulkan",
+   "driver": "580.196.07",
+   "gpu": "NVIDIA L4",
+   "machine_type": "g2-standard-8",
+   "node": "v24.14.1",
+   "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+   "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+   "slice": "gev3",
+   "vm": "gev-opt-s8-gev3-s8c-12161843",
+   "zone": "us-central1-a"
+  },
+  {
+   "angle": "vulkan",
+   "driver": "580.196.07",
+   "gpu": "NVIDIA L4",
+   "machine_type": "g2-standard-8",
+   "node": "v24.14.1",
+   "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+   "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+   "slice": "ph0",
+   "vm": "gev-opt-s8-ph0-s8c-12161843",
+   "zone": "us-central1-a"
+  },
+  {
+   "angle": "vulkan",
+   "driver": "580.196.07",
+   "gpu": "NVIDIA L4",
+   "machine_type": "g2-standard-8",
+   "node": "v24.14.1",
+   "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+   "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+   "slice": "ph1",
+   "vm": "gev-opt-s8-ph1-s8c-12161843",
+   "zone": "us-central1-a"
+  },
+  {
+   "angle": "vulkan",
+   "driver": "580.196.07",
+   "gpu": "NVIDIA L4",
+   "machine_type": "g2-standard-8",
+   "node": "v24.14.1",
+   "platform": "Linux-7.0.0-1021-gcp-x86_64-with-glibc2.39",
+   "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA L4 (0x000027B8)), NVIDIA)",
+   "slice": "ph2",
+   "vm": "gev-opt-s8-ph2-s8c-12161843",
+   "zone": "us-central1-a"
+  }
+ ]
+}

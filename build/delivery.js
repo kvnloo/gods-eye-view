@@ -19,7 +19,6 @@ const gzipAsync = promisify(gzip);
 /** The marker the page's startup script looks for (src/standalone/deferredStyles.js). */
 export const ASYNC_STYLE_ATTRIBUTE = 'data-gev-async-style';
 
-const CESIUM_SCRIPT = /^(?<base>.*)cesium\/Cesium\.js$/;
 const ASYNC_STYLE_HREF =
   /^(?:https:\/\/fonts\.googleapis\.com\/|.*\/cesium\/Widgets\/widgets\.css$)/;
 
@@ -56,60 +55,96 @@ function attributeOf(tag, name) {
 }
 
 /**
- * Rewrite a built index.html so Cesium and the style sheets stop blocking
- * the first paint, using no inline script (the page's CSP forbids it):
- * Cesium.js is `defer` and preloaded; Cesium's widgets.css and every Google
- * font sheet load as `media="print"` and src/main.js turns them to `all`;
- * the imagery host is connected early.
+ * Move Cesium's widgets.css and Google fonts off the first-paint path.
+ * The standalone bootstrap switches them to screen media when it starts;
+ * imagery hosts are connected alongside the critical resources.
  */
 export function asyncHeadHtml(html) {
-  let cesiumHref;
-  const rewritten = html
-    .replace(/<script\b[^>]*>\s*<\/script>/gi, (tag) => {
-      const src = attributeOf(tag, 'src');
-      if (
-        !src ||
-        !CESIUM_SCRIPT.test(src) ||
-        /\sdefer\b|\sasync\b|type\s*=\s*"module"/i.test(tag)
-      )
-        return tag;
-      cesiumHref = src;
-      return tag.replace(/^<script\b/i, '<script defer');
-    })
-    .replace(/<link\b[^>]*>/gi, (tag) => {
-      if (!/\srel\s*=\s*["']stylesheet["']/i.test(tag)) return tag;
-      const href = attributeOf(tag, 'href');
-      if (!href || !ASYNC_STYLE_HREF.test(href)) return tag;
-      if (/\smedia\s*=/i.test(tag)) return tag;
-      return tag.replace(
-        /\s*\/?>$/,
-        ` media="print" ${ASYNC_STYLE_ATTRIBUTE}>`,
-      );
-    });
-  if (!cesiumHref) return rewritten;
+  const rewritten = html.replace(/<link\b[^>]*>/gi, (tag) => {
+    if (!/\srel\s*=\s*["']stylesheet["']/i.test(tag)) return tag;
+    const href = attributeOf(tag, 'href');
+    if (!href || !ASYNC_STYLE_HREF.test(href)) return tag;
+    if (/\smedia\s*=/i.test(tag)) return tag;
+    return tag.replace(/\s*\/?>$/, ` media="print" ${ASYNC_STYLE_ATTRIBUTE}>`);
+  });
   const hints = [
-    `<link rel="preload" as="script" href="${cesiumHref}">`,
     '<link rel="preconnect" href="https://services.arcgisonline.com" crossorigin>',
     // Photorealistic 3D Tiles: the TLS handshake is paid before the root
     // tileset request, not after the Cesium bundle has parsed.
     '<link rel="preconnect" href="https://tile.googleapis.com" crossorigin>',
-  ].join('\n    ');
-  // First in the head: the preload scanner reaches it before anything else.
-  return rewritten.replace(/<head([^>]*)>/i, `<head$1>\n    ${hints}`);
+  ].filter((hint) => !rewritten.includes(hint));
+  if (!hints.length || rewritten === html) return rewritten;
+  return rewritten.replace(
+    /<head([^>]*)>/i,
+    `<head$1>\n    ${hints.join('\n    ')}`,
+  );
 }
 
 /** Vite plugin applying {@link asyncHeadHtml} to the standalone production build. */
 export function asyncHeadPlugin() {
   let applies = false;
+  let base;
   return {
     name: 'gev-async-head',
     configResolved(config) {
       applies = config.command === 'build' && config.base !== PANEL_BASE;
+      base = config.base;
     },
     transformIndexHtml: {
       order: 'post',
-      handler(html) {
-        return applies ? asyncHeadHtml(html) : html;
+      handler(html, { bundle }) {
+        if (!applies) return html;
+        const startupEntries = [
+          '/src/standalone/bootApplication.js',
+          '/src/standalone/scene.js',
+          '/src/render/cesium/application.js',
+          '/src/render/cesium/applicationViewer.js',
+        ];
+        const backgroundEntries = [
+          '/src/app/layerModules.js',
+          '/src/standalone/controls.js',
+          '/src/standalone/data.js',
+          '/src/standalone/tools.js',
+          '/src/ui/views/ContextView.vue',
+        ];
+        const preloads = new Set();
+        const preload = (chunk) => {
+          if (chunk?.type !== 'chunk' || preloads.has(chunk)) return;
+          preloads.add(chunk);
+          for (const dependency of chunk.imports) preload(bundle[dependency]);
+        };
+        for (const chunk of Object.values(bundle ?? {})) {
+          const source = chunk.facadeModuleId?.replaceAll('\\', '/');
+          if (source && startupEntries.some((entry) => source.endsWith(entry)))
+            preload(chunk);
+        }
+        const priority = [...preloads].sort(
+          (a, b) =>
+            Number(b.name === 'cesium-engine') -
+            Number(a.name === 'cesium-engine'),
+        );
+        const background = Object.values(bundle ?? {}).filter(
+          (chunk) =>
+            chunk.type === 'chunk' &&
+            !preloads.has(chunk) &&
+            backgroundEntries.some((entry) =>
+              chunk.facadeModuleId?.replaceAll('\\', '/').endsWith(entry),
+            ),
+        );
+        const tags = [...priority, ...background].map((entry) => ({
+          tag: 'link',
+          attrs: {
+            rel: 'modulepreload',
+            crossorigin: true,
+            href: base + entry.fileName,
+            ...(entry.name === 'cesium-engine'
+              ? { fetchpriority: 'high' }
+              : {}),
+            ...(preloads.has(entry) ? {} : { fetchpriority: 'low' }),
+          },
+          injectTo: 'head',
+        }));
+        return { html: asyncHeadHtml(html), tags };
       },
     },
   };
@@ -153,7 +188,10 @@ export async function precompressDirectory(
       const [br, gz] = await Promise.all([
         brotli(body, {
           params: {
-            [zlibConstants.BROTLI_PARAM_QUALITY]: quality,
+            [zlibConstants.BROTLI_PARAM_QUALITY]:
+              body.length > 16 * 1024 && /\.(js|css)$/.test(file)
+                ? 11
+                : quality,
             [zlibConstants.BROTLI_PARAM_MODE]: zlibConstants.BROTLI_MODE_TEXT,
             [zlibConstants.BROTLI_PARAM_SIZE_HINT]: body.length,
           },
@@ -219,11 +257,15 @@ const encodingExtension = { br: '.br', gzip: '.gz' };
 /**
  * Vite plugin: precompressed sidecars at build time; at preview time those
  * sidecars streamed straight out, with the caching of {@link cacheControlFor}.
- * @param {{ after?: { reset(): void, done: Promise<unknown> }, headers?: Record<string, string> }} [options]
+ * @param {{ after?: { reset(): void, done: Promise<unknown> }, headers?: Record<string, string>, indexVariant?: (url: URL) => string | undefined }} [options]
  *   `after` holds the build open until Cesium's files are copied in;
  *   `headers` are the security headers every response carries.
  */
-export function staticDeliveryPlugin({ after, headers = {} } = {}) {
+export function staticDeliveryPlugin({
+  after,
+  headers = {},
+  indexVariant,
+} = {}) {
   let config;
   let applies = false;
   return {
@@ -259,7 +301,7 @@ export function staticDeliveryPlugin({ after, headers = {} } = {}) {
         server.config.build.outDir,
       );
       server.middlewares.use((req, res, next) => {
-        void serveBuilt(outDir, headers, req, res).then(
+        void serveBuilt(outDir, headers, req, res, indexVariant).then(
           (handled) => {
             if (!handled) next();
           },
@@ -271,18 +313,26 @@ export function staticDeliveryPlugin({ after, headers = {} } = {}) {
 }
 
 /** Serve a built file's sidecar. Resolves false when the request is not ours. */
-async function serveBuilt(outDir, headers, req, res) {
+async function serveBuilt(outDir, headers, req, res, indexVariant) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-  let pathname;
+  let pathname, url;
   try {
-    pathname = decodeURIComponent(
-      new URL(req.url || '/', 'http://localhost').pathname,
-    );
+    url = new URL(req.url || '/', 'http://localhost');
+    pathname = decodeURIComponent(url.pathname);
   } catch {
     return false;
   }
   if (pathname.startsWith(PANEL_BASE) || pathname.includes('\0')) return false;
-  const requested = pathname === '/' ? '/index.html' : pathname;
+  let requested = pathname === '/' ? '/index.html' : pathname;
+  // Select optional documents during the existing index lookup. Keep the
+  // same revalidation policy and route uncompressed fallbacks to that file.
+  if (requested === '/index.html' && url.search && indexVariant) {
+    const variant = indexVariant(url);
+    if (variant) {
+      requested = variant;
+      req.url = variant + url.search;
+    }
+  }
   const file = path.join(outDir, requested);
   if (file !== outDir && !file.startsWith(outDir + path.sep)) return false;
   const original = await stat(file).catch(() => null);

@@ -28,3 +28,8 @@ export function browserMemoryClass() {
     deviceMemory: globalThis.navigator?.deviceMemory,
   };
 }
+
+/** Whether the requested drawing buffer has at least as many pixels as 4K. */
+export function isHighResolution(width, height, pixelRatio) {
+  return width * height * pixelRatio ** 2 >= 3840 * 2160;
+}

@@ -180,3 +180,14 @@ export function followCameraFor(fix, offset) {
     roll: 0,
   };
 }
+
+/** Whether startup can place this photoreal share before restoring controls. */
+export function canPlacePhotorealShare(state) {
+  return (
+    state?.mapStack === 'photoreal' &&
+    !state.layerStateInvalid &&
+    !state.layerState?.enabledLayerIds?.length &&
+    !state.spotlight &&
+    state.shareView?.kind !== 'thing'
+  );
+}

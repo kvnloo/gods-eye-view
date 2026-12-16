@@ -150,3 +150,40 @@ test('the invalid-layer notice shows after the fallback second when no transitio
   assert.deepEqual(notices, [MESSAGE]);
   owner.destroy();
 });
+
+test('a cold camera-only photoreal share starts streaming without a delayed flight', async (t) => {
+  installBrowserGlobals(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { owner } = createOwner(
+    { latitude: 10, longitude: 20, mapStack: 'photoreal' },
+    [],
+  );
+  t.after(() => owner.destroy());
+  const apply = t.mock.method(
+    owner.shareLinkManager,
+    'applyState',
+    async () => ({ camera: 'applied' }),
+  );
+  owner.start();
+  t.mock.timers.tick(0);
+  assert.equal(apply.mock.calls[0].arguments[1].cameraDurationS, 0);
+  assert.equal(
+    (await owner.initialRestorePromise).tracking.reason,
+    'no-shared-target',
+  );
+});
+
+test('a cold photoreal share with layers keeps the coordinated restore', async (t) => {
+  installBrowserGlobals(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { owner } = createOwner({ ...VALID, mapStack: 'photoreal' }, []);
+  t.after(() => owner.destroy());
+  const apply = t.mock.method(owner.shareLinkManager, 'applyState');
+  owner.start();
+  t.mock.timers.tick(0);
+  assert.equal(apply.mock.callCount(), 0);
+  t.mock.timers.tick(1500);
+  assert.equal(apply.mock.callCount(), 1);
+  assert.equal(apply.mock.calls[0].arguments[1].cameraDurationS, undefined);
+  await owner.initialRestorePromise;
+});

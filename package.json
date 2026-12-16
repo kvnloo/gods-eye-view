@@ -78,6 +78,7 @@
     "kdbush": "^4.0.2",
     "mapillary-js": "^4.1.2",
     "mgrs": "^2.1.0",
+    "onnxruntime-web": "1.22.0",
     "pbf": "^5.1.2",
     "pinia": "^2.3.1",
     "satellite.js": "^6.0.2",

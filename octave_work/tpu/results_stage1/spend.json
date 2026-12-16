@@ -1,0 +1,9 @@
+{
+ "run_id": "20261216T155442Z-511259",
+ "zone": "us-east1-d",
+ "accelerator": "v6e-4",
+ "tpu_billed_window_s": 558,
+ "price_per_hr": 2.41666,
+ "est_usd": 0.3746,
+ "price_basis": "Cloud Billing Catalog 6F81-5844-456A Spot rate (min 60s), estimated not billing-verified"
+}

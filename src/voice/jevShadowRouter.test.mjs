@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   JEV_LABELS,
+  JEV_MODEL_MANIFEST,
   createJevShadowRouter,
   createWordPiece,
   decideJev,
   jevInput,
   jevShadowConfig,
   startJevShadow,
+  verifyJevAsset,
 } from './jevShadowRouter.js';
 
 const loc = (q) => ({ href: `https://gev.test/${q}` });
@@ -36,6 +38,45 @@ test('shadow router is off unless ?jevShadow=1 and a model URL are both present'
     },
   };
   assert.equal(jevShadowConfig(loc('?jevShadow=1'), throwing), null);
+});
+
+test('certified revision is forwarded and rejects unexpected asset bytes', async () => {
+  const { revision, manifestSha256, files } = JEV_MODEL_MANIFEST;
+  assert.match(revision, /^[0-9a-f]{40}$/);
+  for (const sha of [manifestSha256, ...Object.values(files)]) {
+    assert.match(sha, /^[0-9a-f]{64}$/);
+  }
+  const url = '?jevShadow=1&jevModel=https://m';
+  assert.equal(jevShadowConfig(loc(`${url}&jevRevision=unknown`)), null);
+  const config = jevShadowConfig(loc(`${url}&jevRevision=${revision}`));
+  const worker = fakeWorker();
+  const session = fakeSession();
+  const errors = [];
+  const router = createJevShadowRouter(session, {
+    config,
+    createWorker: () => worker,
+    onError: (error) => errors.push(error.message),
+  });
+  assert.deepEqual(worker.sent, [
+    { type: 'init', modelUrl: 'https://m', revision },
+  ]);
+  const bytes = new TextEncoder().encode('abc').buffer;
+  await verifyJevAsset(
+    bytes,
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    'fixture.txt',
+  );
+  await assert.rejects(
+    verifyJevAsset(bytes, JEV_MODEL_MANIFEST.files['vocab.txt'], 'vocab.txt'),
+    /JEV asset digest mismatch: vocab.txt/,
+  );
+  worker.reply({
+    type: 'error',
+    message: 'JEV asset digest mismatch: vocab.txt',
+  });
+  assert.equal(session.size(), 0);
+  assert.deepEqual(errors, ['JEV asset digest mismatch: vocab.txt']);
+  router.dispose();
 });
 
 test('decideJev applies temperature and abstains on low-confidence direct', () => {

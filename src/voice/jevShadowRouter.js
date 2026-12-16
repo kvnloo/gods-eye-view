@@ -10,7 +10,8 @@
  * Opt-in: `?jevShadow=1` plus a model base URL from `?jevModel=` or
  * localStorage `gev.jevShadow.modelUrl`. The base URL must serve
  * `jev_router.int8.onnx`, `vocab.txt` and `calibration.json`. Weights are
- * never committed; they live in a private Hugging Face bucket.
+ * never committed; they live in a private Hugging Face repository.
+ * Set `?jevRevision=` to the certified revision to verify a mirror's files.
  */
 
 import { createRippleIntentBridge } from './rippleIntentBridge.js';
@@ -24,6 +25,21 @@ export const JEV_LABELS = Object.freeze([
   'ignore',
 ]);
 export const JEV_MAX_LEN = 32;
+export const JEV_MODEL_MANIFEST = Object.freeze({
+  repo: 'kvnloo/gev-models',
+  revision: '69e18572cc5589b8b60a383669c40f0b864a4f80',
+  directory: 'jev-router/v2-4cdb6b',
+  manifestSha256:
+    '6e0b63425abf8acaca16a76383a1eb5125094f50abc008d1185be8d87f585d87',
+  files: Object.freeze({
+    'jev_router.int8.onnx':
+      '1e19520895b854ad116da11ca35253360817ede677bfdb193a6a88bc5c04984f',
+    'vocab.txt':
+      '07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3',
+    'calibration.json':
+      'e2529dc15d5798dde18a6daa710b3a33ec5fdddc0f813fd650e63907e2c33fa5',
+  }),
+});
 const MODEL_URL_KEY = 'gev.jevShadow.modelUrl';
 const HISTORY = 50;
 
@@ -52,10 +68,29 @@ export function jevShadowConfig(
     // Storage can throw in sandboxed frames; the URL parameter still works.
   }
   if (!modelUrl) return null;
+  const revision = params.get('jevRevision');
+  if (revision !== null && revision !== JEV_MODEL_MANIFEST.revision)
+    return null;
   return {
     modelUrl: modelUrl.replace(/\/+$/, ''),
     rippleBridge: params.get('rippleBridge') === '1',
+    ...(revision ? { revision } : {}),
   };
+}
+
+/**
+ * Verify a model asset against the SHA-256 pinned by the certified revision.
+ * @param {ArrayBuffer} bytes
+ * @param {string} expectedSha256
+ * @param {string} name
+ */
+export async function verifyJevAsset(bytes, expectedSha256, name) {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const actual = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  if (actual !== expectedSha256)
+    throw new Error(`JEV asset digest mismatch: ${name}`);
 }
 
 /**
@@ -213,6 +248,16 @@ export function createJevShadowRouter(session, options = {}) {
       queue.splice(0).forEach((m) => worker.postMessage(m));
       return;
     }
+    if (data?.type === 'error') {
+      if (data.id !== undefined) pending.delete(data.id);
+      else {
+        pending.clear();
+        queue.length = 0;
+        unsubscribe?.();
+      }
+      options.onError?.(new Error(data.message));
+      return;
+    }
     if (data?.type !== 'result') return;
     const job = pending.get(data.id);
     if (!job) return;
@@ -233,8 +278,6 @@ export function createJevShadowRouter(session, options = {}) {
   worker.onerror = (e) => {
     options.onError?.(e);
   };
-  worker.postMessage({ type: 'init', modelUrl: config.modelUrl });
-
   const unsubscribe = session.subscribe((event) => {
     if (event?.type !== 'transcript' || event.role !== 'user' || !event.final)
       return;
@@ -245,6 +288,11 @@ export function createJevShadowRouter(session, options = {}) {
     send({ type: 'classify', id, input: jevInput(text) });
   });
 
+  worker.postMessage({
+    type: 'init',
+    modelUrl: config.modelUrl,
+    ...(config.revision ? { revision: config.revision } : {}),
+  });
   return {
     config,
     decisions: () => history.slice(),

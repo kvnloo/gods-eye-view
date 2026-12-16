@@ -4,7 +4,12 @@
  * a separate chunk, so pages that never enable `?jevShadow=1` pay nothing.
  */
 import * as ort from 'onnxruntime-web/wasm';
-import { createWordPiece, JEV_MAX_LEN } from './jevShadowRouter.js';
+import {
+  createWordPiece,
+  JEV_MAX_LEN,
+  JEV_MODEL_MANIFEST,
+  verifyJevAsset,
+} from './jevShadowRouter.js';
 
 // Must match the onnxruntime-web version pinned in package.json.
 const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -13,16 +18,29 @@ let session = null;
 let tokenizer = null;
 const backlog = [];
 
-async function init(modelUrl) {
+async function init(modelUrl, revision) {
+  if (revision && revision !== JEV_MODEL_MANIFEST.revision) {
+    throw new Error('Unknown JEV model revision');
+  }
+  async function load(name) {
+    const response = await fetch(`${modelUrl}/${name}`);
+    if (!response.ok) throw new Error(`Unable to fetch JEV asset: ${name}`);
+    const bytes = await response.arrayBuffer();
+    if (revision)
+      await verifyJevAsset(bytes, JEV_MODEL_MANIFEST.files[name], name);
+    return bytes;
+  }
   // The ~10 MB .wasm binary comes from the CDN build matching the pinned package version.
   ort.env.wasm.wasmPaths = ORT_BASE;
   ort.env.wasm.numThreads = 1;
-  const [model, vocab, calibration] = await Promise.all([
-    fetch(`${modelUrl}/jev_router.int8.onnx`).then((r) => r.arrayBuffer()),
-    fetch(`${modelUrl}/vocab.txt`).then((r) => r.text()),
-    fetch(`${modelUrl}/calibration.json`).then((r) => r.json()),
+  const [model, vocab, calibrationBytes] = await Promise.all([
+    load('jev_router.int8.onnx'),
+    load('vocab.txt'),
+    load('calibration.json'),
   ]);
-  tokenizer = createWordPiece(vocab);
+  const decoder = new TextDecoder();
+  const calibration = JSON.parse(decoder.decode(calibrationBytes));
+  tokenizer = createWordPiece(decoder.decode(vocab));
   session = await ort.InferenceSession.create(model, {
     executionProviders: ['wasm'],
   });
@@ -60,7 +78,7 @@ async function classify({ id, input }) {
 
 self.onmessage = ({ data }) => {
   if (data?.type === 'init') {
-    init(data.modelUrl).catch((error) =>
+    init(data.modelUrl, data.revision).catch((error) =>
       postMessage({ type: 'error', message: String(error?.message ?? error) }),
     );
   } else if (data?.type === 'classify') {

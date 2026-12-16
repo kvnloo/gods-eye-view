@@ -84,7 +84,7 @@ echo "$PROBE" | grep -q '"compositing":"enabled' || fail "gpu compositing not en
 upload
 
 cd "$WORK/repo"; RC=0
-for panel in $PANELS; do
+for panel in $([ "__PROFILE__" = 2 ] || echo "$PANELS"); do
   rm -f runs.jsonl
   if [ "$panel" = dense ]; then export DENSE_ROADS=1; else unset DENSE_ROADS; fi
   echo "=== panel $panel start $(date -u +%T)"
@@ -100,6 +100,13 @@ if [ "__PROFILE__" = 1 ]; then
   # Allocation attribution on the real L4 (unminified candidate, sampling heap profiler).
   (cd "$WORK/repo" && node octave_work/multilayer/build_dbg.mjs "$WORK/armBd" && DENSE_ROADS=1 timeout 1500 node octave_work/multilayer/profile_heap.mjs "$WORK/armBd" gpu > "$WORK/profile_l4.log" 2>&1) || true
   gcloud storage cp "$WORK/profile_l4.log" "$OUT_GCS/profile_l4.log" || true
+fi
+if [ "__PROFILE__" = 2 ]; then
+  # Used vs live heap on the real L4, with the V8 GC trace, for each arm (no profiler attached).
+  for arm in B A; do
+    (cd "$WORK/repo" && DENSE_ROADS=1 TRACE_GC=1 timeout 900 node octave_work/multilayer/heap_probe.mjs "$WORK/arm$arm" gpu > "$WORK/heap_$arm.log" 2>&1) || true
+    gcloud storage cp "$WORK/heap_$arm.log" "$OUT_GCS/heap_$arm.log" || true
+  done
 fi
 nvidia-smi -q > "$WORK/nvidia_smi.txt" 2>&1; gcloud storage cp "$WORK/nvidia_smi.txt" "$OUT_GCS/nvidia_smi.txt" || true
 finish "$RC"

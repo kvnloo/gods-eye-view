@@ -16,7 +16,7 @@ RUN_ID=""; CAND=""; CTRL="bab2cc08e"; PANELS="dense"; BLOCKS=8; PROFILE=0; ZONE_
 MACHINE_TYPE="g2-standard-8"; MAX_S=3600
 while [[ $# -gt 0 ]]; do case "$1" in
   --run-id) RUN_ID="$2"; shift 2;; --cand) CAND="$2"; shift 2;; --ctrl) CTRL="$2"; shift 2;;
-  --panels) PANELS="$2"; shift 2;; --blocks) BLOCKS="$2"; shift 2;; --profile) PROFILE=1; shift;; --zone) ZONE_PREF="$2"; shift 2;; --out-dir) OUT_DIR="$2"; shift 2;;
+  --panels) PANELS="$2"; shift 2;; --blocks) BLOCKS="$2"; shift 2;; --profile) PROFILE=1; shift;; --heap-probe) PROFILE=2; shift;; --zone) ZONE_PREF="$2"; shift 2;; --out-dir) OUT_DIR="$2"; shift 2;;
   --dry-run) DRY=1; shift;; *) echo "unknown $1" >&2; exit 2;; esac; done
 [[ "$RUN_ID" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || { echo "bad --run-id" >&2; exit 2; }
 [[ "$CAND" =~ ^[0-9a-f]{40}$ ]] || { echo "--cand must be a full 40-char sha" >&2; exit 2; }
@@ -24,6 +24,7 @@ VM_NAME="gev-opt-s6v2-${RUN_ID}"
 [[ "$VM_NAME" =~ ^gev-opt-s6v2-[a-z0-9][a-z0-9-]{0,48}$ ]] || { echo "name regex" >&2; exit 2; }
 OUT_GCS="${BUCKET}/receipts/${VM_NAME}"
 ZONES=(us-east1-b us-east1-c us-east1-d us-central1-a us-central1-b us-central1-c us-west1-a us-west1-b us-west1-c)
+[[ -n "${GEV_ZONES:-}" ]] && read -r -a ZONES <<< "$GEV_ZONES"
 [[ -n "$ZONE_PREF" ]] && ZONES=("$ZONE_PREF" "${ZONES[@]/$ZONE_PREF}")
 TMP="$(mktemp -d)"; STARTUP="$TMP/startup.sh"
 sed -e "s|__RUN_ID__|${VM_NAME}|" -e "s|__CAND_SHA__|${CAND}|" -e "s|__CTRL_SHA__|${CTRL}|" \

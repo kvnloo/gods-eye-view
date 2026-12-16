@@ -10,7 +10,12 @@
  * the draw) ran over `budgetMs × SLOW`: a slow GPU or a heavy scene drawing
  * every tick at over 100 ms a frame is load, so that interval is a frame
  * time (the slowest kind) and the run goes on. An idle draw is quick; only
- * the wall gap before it is long. Without `cpuMs`, a long gap is idle. Once a second (`windowMs`), with at least `MIN_SAMPLES` frames in the
+ * the wall gap before it is long. A GPU-bound frame can also report a tiny
+ * `cpuMs` (the draw is only submitted; the wait lands in the next tick), so
+ * a frame drawn while the camera is `moving` (it changed since the last
+ * drawn frame) within `LOAD_GAP_MAX_MS` of the one before is load too: a
+ * parked view's on-demand draws do not move the camera.
+ * Once a second (`windowMs`), with at least `MIN_SAMPLES` frames in the
  * window, the median frame time decides:
  *
  * - over `budgetMs × SLOW` (one missed vsync in five at 60 Hz): one step
@@ -19,6 +24,12 @@
  *   step back up. A step up that runs slow again doubles the wait before the
  *   next try at that ratio (up to `MAX_HOLD_MS`), so a scene at the edge
  *   does not flip between two ratios every few seconds.
+ *
+ * Frames far over budget (median over `budgetMs × HEAVY`) decide at once
+ * on `HEAVY_SAMPLES` frames, not a second's worth: at 300 ms a frame the
+ * 20-sample window is 6 s, longer than the whole motion. Fill cost scales
+ * with the pixel count, ratio², so the step lands on the ladder rung that
+ * the measured median predicts fits the budget, not one rung per window.
  *
  * A vsync-locked loop cannot run faster than the display, so "room" is
  * "on time", not "well under": the next step is tried and kept or backed
@@ -38,12 +49,17 @@ export const RATIO_STEPS = Object.freeze([3, 2, 1.5, 1]);
 export const FRAME_BUDGET_MS = 1000 / 60;
 /** Above this interval between drawn frames the loop was idle, ms. */
 export const GAP_MS = 100;
+/** A long gap with the camera moving is load, not idle, up to this long, ms. */
+export const LOAD_GAP_MAX_MS = 800;
 /** Frames a window needs before it decides anything. */
 export const MIN_SAMPLES = 20;
 /** Median over budget × SLOW steps down (vsync jitter stays under it). */
 export const SLOW = 1.2;
 /** Median at or under budget × ROOM counts as on time. */
 export const ROOM = 1.05;
+/** Median over budget × HEAVY decides on `HEAVY_SAMPLES`, not a window. */
+export const HEAVY = 4;
+export const HEAVY_SAMPLES = 3;
 export const UP_HOLD_MS = 3000;
 export const MAX_HOLD_MS = 60000;
 export const WARMUP_MS = 5000;
@@ -59,6 +75,17 @@ const median = (values) => {
   const mid = sorted.length >> 1;
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
+
+/**
+ * The ladder index that a median of `medianMs` at `ladder[from]` predicts
+ * fits `budgetMs`: the first rung whose ratio² scaled cost is under it, the
+ * last rung when none is. Always at least one step below `from`.
+ */
+export function rungFor(ladder, from, medianMs, budgetMs) {
+  const want = ladder[from] * Math.sqrt((budgetMs * ROOM) / medianMs);
+  for (let i = from + 1; i < ladder.length; i++) if (ladder[i] <= want) return i;
+  return ladder.length - 1;
+}
 
 /**
  * @param {{
@@ -116,21 +143,35 @@ export function createAdaptiveRatio({
     return true;
   }
 
+  function stepDown(t, m) {
+    // The ratio just tried waits longer before its next try.
+    const ratio = ladder[index];
+    holdFor.set(
+      ratio,
+      Math.min(MAX_HOLD_MS, (holdFor.get(ratio) ?? upHoldMs / 2) * 2),
+    );
+    const heavy = m > budgetMs * HEAVY;
+    setIndex(heavy ? rungFor(ladder, index, m, budgetMs) : index + 1, t, m);
+  }
+
   function decide(t) {
     if (samples.length < MIN_SAMPLES) return;
     const m = median(samples);
     lastMedian = m;
     samples = [];
     windowStart = t;
-    if (m > budgetMs * SLOW && index < ladder.length - 1) {
-      // The ratio just tried waits longer before its next try.
-      const ratio = ladder[index];
-      holdFor.set(
-        ratio,
-        Math.min(MAX_HOLD_MS, (holdFor.get(ratio) ?? upHoldMs / 2) * 2),
-      );
-      setIndex(index + 1, t, m);
-    } else if (m <= budgetMs * ROOM) tryUp(t, m);
+    if (m > budgetMs * SLOW && index < ladder.length - 1) stepDown(t, m);
+    else if (m <= budgetMs * ROOM) tryUp(t, m);
+  }
+
+  /** Frames this far over budget do not wait for a full window. */
+  function decideHeavy(t) {
+    if (samples.length < HEAVY_SAMPLES || index >= ladder.length - 1) return false;
+    const m = median(samples);
+    if (m <= budgetMs * HEAVY) return false;
+    lastMedian = m;
+    stepDown(t, m);
+    return true;
   }
 
   return {
@@ -143,7 +184,7 @@ export function createAdaptiveRatio({
      * that frame's own draw took, when known: a long gap before a frame
      * that drew slowly is load, not idleness.
      */
-    frame(t, cpuMs) {
+    frame(t, cpuMs, moving = false) {
       const d = display();
       if (d !== shownDisplay) {
         // Moved to another screen: start again at its ratio.
@@ -155,12 +196,13 @@ export function createAdaptiveRatio({
         return;
       }
       firstFrame ??= t;
+      const gap = last === null ? 0 : t - last;
+      const longGap = gap > GAP_MS;
       const activeSlow =
-        last !== null &&
-        t - last > GAP_MS &&
-        Number.isFinite(cpuMs) &&
-        cpuMs > budgetMs * SLOW;
-      if (last === null || (t - last > GAP_MS && !activeSlow)) {
+        longGap &&
+        ((Number.isFinite(cpuMs) && cpuMs > budgetMs * SLOW) ||
+          (moving && gap <= LOAD_GAP_MAX_MS));
+      if (last === null || (longGap && !activeSlow)) {
         // Idle: the view settled, so it is drawn at the display's ratio.
         if (last !== null) snapUp(t, lastMedian ?? 0);
         last = t;
@@ -168,13 +210,14 @@ export function createAdaptiveRatio({
         samples = [];
         return;
       }
-      samples.push(t - last);
+      samples.push(gap);
       last = t;
       if (t - firstFrame < warmupMs) {
         samples = [];
         windowStart = t;
         return;
       }
+      if (decideHeavy(t)) return;
       if (t - windowStart >= windowMs) decide(t);
     },
     /** Forget the run (the loop went idle or the setting changed). */

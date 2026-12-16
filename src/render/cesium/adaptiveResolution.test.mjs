@@ -4,6 +4,7 @@ import {
   FRAME_BUDGET_MS,
   createAdaptiveRatio,
   ratioLadder,
+  rungFor,
 } from './adaptiveResolution.js';
 
 function drive(display = 3, { warmupMs = 0 } = {}) {
@@ -132,9 +133,9 @@ test('a slow active draw over 100 ms steps down; a long gap before a quick draw 
   let t = 0;
   // 150 ms a frame, each draw itself slow: load, not idleness.
   for (let i = 0; i < 30; i++) ratio.frame((t += 150), 140);
-  assert.equal(ratio.ratio(), 2, 'a slow GPU drawing every tick steps down');
+  assert.equal(ratio.ratio(), 1, 'a slow GPU drawing every tick drops to the rung 150 ms predicts');
   for (let i = 0; i < 30; i++) ratio.frame((t += 150), 140);
-  assert.equal(ratio.ratio(), 1.5, 'and keeps stepping while it stays slow');
+  assert.equal(ratio.ratio(), 1, 'and stays at the floor while it stays slow');
   // Without the draw time, the same long intervals read as idle gaps.
   const blind = createAdaptiveRatio({
     display: () => display,
@@ -148,9 +149,51 @@ test('a slow active draw over 100 ms steps down; a long gap before a quick draw 
   ratio.frame(t, 4);
   assert.equal(ratio.ratio(), 3, 'a genuine idle gap is headroom: back up');
   // One quick draw after a short hold does not count while inside the hold.
-  for (let i = 0; i < 30; i++) ratio.frame((t += 150), 140);
-  assert.equal(ratio.ratio(), 2);
+  for (let i = 0; i < 10; i++) ratio.frame((t += 150), 140);
+  assert.equal(ratio.ratio(), 1);
   t += 500;
   ratio.frame(t, 4);
-  assert.equal(ratio.ratio(), 2, 'idle inside the hold changes nothing');
+  assert.equal(ratio.ratio(), 1, 'idle inside the hold changes nothing');
+});
+
+
+test('a saturated GPU with a quick draw time still steps down while the camera moves, straight to the rung the median predicts', () => {
+  const changes = [];
+  const ratio = createAdaptiveRatio({
+    display: () => 4,
+    onChange: (r) => changes.push(r),
+    warmupMs: 0,
+  });
+  let t = 0;
+  // 8K on an L4: ~317 ms a frame, the draw call itself returns in 3 ms.
+  ratio.frame((t += 4000), 3, false); // settled, then the drag starts
+  for (let i = 0; i < 6; i++) ratio.frame((t += 317), 3, true);
+  // 4 × sqrt(17.5 / 317) = 0.94: the bottom rung, not 4 → 3 → 2 → 1.5 → 1.
+  assert.deepEqual(changes, [1]);
+  assert.equal(ratio.ratio(), 1);
+});
+
+test('without camera motion the same long gaps stay idle (on-demand draws are not load)', () => {
+  const ratio = createAdaptiveRatio({ display: () => 4, warmupMs: 0 });
+  let t = 0;
+  for (let i = 0; i < 60; i++) ratio.frame((t += 317), 3, false);
+  assert.equal(ratio.ratio(), 4);
+});
+
+test('a parked view snaps back to native sharpness after a heavy ramp-down', () => {
+  const ratio = createAdaptiveRatio({ display: () => 4, warmupMs: 0 });
+  let t = 4000;
+  ratio.frame(t, 3, false);
+  for (let i = 0; i < 6; i++) ratio.frame((t += 317), 3, true);
+  assert.equal(ratio.ratio(), 1);
+  ratio.frame((t += 4000), 3, false);
+  assert.equal(ratio.ratio(), 4, 'parked: native');
+});
+
+test('rungFor lands on the rung whose ratio² cost fits, never above the current', () => {
+  const ladder = ratioLadder(4);
+  assert.equal(rungFor(ladder, 0, 317, FRAME_BUDGET_MS), ladder.length - 1);
+  // 2x the budget at 4: want 4 × sqrt(1.05/2) = 2.9 → 2.
+  assert.equal(ladder[rungFor(ladder, 0, FRAME_BUDGET_MS * 2, FRAME_BUDGET_MS)], 2);
+  assert.ok(rungFor(ladder, 1, FRAME_BUDGET_MS * 5, FRAME_BUDGET_MS) > 1);
 });

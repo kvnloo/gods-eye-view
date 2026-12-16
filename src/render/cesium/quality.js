@@ -109,6 +109,10 @@ const MSAA_OPTIONS = Object.freeze([0, 2, 4, 8]);
 /** Screen-space error at detail 0, as a multiple of the error at detail 1. */
 const COARSEST = 8;
 const MAX_PIXEL_RATIO = 4;
+/** The camera moved between frames by more than this, metres. */
+const CAMERA_EPS_M = 0.01;
+/** Shared, never mutated: the empty reasons and holds of an idle frame. */
+const NONE = Object.freeze([]);
 const MAX_FPS = 240;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -200,6 +204,8 @@ export function createCesiumQuality(
   const builtShadows = () =>
     shadowsAtBuild ?? Boolean(scene.shadowMap?.enabled);
 
+  /** The camera's world position at the last drawn frame (scratch). */
+  const camPos = new Float64Array(3);
   let pixelRatio = 0;
   /** Whether the adaptive ladder sets the ratio: a setting of 0, or the
    *  display's own ratio asked for by number (Ultra on any display, High on
@@ -428,7 +434,7 @@ export function createCesiumQuality(
     scene.preRender.addEventListener(() => {
       if (signalListeners.size === 0) return;
       gpuTimer?.begin();
-      const pending = frame.diagnostics?.().pendingReasons ?? [];
+      const pending = frame.diagnostics?.().pendingReasons ?? NONE;
       requested = pending.length > 0;
       mode = scene.requestRenderMode ? 'demand' : 'continuous';
     }),
@@ -438,10 +444,26 @@ export function createCesiumQuality(
             if (!followsAdaptive) return;
             const now = performance.now();
             const started = tickStarted ? tickStarted() : drawStart;
+            // The camera moving between drawn frames marks a slow gap as
+            // load: a saturated GPU reports a quick draw (the wait lands in
+            // the next tick), so the draw time alone reads it as idle.
+            // Reads into module scratch: nothing allocated per frame.
+            const p = scene.camera?.positionWC;
+            const moving =
+              p !== undefined &&
+              (Math.abs(p.x - camPos[0]) > CAMERA_EPS_M ||
+                Math.abs(p.y - camPos[1]) > CAMERA_EPS_M ||
+                Math.abs(p.z - camPos[2]) > CAMERA_EPS_M);
+            if (p !== undefined) {
+              camPos[0] = p.x;
+              camPos[1] = p.y;
+              camPos[2] = p.z;
+            }
             // The draw's own time tells a slow frame from an idle gap.
             adaptiveRatio.frame(
               tickStarted ? started : now,
               started === null ? undefined : now - started,
+              moving,
             );
           }),
         ]
@@ -458,7 +480,7 @@ export function createCesiumQuality(
         height: scene.drawingBufferHeight ?? scene.canvas?.height ?? 0,
         mode,
         requested,
-        holds: frame.diagnostics?.().holds ?? [],
+        holds: frame.diagnostics?.().holds ?? NONE,
       });
     }),
   ];
@@ -527,3 +549,4 @@ export function createCesiumQuality(
     },
   };
 }
+

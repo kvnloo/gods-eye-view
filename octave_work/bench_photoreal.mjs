@@ -520,6 +520,13 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
         requestAnimationFrame(tick);
       }),
   );
+  // Diagnostic-only: GEV_BENCH_PROFILE=<dir> captures a CDP CPU profile of the orbit window.
+  const profileDir = process.env.GEV_BENCH_PROFILE || '';
+  if (profileDir) {
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+    await cdp.send('Profiler.start');
+  }
   await page.mouse.move(vp.width / 2, vp.height / 2);
   await page.mouse.down();
   let motionCanvas = null;
@@ -530,6 +537,11 @@ async function runOnce(browser, baseUrl, { tag = 'run', quick = false } = {}) {
   }
   await page.mouse.up();
   const deltas = await framesP;
+  if (profileDir) {
+    const { profile } = await cdp.send('Profiler.stop');
+    fs.mkdirSync(profileDir, { recursive: true });
+    fs.writeFileSync(path.join(profileDir, `${args.label}_${args.scenario}.cpuprofile`), JSON.stringify(profile));
+  }
   const motionTiles = tiles.slice(motionStartIdx);
   const motionPeak = peak;
   // After motion: idle long enough for the adaptive ratio to snap back.

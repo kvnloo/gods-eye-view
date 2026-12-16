@@ -367,3 +367,23 @@ test('pointer turn helpers reveal gesture targets, describe implicit ones by kin
   assert.equal(pointerAnnouncement(snapshot, snapshot), null);
   assert.equal(pointerAnnouncement(null, null), null);
 });
+
+test('dwell: no pick while a button is held (a drag), one when the button is let go and the pointer rests', () => {
+  const h = harness();
+  h.listeners.get('pointerdown')({ clientX: 300, clientY: 150, buttons: 1 });
+  h.listeners.get('pointermove')({ clientX: 340, clientY: 160, buttons: 1 });
+  h.advance(POINTER_DWELL_MS * 4);
+  assert.equal(h.picks.length, 0, 'a drag moves the view: nothing to pick');
+  h.listeners.get('pointerup')({ clientX: 340, clientY: 160, buttons: 0 });
+  h.advance(POINTER_DWELL_MS);
+  assert.equal(h.picks.length, 1, 'the pointer rests after the drag: a dwell');
+});
+
+test('dwell: a pointer that leaves while pressed is not stuck pressed', () => {
+  const h = harness();
+  h.listeners.get('pointerdown')({ clientX: 300, clientY: 150, buttons: 1 });
+  h.listeners.get('pointerleave')({});
+  h.move(400, 200);
+  h.advance(POINTER_DWELL_MS);
+  assert.equal(h.picks.length, 1);
+});

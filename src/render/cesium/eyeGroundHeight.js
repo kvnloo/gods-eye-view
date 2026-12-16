@@ -15,6 +15,12 @@
  * frame the camera moves, as Cesium does. Where a read finds no ground (a
  * camera following an aircraft up close has no tile loaded under itself) that
  * answer is kept for `REUSE_MS` too: the eye is not underground there.
+ *
+ * Far above the ground (`FAR_CLEARANCE_M`: over any tower, with the camera
+ * moved by hand as much as by a controller) the read is kept longer and
+ * through a longer move: a hand on the mouse cannot bring the eye down to
+ * the roofs inside `FAR_MS`, and every read there is a GPU round trip the
+ * page waits for (~40% of an orbit's frames on a throttled CPU).
  */
 import * as Cesium from 'cesium';
 import {
@@ -26,6 +32,12 @@ import {
 const REUSE_SHARE = 0.1;
 /** The longest one read is kept, ms: tiles refine and maps are switched. */
 const REUSE_MS = 500;
+/** Eye height over the last read ground from which the far rules hold, m. */
+const FAR_CLEARANCE_M = 1500;
+/** The share of its height the far eye may move on one read. */
+const FAR_SHARE = 0.5;
+/** The longest one read is kept by the far eye, ms. */
+const FAR_MS = 2000;
 
 /**
  * Keep the ground height under the camera for as long as the module says.
@@ -39,15 +51,18 @@ export function reuseEyeGroundHeight(scene, now = () => performance.now()) {
   let readAt = NaN;
 
   function usable() {
-    if (!(now() - readAt < REUSE_MS)) return false;
+    const age = now() - readAt;
+    if (!(age < FAR_MS)) return false;
     const ground = groundHeightUnderCamera(scene);
-    if (ground === undefined) return true;
+    if (ground === undefined) return age < REUSE_MS;
     const { positionCartographic, positionWC } = scene.camera;
     const clearance = positionCartographic.height - ground;
+    if (!(clearance > 0)) return false;
+    const far = clearance >= FAR_CLEARANCE_M;
+    if (!far && !(age < REUSE_MS)) return false;
     return (
-      clearance > 0 &&
       Cesium.Cartesian3.distance(readFrom, positionWC) <=
-        clearance * REUSE_SHARE
+      clearance * (far ? FAR_SHARE : REUSE_SHARE)
     );
   }
 

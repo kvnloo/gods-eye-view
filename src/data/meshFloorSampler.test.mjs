@@ -602,3 +602,45 @@ test('sampler: refusals spread over frames reach the caller as each probe is tak
   assert.deepEqual(out.missed, [unloaded, refused, cold, later]);
   assert.deepEqual(out.refused, [refused, later], 'a cold DEM or unloaded tiles are no refusal');
 });
+
+test('sampler: while the camera moves the walk waits, one sample every 1.5 s, and runs on at rest', () => {
+  reset();
+  const cell = nextSite();
+  let t = 0;
+  const frames = [];
+  const { sampleMeshFloorCells: sample } = createMeshFloorSampler({
+    groundFloor,
+    requestFrame: (fn) => frames.push(fn),
+    now: () => t,
+  });
+  const runFrame = () => frames.splice(0).forEach((fn) => fn());
+  const camera = { lat: cell.lat, lon: cell.lon, height: 900, position: { x: 1, y: 2, z: 3 }, heading: 0, pitch: -0.5 };
+  const scene = movableViewer(camera);
+  sample(scene, apartPoints(cell, 20), { viewerLat: cell.lat, viewerLon: cell.lon });
+  assert.equal(scene.asked.length, 1, 'the first is taken at once');
+  // The camera moves a metre every frame, frames 16 ms apart.
+  for (let i = 0; i < 50; i++) {
+    t += 16;
+    camera.position.x += 1;
+    runFrame();
+  }
+  assert.ok(scene.asked.length <= 2, `in motion, at most one more in 800 ms, took ${scene.asked.length}`);
+  const inMotion = scene.asked.length;
+  for (let i = 0; i < 100; i++) {
+    t += 16;
+    camera.position.x += 1;
+    runFrame();
+  }
+  assert.ok(
+    scene.asked.length - inMotion >= 1 && scene.asked.length - inMotion <= 2,
+    'a camera that never rests still gets one sample per 1.5 s',
+  );
+  const moving = scene.asked.length;
+  t += 16;
+  runFrame(); // the camera is at rest from the last frame
+  t += 16;
+  runFrame();
+  t += 16;
+  runFrame();
+  assert.ok(scene.asked.length >= moving + 2, 'at rest, one sample a frame again');
+});

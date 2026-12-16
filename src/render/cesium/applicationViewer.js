@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium';
 import { applyModelAtmosphereWorkaround } from '../../app/atmosphereCompat.js';
 import { frameRateCap } from '../../renderGovernor.js';
+import { reuseEyeGroundHeight } from './eyeGroundHeight.js';
 import { preloadImageryAhead } from './imageryLookAhead.js';
 import { capGeometryWorkers } from './internals.js';
 import { browserMemoryClass, isConstrainedMemoryClass } from './memoryClass.js';
@@ -219,6 +220,9 @@ export function createApplicationViewer({
     guardDegenerateRotation(viewer.camera);
     // A height probe leaves its 1×1 viewport for the next frame's uniforms.
     resetViewportBeforeRender(viewer.scene);
+    // Far above the ground Cesium need not read it (a GPU round trip) on
+    // every frame the camera moves, by hand or by a controller.
+    reuseEyeGroundHeight(viewer.scene);
     // A narrow view carried along an orbit outruns the imagery under it.
     preloadImageryAhead(viewer);
     // Before any tile builds a draw command: Cesium's per-vertex model

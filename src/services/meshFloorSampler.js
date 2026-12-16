@@ -8,6 +8,7 @@ export function createMeshFloorSampler({
   signal,
   eventTarget = null,
   requestFrame = globalThis.requestAnimationFrame?.bind(globalThis) ?? null,
+  now = () => globalThis.performance?.now?.() ?? Date.now(),
 }) {
   const {
     coarseFloorCoord,
@@ -46,6 +47,37 @@ export function createMeshFloorSampler({
    *  milliseconds, once a poll (once a minute of a clock played at a minute a
    *  second). The call takes the first at once and the rest one a frame. */
   const SAMPLES_PER_FRAME = 1;
+  /** @constant {number} While the camera moves, a frame's sample waits for it
+   *  to rest, but is taken once this long has passed since the last one: the
+   *  read is a render and a GPU round trip, which an orbit dragged by hand
+   *  paid in every frame, and a camera that never rests (a follow) would
+   *  starve the walk. */
+  const MOVING_SAMPLE_GAP_MS = 1500;
+  /** Scratch: the camera's pose as of the last frame that asked, and when a
+   *  sample was last taken. */
+  const _lastPose = { x: NaN, y: NaN, z: NaN, heading: NaN, pitch: NaN };
+  let _lastSampleAt = -Infinity;
+
+  /** True when the camera is where it was at the last frame that asked. */
+  function _cameraRested(pose) {
+    const p = pose?.position;
+    const rested =
+      !!p &&
+      Math.abs(p.x - _lastPose.x) < 0.05 &&
+      Math.abs(p.y - _lastPose.y) < 0.05 &&
+      Math.abs(p.z - _lastPose.z) < 0.05 &&
+      Math.abs((pose.heading ?? 0) - _lastPose.heading) < 1e-5 &&
+      Math.abs((pose.pitch ?? 0) - _lastPose.pitch) < 1e-5;
+    if (p) {
+      _lastPose.x = p.x;
+      _lastPose.y = p.y;
+      _lastPose.z = p.z;
+      _lastPose.heading = pose.heading ?? 0;
+      _lastPose.pitch = pose.pitch ?? 0;
+    }
+    return rested || !p;
+  }
+
   /** @constant {number} Only cells within this range of the viewer subpoint are
    *  sampled. Beyond the streamed fine-LOD area a probe returns coarse-tile heights. */
   const MAX_SAMPLE_DIST_KM = 15;
@@ -230,11 +262,21 @@ export function createMeshFloorSampler({
     const first = _pending.entries().next();
     if (first.done) return;
     const [key, batch] = first.value;
-    _pending.delete(key);
     // Tiles streaming or the camera up high: dropped, as a call then takes
     // nothing; the caller's next poll brings its points again.
     const probe = _probeHeights(batch.viewer);
+    // A camera in motion: the batch stays where it is for a later frame.
+    if (
+      probe &&
+      !_cameraRested(probe.pose) &&
+      now() - _lastSampleAt < MOVING_SAMPLE_GAP_MS
+    ) {
+      _requestFrame();
+      return;
+    }
+    _pending.delete(key);
     if (probe) {
+      _lastSampleAt = now();
       // Near the camera where it is now, not where it was at the call: the
       // fine tiles are streamed around it.
       if (Number.isFinite(probe.pose.lat) && Number.isFinite(probe.pose.lon)) {

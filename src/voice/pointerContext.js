@@ -265,6 +265,9 @@ export function createPointerTracker({
   let held = null;
   let active = null;
   let destroyed = false;
+  // A button is down: the pointer drags the view, whose picks are stale by
+  // the next frame and, each, a GPU read the page waits for.
+  let pressed = false;
   const listeners = new AbortController();
 
   function size() {
@@ -300,17 +303,26 @@ export function createPointerTracker({
     cancelDwell();
     dwellTimer = setTimer(() => {
       dwellTimer = null;
-      if (destroyed || !inside || !anchor) return;
+      if (destroyed || !inside || !anchor || pressed) return;
       dwell = { x, y, at: now(), camera: cameraKey(), pick: safePick(x, y) };
     }, POINTER_DWELL_MS);
   }
 
   function onMove(event) {
+    pressed = (event.buttons ?? 0) !== 0;
     const rect = element.getBoundingClientRect?.() || { left: 0, top: 0 };
     moveTo(event.clientX - rect.left, event.clientY - rect.top);
   }
 
+  /** The button is up: the pointer rests where it is, a dwell from here. */
+  function onRelease(event) {
+    pressed = false;
+    anchor = null;
+    onMove({ ...event, buttons: 0 });
+  }
+
   function onLeave() {
+    pressed = false;
     inside = false;
     anchor = null;
     dwell = null;
@@ -321,6 +333,8 @@ export function createPointerTracker({
     const options = { passive: true, signal: listeners.signal };
     element.addEventListener('pointermove', onMove, options);
     element.addEventListener('pointerdown', onMove, options);
+    element.addEventListener('pointerup', onRelease, options);
+    element.addEventListener('pointercancel', onRelease, options);
     element.addEventListener('pointerleave', onLeave, options);
   }
 

@@ -128,3 +128,35 @@ test('a scene destroyed before the flag is given back is destroyed cleanly', () 
   Cesium.destroyObject(scene);
   assert.equal(scene.isDestroyed(), true);
 });
+
+test('far above the ground a read serves through half the height moved, for two seconds', () => {
+  const scene = fakeScene({ height: 3000, ground: 0 });
+  let t = 0;
+  reuseEyeGroundHeight(scene, () => t);
+  scene.frame(1);
+  for (let i = 0; i < 100; i++) {
+    t += 15;
+    scene.frame(14); // 1.4 km in 1.5 s: under half the height
+  }
+  assert.equal(scene.reads, 1);
+  t = 1999;
+  scene.frame(1);
+  assert.equal(scene.reads, 1, 'under two seconds old');
+  t = 2000;
+  scene.frame(1);
+  assert.equal(scene.reads, 2, 'two seconds old');
+  scene.frame(1600); // more than half the height in one frame
+  assert.equal(scene.reads, 3, 'moved far: read again');
+});
+
+test('below the far clearance the half-second, tenth-of-height rules hold', () => {
+  const scene = fakeScene({ height: 1400, ground: 0 });
+  let t = 0;
+  reuseEyeGroundHeight(scene, () => t);
+  scene.frame(1);
+  t = 600;
+  scene.frame(1);
+  assert.equal(scene.reads, 2, 'older than half a second');
+  scene.frame(200);
+  assert.equal(scene.reads, 3, 'moved over a tenth of 1.4 km');
+});

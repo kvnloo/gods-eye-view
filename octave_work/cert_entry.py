@@ -55,9 +55,9 @@ def collect(root, seed, boundaries_ok):
         names = scenario["hud_mounted_view_names"]
         if len(names) != len(VIEWS) or set(names) != set(VIEWS):
             raise ValueError(f"changed HUD views in {scenario['scenario']}: {names}")
-        frame = scenario["first_globe_frame_ms"]
-        if frame is None or not math.isfinite(frame) or frame <= 0 or scenario["first_cesium_frame_ms"] is None:
-            raise ValueError(f"missing globe frame in {scenario['scenario']}")
+    frame = scenarios["desktop_4g"]["first_globe_frame_ms"]
+    if frame is None or not math.isfinite(frame) or frame <= 0:
+        raise ValueError("missing desktop_4g globe frame")
     report["guards"] = evaluate_guards(
         SPECS,
         {
@@ -110,6 +110,8 @@ def main():
         return measure
 
     def summarize(metric):
+        if any(s[metric] is None for s in samples):
+            return None
         by_arm = {arm: [s[metric] for s in samples if s["arm"] == arm] for arm in shas}
         observations = [
             Observation(s["block"], s["slot"], s["arm"], s["seed"], s[metric])

@@ -397,6 +397,8 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
         fcpMs: null,
         longTasks: [],
         firstCanvasMs: null,
+        firstGlobeFrameMs: null,
+        firstCesiumFrameMs: null,
         coverHiddenMs: null,
         gpuDrawFrames: 0,
         _lastDrawTs: -1,
@@ -423,28 +425,100 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
       } catch {
         // ignore
       }
-      // Track real WebGL draw frames by wrapping clear/drawArrays/drawElements
-      const bumpGpu = () => {
+      // The DOM canvas can exist while the default framebuffer is still
+      // black. Sample the actual preserved drawing buffer after a draw.
+      const isGlobeCanvas = (gl) => gl.canvas.closest?.('#cesiumContainer');
+      const pixel = new Uint8Array(4);
+      const trackedCanvases = new WeakSet();
+      const measureGlobeFrame = (gl) => {
+        trackedCanvases.delete(gl.canvas);
+        if (
+          gl.isContextLost() ||
+          !gl.drawingBufferWidth ||
+          !gl.drawingBufferHeight
+        )
+          return;
+        if (gl.getParameter(gl.FRAMEBUFFER_BINDING) !== null) return;
+        let lit = 0;
+        let darkest = 255;
+        let brightest = 0;
+        for (const [u, v] of [
+          [0.4, 0.4],
+          [0.6, 0.4],
+          [0.4, 0.6],
+          [0.6, 0.6],
+          [0.5, 0.5],
+        ]) {
+          gl.readPixels(
+            Math.floor(u * gl.drawingBufferWidth),
+            Math.floor(v * gl.drawingBufferHeight),
+            1,
+            1,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            pixel,
+          );
+          const light = Math.max(pixel[0], pixel[1], pixel[2]);
+          if (pixel[3] && light > 24) lit += 1;
+          darkest = Math.min(darkest, light);
+          brightest = Math.max(brightest, light);
+        }
+        if (lit >= 3 && brightest - darkest >= 12) {
+          const now = performance.now();
+          window.__gevBench.firstGlobeFrameMs ??= now;
+          if (gl.canvas.closest('.cesium-widget')) {
+            window.__gevBench.firstCesiumFrameMs ??= now;
+          }
+        }
+      };
+      const watchGlobeDraw = (gl) => {
+        if (trackedCanvases.has(gl.canvas) || !isGlobeCanvas(gl)) return;
+        const b = window.__gevBench;
+        const needsSample =
+          b.firstGlobeFrameMs === null ||
+          (b.firstCesiumFrameMs === null &&
+            gl.canvas.closest('.cesium-widget'));
+        if (needsSample) {
+          trackedCanvases.add(gl.canvas);
+          requestAnimationFrame(() => measureGlobeFrame(gl));
+        }
+      };
+      const bumpGpu = (gl) => {
+        watchGlobeDraw(gl);
         const now = performance.now();
         if (now - window.__gevBench._lastDrawTs > 4) {
           window.__gevBench.gpuDrawFrames += 1;
           window.__gevBench._lastDrawTs = now;
         }
       };
-      for (const Ctor of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+      const gl2 = window.WebGL2RenderingContext?.prototype;
+      const blitFramebuffer = gl2?.blitFramebuffer;
+      if (blitFramebuffer) {
+        gl2.blitFramebuffer = function (...args) {
+          const result = blitFramebuffer.apply(this, args);
+          if (args[8] & this.COLOR_BUFFER_BIT) watchGlobeDraw(this);
+          return result;
+        };
+      }
+      for (const Ctor of [
+        window.WebGLRenderingContext,
+        window.WebGL2RenderingContext,
+      ]) {
         if (!Ctor || !Ctor.prototype) continue;
         const origDrawElements = Ctor.prototype.drawElements;
         if (origDrawElements) {
           Ctor.prototype.drawElements = function (...args) {
-            bumpGpu();
-            return origDrawElements.apply(this, args);
+            const result = origDrawElements.apply(this, args);
+            bumpGpu(this);
+            return result;
           };
         }
         const origDrawArrays = Ctor.prototype.drawArrays;
         if (origDrawArrays) {
           Ctor.prototype.drawArrays = function (...args) {
-            bumpGpu();
-            return origDrawArrays.apply(this, args);
+            const result = origDrawArrays.apply(this, args);
+            bumpGpu(this);
+            return result;
           };
         }
       }
@@ -528,6 +602,17 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
         failedLocalRequests.push({ url: rec.url, status: rec.status });
       }
     });
+    cdp.on('Network.loadingFailed', (ev) => {
+      const rec = requests.get(ev.requestId);
+      if (
+        rec &&
+        rec.url.startsWith(baseUrl) &&
+        !rec.url.includes('/api/') &&
+        !ev.canceled
+      ) {
+        failedLocalRequests.push({ url: rec.url, error: ev.errorText });
+      }
+    });
     cdp.on('Network.loadingFinished', (ev) => {
       const rec = requests.get(ev.requestId);
       if (rec) {
@@ -584,7 +669,10 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
       const tbt = longTasks.reduce((sum, t) => sum + Math.max(0, t.duration - 50), 0);
       const maxLongTask = longTasks.reduce((m, t) => Math.max(m, t.duration), 0);
       const views = [...document.querySelectorAll('[data-gev-view]')];
-      const mountedViews = views.filter((v) => v.children.length > 0).length;
+      const mountedViewNames = views
+        .filter((v) => v.children.length > 0)
+        .map((v) => v.dataset.gevView);
+      const mountedViews = mountedViewNames.length;
       const canvas = document.querySelector('canvas');
       const hasInteractiveHud = Boolean(
         document.querySelector('input, button, [role="button"], .command-dock, .omnibar'),
@@ -596,6 +684,8 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
         loadEventMs: nav ? nav.loadEventEnd : 0,
         fcpMs: b.fcpMs ?? (nav ? nav.domContentLoadedEventEnd : 0),
         firstCanvasMs: b.firstCanvasMs ?? 0,
+        firstGlobeFrameMs: b.firstGlobeFrameMs ?? null,
+        firstCesiumFrameMs: b.firstCesiumFrameMs ?? null,
         coverHiddenMs: b.coverHiddenMs ?? 0,
         gpuDrawFramesAtBoot: b.gpuDrawFrames ?? 0,
         tbtMs: tbt,
@@ -605,6 +695,7 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
         domNodeCount: document.getElementsByTagName('*').length,
         totalViews: views.length,
         mountedViews,
+        mountedViewNames,
         canvasWidth: canvas ? canvas.width : 0,
         canvasHeight: canvas ? canvas.height : 0,
         hasInteractiveHud: hasInteractiveHud ? 1 : 0,
@@ -724,6 +815,8 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
       dom_content_loaded_ms: Number(pageStats.domContentLoadedMs.toFixed(1)),
       load_event_ms: Number(pageStats.loadEventMs.toFixed(1)),
       first_canvas_ms: Number(effectiveGlobeMs.toFixed(1)),
+      first_globe_frame_ms: pageStats.firstGlobeFrameMs,
+      first_cesium_frame_ms: pageStats.firstCesiumFrameMs,
       cover_hidden_ms: Number(effectiveCoverMs.toFixed(1)),
       tbt_ms: Number(pageStats.tbtMs.toFixed(1)),
       long_task_count: pageStats.longTaskCount,
@@ -754,6 +847,7 @@ async function runSingleScenario(browser, baseUrl, scenarioName, opts, tilePngBa
       canvas_std_lum: visual.stdLum,
       canvas_color_buckets: visual.colorBuckets,
       hud_mounted_views: pageStats.mountedViews,
+      hud_mounted_view_names: pageStats.mountedViewNames,
       hud_interactive_ok: pageStats.hasInteractiveHud,
       cover_dismissed: coverDismissed,
       // Diagnostics

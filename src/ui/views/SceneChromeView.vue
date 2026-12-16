@@ -23,6 +23,8 @@ import Omnibar from './panels/Omnibar.vue';
 import RenderFailure from './panels/RenderFailure.vue';
 import WorldTimeline from './panels/WorldTimeline.vue';
 
+const renderGlobeContainer = !document.getElementById('cesiumContainer');
+
 // The title's logo goes back to live at the start view, as the shell answers it.
 const globeActions = useGlobeActionsStore();
 // The ACTIVE STYLE corner shows the style VisualSettings publishes.
@@ -84,7 +86,7 @@ function onToastLeave(kind, event) {
 </script>
 
 <template>
-  <div id="cesiumContainer"></div>
+  <div v-if="renderGlobeContainer" id="cesiumContainer"></div>
   <RenderFailure />
   <div id="world-overlay-root" aria-hidden="true">
     <canvas id="world-overlay-canvas"></canvas>

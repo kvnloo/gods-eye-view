@@ -153,7 +153,10 @@ export async function precompressDirectory(
       const [br, gz] = await Promise.all([
         brotli(body, {
           params: {
-            [zlibConstants.BROTLI_PARAM_QUALITY]: quality,
+            [zlibConstants.BROTLI_PARAM_QUALITY]:
+              body.length > 512 * 1024 && path.extname(file) === '.js'
+                ? 11
+                : quality,
             [zlibConstants.BROTLI_PARAM_MODE]: zlibConstants.BROTLI_MODE_TEXT,
             [zlibConstants.BROTLI_PARAM_SIZE_HINT]: body.length,
           },

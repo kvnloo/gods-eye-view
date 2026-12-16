@@ -31,6 +31,9 @@ function load(name) {
 /** Start every phase's chunk loading; a failure is reported when its phase asks. */
 export function startStandalonePhaseLoads() {
   for (const name of Object.keys(loaders)) load(name).catch(() => {});
+  // The catalog's constructors are its largest dependency. Start their
+  // download alongside the scene now that the loading globe has painted.
+  import('../app/layerModules.js').catch(() => {});
 }
 
 export async function createStandaloneScene(options) {

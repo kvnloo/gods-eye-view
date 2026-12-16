@@ -194,7 +194,7 @@ export function createBrowserViteConfig({
   command,
 } = {}) {
   const photonSetting = photonEndpointSetting(photonUrl);
-  const cesiumPlugins = [cesium()].flat();
+  const cesiumPlugins = [cesium({ rebuildCesium: true })].flat();
   // Precompression waits for the copy of Cesium's own files.
   const cesiumCopied = trackCloseBundle(cesiumPlugins);
   return {

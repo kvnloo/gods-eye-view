@@ -101,9 +101,10 @@ test('welcome waits for restoration, minimum delay, and the cover transition', a
 test('a live-globe handoff leaves the cover up until presentation is ready', async () => {
   let present;
   const f = fixture({
-    waitForPresentation: () => new Promise((resolve) => {
-      present = resolve;
-    }),
+    waitForPresentation: () =>
+      new Promise((resolve) => {
+        present = resolve;
+      }),
   });
   f.fire(1000);
   f.restored();

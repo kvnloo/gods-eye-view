@@ -79,7 +79,7 @@ function inspect(scene, part) {
   return { counts, visible };
 }
 
-window.runScene = async function (smoke) {
+window.runScene = async function (smoke, waypoints = 4) {
   const widget = new C.CesiumWidget(document.body, {
     baseLayer: false,
     skyBox: false,
@@ -208,16 +208,14 @@ window.runScene = async function (smoke) {
       meta: { key: i },
     })),
   );
-  draw
-    .icons({ id: 'cameras' })
-    .set(
-      list(250, (i) => ({
-        id: String(i),
-        pos: place(100),
-        size: [12, 12],
-        image: images.cameras,
-      })),
-    );
+  draw.icons({ id: 'cameras' }).set(
+    list(250, (i) => ({
+      id: String(i),
+      pos: place(100),
+      size: [12, 12],
+      image: images.cameras,
+    })),
+  );
   const lines = (id) => draw.lines({ id, clampTo: 'tiles', pickable: false });
   const state = {
     _viewer: widget,
@@ -237,8 +235,18 @@ window.runScene = async function (smoke) {
       lat = rand() * 22 - 11;
     return {
       flow: { level: [0.2, 0.6, 0.9][i % 3] },
-      segmentDist: [10000, 11000, 12000],
-      waypoints: list(4, (j) => xyz(lon + 0.1 * j, lat + 0.04 * (j % 2))),
+      segmentDist:
+        waypoints === 4
+          ? [10000, 11000, 12000]
+          : Array(waypoints - 1).fill(450),
+      waypoints: list(waypoints, (j) =>
+        waypoints === 4
+          ? xyz(lon + 0.1 * j, lat + 0.04 * (j % 2))
+          : xyz(
+              lon + (0.3 * j) / (waypoints - 1),
+              lat + 0.02 * Math.sin((j * Math.PI) / 20),
+            ),
+      ),
     };
   });
   traffic.rebuildHeatLines(roads);
@@ -280,7 +288,7 @@ window.runScene = async function (smoke) {
     widget.render();
   }
   async function settle() {
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < (waypoints === 80 ? 1800 : 300); i++) {
       await raf();
       settleFrame();
       if (i > 12 && !part.building() && scene.globe.tilesLoaded) return;

@@ -2524,6 +2524,37 @@ test('restyling or moving unclamped points changes them in place; a new clamped 
   set.dispose();
 });
 
+test('a clamped dot moved or re-sent with the look it has stays; one drawn another way rebuilds', () => {
+  const { scene, draw } = drawOver();
+  const set = draw.points({ id: 'ground-dots', blend: 'translucent' });
+  const dot = (lon, extra = {}) => ({
+    id: 'd',
+    pos: { lon, lat: 0 },
+    height: 'clampGround',
+    pixelSize: 6,
+    color: [1, 0, 0, 1],
+    outlineColor: [0, 0, 0, 1],
+    outlineWidth: 1,
+    ...extra,
+  });
+  set.set([dot(0)]);
+  const host = scene.added[0];
+  // A fresh object of the same look, sent again and moved.
+  set.upsert([dot(1, { color: [1, 0, 0, 1] })]);
+  assert.equal(scene.added[0], host, 'same look: changed in place');
+  // A colour changed in place, on the array the set was given.
+  const color = [1, 0, 0, 1];
+  set.upsert([dot(1, { color })]);
+  assert.equal(scene.added[0], host, 'same look again: in place');
+  color[1] = 1;
+  set.upsert([dot(1, { color })]);
+  assert.notEqual(scene.added[0], host, 'a recoloured dot is drawn again');
+  const recoloured = scene.added[0];
+  set.upsert([dot(1, { color: [1, 1, 0, 1], pixelSize: 8 })]);
+  assert.notEqual(scene.added[0], recoloured, 'a resized dot is drawn again');
+  set.dispose();
+});
+
 test('unclamped points join and leave their collection in place, and keep what height queries see through', () => {
   const { scene, draw, frame } = drawOver();
   const part = unboundDrawPart(draw);

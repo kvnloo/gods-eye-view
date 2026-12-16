@@ -1048,6 +1048,9 @@ export function createCesiumDraw({
       setsVersion += 1;
       if (shouldRequest && !ownerFrames()) requestRender();
     };
+    const putItems = (list) => {
+      for (let i = 0; i < list.length; i++) items.set(list[i].id, list[i]);
+    };
     // Icons changed in place: height queries see through the sets' pick
     // ids, which an icon keeps, so only icons added or gone change them.
     const iconsPatched = (synced, shouldRequest = true) => {
@@ -1082,19 +1085,19 @@ export function createCesiumDraw({
           samePointOrder(items, list) &&
           patchPoints(record, list)
         ) {
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           requestRender();
           return;
         }
         if (onGpu(record, list, true)) {
           items.clear();
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           record.gpu.replaced();
           record.gpu.sync();
           return patched();
         }
         items.clear();
-        for (const item of list) items.set(item.id, item);
+        putItems(list);
         // Icons are changed where they are, when they can be.
         const synced = syncIcons(record, items.keys(), true);
         if (synced) return iconsPatched(synced);
@@ -1109,7 +1112,7 @@ export function createCesiumDraw({
         if (patchDrawnIcons(record, list))
           return iconsPatched(ICONS_KEPT, shouldRequest);
         if (onGpu(record, list)) {
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           record.gpu.write(list);
           return patched(shouldRequest);
         }
@@ -1117,7 +1120,7 @@ export function createCesiumDraw({
         // only points added change what height queries see through.
         const points = patchPoints(record, list);
         if (points) {
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           if (points === POINTS_ADDED) setsVersion += 1;
           if (shouldRequest) requestRender();
           return;
@@ -1127,7 +1130,7 @@ export function createCesiumDraw({
         // see through.
         if (kind === 'models') {
           const added = modelSets.upsert(record, list);
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           if (added) setsVersion += 1;
           if (shouldRequest) requestRender();
           return;
@@ -1141,13 +1144,13 @@ export function createCesiumDraw({
           (kind === 'quads' && quadSets.upsert(record, list)) ||
           (kind === 'meshes' && meshSets.upsert(record, list))
         ) {
-          for (const item of list) items.set(item.id, item);
+          putItems(list);
           if (kind === 'lines') noteFlows(record);
           setsVersion += 1;
           if (shouldRequest) requestRender();
           return;
         }
-        for (const item of list) items.set(item.id, item);
+        putItems(list);
         const synced = syncIcons(
           record,
           list.map((item) => item.id),
@@ -2998,6 +3001,8 @@ export function createCesiumDraw({
         placed: place(record, primitive, position, show),
         at: placeOf(item),
         dot: dotLook(item).key,
+        dotSrc: dotSourceOf(item),
+        range: lookCopy(item.displayRange),
         heightReference,
       });
     }
@@ -3240,7 +3245,8 @@ export function createCesiumDraw({
     if (record.kind !== 'points' || !patchable) return false;
     // New ids, to tell one sent twice (a rebuild keeps the last).
     let added = null;
-    for (const item of list) {
+    for (let li = 0; li < list.length; li++) {
+      const item = list[li];
       const was = patchable.get(item.id);
       const heightReference = heightReferenceOf(
         item.height,
@@ -3263,13 +3269,14 @@ export function createCesiumDraw({
         if (heightReference !== Cesium.HeightReference.NONE) return false;
       } else if (
         heightReference !== was.heightReference ||
-        dotLook(item).key !== was.dot
+        !dotKeyMatches(was, item)
       )
         return false;
     }
     const alpha = setAlphaOf(record);
     const horizon = record.spec.horizonCull ? horizonNow() : null;
-    for (const item of list) {
+    for (let li = 0; li < list.length; li++) {
+      const item = list[li];
       const was = patchable.get(item.id);
       if (!was) {
         const position = toCartesian(item.pos);
@@ -3285,9 +3292,13 @@ export function createCesiumDraw({
         patchLook(was, item, alpha);
         syncPointShown(record, was.placed, item, horizon);
       } else {
-        was.primitive.distanceDisplayCondition = displayConditionOf(
-          item.displayRange,
-        );
+        // Only when the range changed: it is a new condition each time.
+        if (!sameLookValue(was.range, item.displayRange)) {
+          was.primitive.distanceDisplayCondition = displayConditionOf(
+            item.displayRange,
+          );
+          was.range = lookCopy(item.displayRange);
+        }
         was.primitive.disableDepthTestDistance = item.disableDepthTest ?? 0;
         was.placed.shown =
           item.show !== false && displayable(item.displayRange);
@@ -3327,6 +3338,34 @@ export function createCesiumDraw({
         (placed) => !gone.has(placed.primitive),
       );
     }
+    return true;
+  }
+
+  /** What a dot's look is drawn from, kept to tell it unchanged. */
+  const dotSourceOf = (item) => [
+    lookCopy(item.pixelSize),
+    lookCopy(item.color),
+    lookCopy(item.outlineColor),
+    lookCopy(item.outlineWidth),
+  ];
+
+  /**
+   * Whether `item` is drawn as the dot `was` is. Points moved every frame
+   * ask every frame; the key is built (colour strings, JSON) only when a
+   * member it is made of changed.
+   */
+  function dotKeyMatches(was, item) {
+    const src = was.dotSrc;
+    if (
+      src &&
+      sameLookValue(src[0], item.pixelSize) &&
+      sameLookValue(src[1], item.color) &&
+      sameLookValue(src[2], item.outlineColor) &&
+      sameLookValue(src[3], item.outlineWidth)
+    )
+      return true;
+    if (dotLook(item).key !== was.dot) return false;
+    was.dotSrc = dotSourceOf(item);
     return true;
   }
 

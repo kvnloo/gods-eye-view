@@ -23,6 +23,7 @@ if (mode === 'build') {
   process.exit(0);
 }
 const smoke = mode === 'smoke';
+const waypoints = process.env.DENSE_ROADS === '1' ? 80 : 4;
 assert(smoke || (mode === 'run' && B));
 const assets = resolve('node_modules/cesium/Build/Cesium');
 const server = createServer(async (req, res) => {
@@ -109,7 +110,11 @@ async function run() {
       assert.match(renderer, /NVIDIA.*\bL4\b/i);
       assert.match(compositing, /^enabled/);
     }
-    const result = await page.evaluate((s) => window.runScene(s), smoke);
+    const result = await page.evaluate(
+      (s, n) => window.runScene(s, n),
+      smoke,
+      waypoints,
+    );
     assert.deepEqual(errors, []);
     assert.equal(result.rendered_entity_count, 7400);
     return { ...result, renderer, compositing, errors };

@@ -3,6 +3,7 @@
  * @description Google Photorealistic 3D Tiles for the Cesium renderer, by
  * the routes `selectMapStartupRoute` (`src/maps/startupRoute.js`) names.
  */
+import * as Cesium from 'cesium';
 import { unloadFailedTiles } from './internals.js';
 import { browserMemoryClass, isConstrainedMemoryClass } from './memoryClass.js';
 import { attachTileTreePruning } from './photorealTilePruning.js';
@@ -10,6 +11,16 @@ import { openingPlaying } from '../../app/openingState.js';
 
 export { selectMapStartupRoute } from '../../maps/startupRoute.js';
 export { browserMemoryClass, isConstrainedMemoryClass } from './memoryClass.js';
+
+export const photorealCesium = {
+  Cesium3DTileset: Cesium.Cesium3DTileset,
+  createGooglePhotorealistic3DTileset:
+    Cesium.createGooglePhotorealistic3DTileset,
+  GoogleMaps: Cesium.GoogleMaps,
+  IonResource: Cesium.IonResource,
+  RequestScheduler: Cesium.RequestScheduler,
+  Resource: Cesium.Resource,
+};
 
 const clean = (value) => String(value || '').trim();
 

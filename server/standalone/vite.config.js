@@ -35,7 +35,7 @@ export function applyEnvFiles(read, env = process.env) {
 /** Load this checkout's configuration and attach its local provider middleware. */
 export function standaloneConfig(
   { command, mode },
-  { nominatimStorageDir } = {},
+  { nominatimStorageDir, panel } = {},
 ) {
   applyEnvFiles(() => loadEnv(mode, root, ''));
   const tools = standaloneVoiceTools();
@@ -60,6 +60,7 @@ export function standaloneConfig(
     port: process.env.PORT,
     allowedHosts: resolveAllowedHosts(process.env.GEV_ALLOWED_HOSTS),
     command,
+    panel,
   });
 }
 

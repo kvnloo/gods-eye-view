@@ -8,3 +8,4 @@
  * adapter (`src/render/noCesiumOutsideRender.test.mjs`).
  */
 export { cesiumRenderer } from './appRenderer.js';
+export { prepareApplicationViewer } from './applicationViewer.js';

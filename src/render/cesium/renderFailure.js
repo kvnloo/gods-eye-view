@@ -117,7 +117,7 @@ export function installRenderFailureNotice(
   // inline panel's timer and this notice all see it. First finish the event
   // raises it cut short, so listeners added or removed meanwhile apply.
   const unguard = ['resize', 'render'].map((name) =>
-    reportThrown(viewer.cesiumWidget, name, (error) => {
+    reportThrown(viewer.cesiumWidget ?? viewer, name, (error) => {
       frameEvents(viewer).forEach(finishEventRaise);
       if (!raisedByScene || raisedByScene.error !== error)
         scene.renderError.raiseEvent(scene, error);

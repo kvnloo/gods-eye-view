@@ -17,7 +17,6 @@ import { makeFixtureRoot } from './fixtureRoot.mjs';
 
 const BUILT_HEAD = `<!DOCTYPE html><html><head>
   <link rel="stylesheet" href="/cesium/Widgets/widgets.css">
-  <script src="/cesium/Cesium.js"></script>
   <meta charset="UTF-8" />
   <link rel="stylesheet" href="/style.critical.css" />
   <link href="https://fonts.googleapis.com/css2?family=Inter&display=swap" rel="stylesheet" />
@@ -25,13 +24,8 @@ const BUILT_HEAD = `<!DOCTYPE html><html><head>
   <link rel="stylesheet" crossorigin href="/assets/index-abc.css">
 </head><body></body></html>`;
 
-test('the built head preloads Cesium for the entry and moves widgets and font sheets off the critical path', () => {
+test('the built head moves Cesium widget and font sheets off the critical path', () => {
   const html = asyncHeadHtml(BUILT_HEAD);
-  assert.doesNotMatch(html, /<script[^>]+src="\/cesium\/Cesium\.js"/);
-  assert.match(
-    html,
-    /<link rel="preload" as="script" href="\/cesium\/Cesium\.js" data-gev-cesium>/,
-  );
   assert.match(
     html,
     /<link rel="preconnect" href="https:\/\/services\.arcgisonline\.com" crossorigin>/,

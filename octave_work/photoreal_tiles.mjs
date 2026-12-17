@@ -434,8 +434,8 @@ export async function freePort() {
   });
 }
 
-/** `vite preview` of a built dist on loopback; `stop()` ends it. */
-export async function startPreview(repoRoot, dist) {
+/** One `vite preview` try; rejects with vite's own output if it never answers. */
+async function previewOnce(repoRoot, dist, timeoutMs) {
   const port = await freePort();
   const viteBin = path.join(repoRoot, 'node_modules', '.bin', 'vite');
   const child = spawn(
@@ -447,6 +447,8 @@ export async function startPreview(repoRoot, dist) {
       '--port',
       String(port),
       '--strictPort',
+      // The certs serve control and candidate side by side from one checkout.
+      '--bypass-lock',
       '--outDir',
       dist,
     ],
@@ -456,29 +458,51 @@ export async function startPreview(repoRoot, dist) {
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
+  let output = '';
+  const keep = (chunk) => {
+    output = (output + chunk).slice(-4000);
+  };
+  child.stdout.on('data', keep);
+  child.stderr.on('data', keep);
+  const stop = async () => {
+    if (child.exitCode !== null) return;
+    child.kill('SIGTERM');
+    await Promise.race([
+      new Promise((r) => child.once('exit', r)),
+      sleep(3000),
+    ]);
+    try {
+      child.kill('SIGKILL');
+    } catch {}
+  };
   const url = `http://127.0.0.1:${port}`;
-  const end = Date.now() + 30000;
+  const end = Date.now() + timeoutMs;
   for (;;) {
     try {
-      if ((await fetch(url)).ok) break;
+      if ((await fetch(url)).status < 500) return { url, stop };
     } catch {}
-    if (Date.now() > end) throw new Error('preview did not start');
+    if (child.exitCode !== null || Date.now() > end) {
+      await stop();
+      throw new Error(
+        `preview did not start (${dist}, port ${port}, exit ${child.exitCode}): ${output.trim()}`,
+      );
+    }
     await sleep(200);
   }
-  return {
-    url,
-    async stop() {
-      if (child.exitCode !== null) return;
-      child.kill('SIGTERM');
-      await Promise.race([
-        new Promise((r) => child.once('exit', r)),
-        sleep(3000),
-      ]);
-      try {
-        child.kill('SIGKILL');
-      } catch {}
-    },
-  };
+}
+
+/** `vite preview` of a built dist on loopback; `stop()` ends it. */
+export async function startPreview(repoRoot, dist) {
+  let last;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await previewOnce(repoRoot, dist, 60000);
+    } catch (e) {
+      last = e;
+      console.error(`[preview] attempt ${attempt + 1}: ${e.message}`);
+    }
+  }
+  throw last;
 }
 
 /** Chrome with the ANGLE backend the runner probed (GEV_BENCH_ANGLE). */

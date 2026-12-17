@@ -6151,6 +6151,20 @@ CPU cores, with or without Google 3D (`capGeometryWorkers` in
 `createApplicationViewer` before its first viewer). The cap must come before
 the first geometry task: Cesium never stops a geometry worker it has started.
 
+While the camera moves, `attachTraceLodGovernor`
+(`src/render/cesium/traceLodGovernor.js`, attached by `google3d.js`) changes
+the Google 3D tileset's streaming knobs by how the camera moves (`descend`,
+`lateral`), keeps the shipped screen-space error while tiles in view finish
+loading (`settle`), and puts every knob back once the view is loaded
+(`parked`). Its tables come from a surrogate fitted to real Cesium traces
+captured on a Spot L4 and searched over 10,000 perturbed networks on a TPU.
+The n=8 ABBA certification against the base commit on a Spot L4 at 7680x4320
+(`octave_work/LEDGER.jsonl`, `gev-opt-tpu-trace-lod`) did not pass. Tile-miss
+stall fell 49% (6650 to 3374 ms, p < 0.001), but the zoom dive settle change
+was not significant (-6%, p = 0.39). The orbit p95 frame time rose from 39 to
+57 ms. In 3 of 16 parked views, Cesium's adaptive resolution had stepped the
+buffer down to 5760x3240, so those views fail the parked check.
+
 ## Atlas marker presentation
 
 A host can draw CCTV, ALPR, infrastructure and installation markers in one

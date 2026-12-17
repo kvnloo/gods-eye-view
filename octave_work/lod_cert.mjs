@@ -58,6 +58,19 @@ export const GUARDS = Object.freeze({
   errors: 0,
   sharpness_ratio_min: 0.97,
 });
+/**
+ * The one request the guard sets aside: the recent-imagery layer's NASA CMR
+ * search fails its cross-origin check from a loopback page on both arms (it
+ * did in every L4 trace episode). It is kept, counted per arm, and reported as
+ * `external_errors`; any other console or page error fails the gate.
+ */
+export const EXTERNAL_ERROR_HOST = 'https://cmr.earthdata.nasa.gov/';
+export function isExternalError(text, url = '') {
+  return (
+    url.startsWith(EXTERNAL_ERROR_HOST) ||
+    text.startsWith(`Access to fetch at '${EXTERNAL_ERROR_HOST}`)
+  );
+}
 
 // ---------- statistics ----------
 
@@ -229,6 +242,14 @@ export function summarize(runs) {
     heap_mb_max: Math.max(...cand.map((r) => r.heap_mb ?? Infinity)),
     errors: cand.reduce((s, r) => s + r.errors.length, 0),
     ctrl_errors: ctrl.reduce((s, r) => s + r.errors.length, 0),
+    external_errors: cand.reduce(
+      (s, r) => s + (r.external_errors?.length ?? 0),
+      0,
+    ),
+    ctrl_external_errors: ctrl.reduce(
+      (s, r) => s + (r.external_errors?.length ?? 0),
+      0,
+    ),
     failed_runs: ok.filter((r) => r.error).length,
   };
   const better = (m) =>
@@ -357,6 +378,7 @@ async function parkAndMeasure({ target, alt, idleMs, maxDepth }) {
 async function oneRun({ arm, url, block, slot, cells, args }) {
   const browser = await launchChrome();
   const errors = [];
+  const externalErrors = [];
   const rec = {
     type: 'run',
     block,
@@ -365,6 +387,7 @@ async function oneRun({ arm, url, block, slot, cells, args }) {
     regime: args.regime,
     t: Date.now(),
     errors,
+    external_errors: externalErrors,
     error: null,
   };
   try {
@@ -372,10 +395,15 @@ async function oneRun({ arm, url, block, slot, cells, args }) {
     page.on('pageerror', (e) =>
       errors.push(`page: ${String(e.message || e).slice(0, 300)}`),
     );
-    page.on(
-      'console',
-      (m) => m.type() === 'error' && errors.push(m.text().slice(0, 300)),
-    );
+    page.on('console', (m) => {
+      if (m.type() !== 'error') return;
+      const text = m.text().slice(0, 300);
+      if (isExternalError(text, m.location()?.url ?? '')) {
+        externalErrors.push(text);
+      } else {
+        errors.push(text);
+      }
+    });
     await page.setViewport({
       width: 1920,
       height: 1080,
@@ -573,7 +601,7 @@ async function main() {
         });
         write(rec);
         process.stderr.write(
-          `[block ${block} ${slot} ${arm}] stall=${r2(rec.tile_miss_stall_ms)} dive_settle=${r2(rec.settle_ms?.zoom_dive)} orbit_p95=${r2(rec.orbit_p95_ms)} park=${rec.parked?.width}x${rec.parked?.height} sse=${rec.parked?.sse} leaves=${rec.parked?.leaves} sharp=${r2(rec.parked?.sharpness)} idle=${r2(rec.idle_gpu_fps)} heap=${r2(rec.heap_mb)} blank=${rec.blank} errors=${rec.errors.length}${rec.error ? ' ERR ' + rec.error : ''}\n`,
+          `[block ${block} ${slot} ${arm}] stall=${r2(rec.tile_miss_stall_ms)} dive_settle=${r2(rec.settle_ms?.zoom_dive)} orbit_p95=${r2(rec.orbit_p95_ms)} park=${rec.parked?.width}x${rec.parked?.height} sse=${rec.parked?.sse} leaves=${rec.parked?.leaves} sharp=${r2(rec.parked?.sharpness)} idle=${r2(rec.idle_gpu_fps)} heap=${r2(rec.heap_mb)} blank=${rec.blank} errors=${rec.errors.length} external=${rec.external_errors.length}${rec.error ? ' ERR ' + rec.error : ''}\n`,
         );
       }
     }

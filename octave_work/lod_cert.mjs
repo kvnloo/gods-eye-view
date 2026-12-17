@@ -59,16 +59,21 @@ export const GUARDS = Object.freeze({
   sharpness_ratio_min: 0.97,
 });
 /**
- * The one request the guard sets aside: the recent-imagery layer's NASA CMR
- * search fails its cross-origin check from a loopback page on both arms (it
- * did in every L4 trace episode). It is kept, counted per arm, and reported as
- * `external_errors`; any other console or page error fails the gate.
+ * The two kinds of request the guard sets aside, both failing the same way on
+ * both arms: the recent-imagery layer's NASA CMR search fails its
+ * cross-origin check from a loopback page (it did in every L4 trace episode),
+ * and `vite preview` serves no `/api/` routes (the setup-status probe 404s;
+ * `bench_gev.mjs` set `/api/` aside the same way). They are kept, counted per
+ * arm, and reported as `external_errors`; any other console or page error
+ * fails the gate.
  */
 export const EXTERNAL_ERROR_HOST = 'https://cmr.earthdata.nasa.gov/';
+const PREVIEW_API = /^http:\/\/127\.0\.0\.1:\d+\/api\//;
 export function isExternalError(text, url = '') {
   return (
     url.startsWith(EXTERNAL_ERROR_HOST) ||
-    text.startsWith(`Access to fetch at '${EXTERNAL_ERROR_HOST}`)
+    text.startsWith(`Access to fetch at '${EXTERNAL_ERROR_HOST}`) ||
+    PREVIEW_API.test(url)
   );
 }
 
@@ -305,13 +310,27 @@ async function parkAndMeasure({ target, alt, idleMs, maxDepth }) {
     (tileset.statistics?.numberOfPendingRequests ?? 0) +
       (tileset.statistics?.numberOfTilesProcessing ?? 0) >
       0;
+  // Draws 150 ms apart are idle draws to the adaptive pixel ratio (gaps over
+  // its GAP_MS, too few for a window), so a parked view climbs back to the
+  // display's own ratio, as it does for a user, before it is judged.
+  const nativeWidth = Math.round(innerWidth * devicePixelRatio);
+  const pace = () => new Promise((r) => setTimeout(r, 150));
+  const ratioStart = performance.now();
+  while (
+    scene.drawingBufferWidth < nativeWidth &&
+    performance.now() - ratioStart < 70000
+  ) {
+    await draw();
+    await pace();
+  }
+  const ratioWaitMs = performance.now() - ratioStart;
   const end = performance.now() + 60000;
   let quiet = 0;
   while (quiet < 10 && performance.now() < end) {
     visible.clear();
     await draw();
     quiet = busy() || !visible.size ? 0 : quiet + 1;
-    await new Promise((r) => setTimeout(r, 50));
+    await pace();
   }
   // Two more draws so a knob handed back on parking is in force.
   await draw();
@@ -370,6 +389,7 @@ async function parkAndMeasure({ target, alt, idleMs, maxDepth }) {
       depths,
       sharpness,
       loaded: !busy(),
+      ratio_wait_ms: ratioWaitMs,
     },
     idle_gpu_fps: (frames * 1000) / idleMs,
   };

@@ -18,7 +18,8 @@
  *      the 7680x4320 drawing buffer, the error and knobs in force, the visible
  *      leaves and a Laplacian sharpness of the centre 1024x1024 pixels;
  *   5. idle: frames drawn over 3 s with nothing moving (idle_gpu_fps);
- *   6. heap (CDP JSHeapUsedSize) and every console or page error.
+ *   6. heap (CDP JSHeapUsedSize after a full collection, and before it as
+ *      `heap_mb_raw`) and every console or page error.
  *
  * Statistics are paired by block: per block, the mean of the two cand runs
  * minus the mean of the two ctrl runs; a two-sided one-sample t-test over the
@@ -245,6 +246,8 @@ export function summarize(runs) {
     parked_runs: cand.length,
     idle_gpu_fps_max: Math.max(...cand.map((r) => r.idle_gpu_fps ?? Infinity)),
     heap_mb_max: Math.max(...cand.map((r) => r.heap_mb ?? Infinity)),
+    heap_mb_raw_max: Math.max(...cand.map((r) => r.heap_mb_raw ?? Infinity)),
+    ctrl_heap_mb_max: Math.max(...ctrl.map((r) => r.heap_mb ?? Infinity)),
     errors: cand.reduce((s, r) => s + r.errors.length, 0),
     ctrl_errors: ctrl.reduce((s, r) => s + r.errors.length, 0),
     external_errors: cand.reduce(
@@ -512,11 +515,21 @@ async function oneRun({ arm, url, block, slot, cells, args }) {
         maxDepth: MAX_DEPTH,
       }),
     );
-    const metrics = await cdp.send('Performance.getMetrics').catch(() => null);
-    const heap =
-      metrics?.metrics?.find((m) => m.name === 'JSHeapUsedSize')?.value ??
-      (await page.evaluate(() => performance.memory?.usedJSHeapSize ?? null));
-    rec.heap_mb = heap == null ? null : heap / 2 ** 20;
+    // Heap: what the page keeps, after a full collection (the parked
+    // sampler's own pixel arrays and streaming garbage are not the app's), and
+    // the uncollected reading beside it.
+    const jsHeap = async () => {
+      const metrics = await cdp
+        .send('Performance.getMetrics')
+        .catch(() => null);
+      const heap =
+        metrics?.metrics?.find((m) => m.name === 'JSHeapUsedSize')?.value ??
+        (await page.evaluate(() => performance.memory?.usedJSHeapSize ?? null));
+      return heap == null ? null : heap / 2 ** 20;
+    };
+    rec.heap_mb_raw = await jsHeap();
+    await cdp.send('HeapProfiler.collectGarbage').catch(() => null);
+    rec.heap_mb = await jsHeap();
     rec.requests = log.tiles.length;
   } catch (e) {
     rec.error = String(e.message || e).slice(0, 500);

@@ -525,7 +525,7 @@ while (( WIN < 0 )); do
           FAILED|SUSPENDED|DELETING) ALIVE[$i]=0 ;;
         esac
         ;;
-      NOT_FOUND) ALIVE[$i]=0 ;;
+      NOT_FOUND) log "qr $(qr_name_for "$TAG") ($ZONE $ACCEL) NOT_FOUND: dropped by the queue"; ALIVE[$i]=0 ;;
       ERROR) log "qr $(qr_name_for "$TAG") transient describe ERROR" ;;
     esac
     (( ALIVE[i] )) && any_alive=1

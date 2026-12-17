@@ -57,11 +57,30 @@ export const TILE_HOST = 'tile.googleapis.com:443';
 // <generated:trace-lod-tables>
 export const TRACE_LOD_TABLES = Object.freeze({
   schema: 'gev-opt-tpu-trace-lod/1',
-  run: 'unset',
+  run: '20261217T010113Z-6abfb0',
   sse: 16,
-  descend: Object.freeze({}),
-  lateral: Object.freeze({}),
-  settle: Object.freeze({}),
+  descend: Object.freeze({
+    maximumScreenSpaceError: 24,
+    skipLevelOfDetail: false,
+    baseScreenSpaceError: 4096,
+    skipLevels: 3,
+    immediatelyLoadDesiredLevelOfDetail: true,
+    foveatedTimeDelay: 0,
+  }),
+  lateral: Object.freeze({
+    cullRequestsWhileMovingMultiplier: 120,
+    progressiveResolutionHeightFraction: 0,
+  }),
+  settle: Object.freeze({
+    skipLevels: 3,
+    immediatelyLoadDesiredLevelOfDetail: true,
+    cullRequestsWhileMoving: false,
+    cullRequestsWhileMovingMultiplier: 15,
+    foveatedScreenSpaceError: false,
+    dynamicScreenSpaceErrorDensity: 0.0008,
+    maximumRequests: 24,
+    requestsByServer: 72,
+  }),
 });
 // </generated:trace-lod-tables>
 

@@ -1,0 +1,13 @@
+{
+  "backend": "tpu",
+  "device_count": 4,
+  "devices": [
+    "TPU_0(process=0,(0,0,0,0))",
+    "TPU_1(process=0,(1,0,0,0))",
+    "TPU_2(process=0,(0,1,0,0))",
+    "TPU_3(process=0,(1,1,0,0))"
+  ],
+  "device_kind": "TPU v6 lite",
+  "jax_version": "0.12.1",
+  "process_count": 1
+}

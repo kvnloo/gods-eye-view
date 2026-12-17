@@ -1,0 +1,75 @@
+{
+  "control_predicted": {
+    "cvar90": 0.0,
+    "ensemble_spread": 0.0,
+    "heap_excess": 0.0,
+    "mean": 0.0,
+    "mean_dlog_settle": 0.0,
+    "mean_dlog_stall": 0.0,
+    "mean_fly_to": 0.0,
+    "mean_orbit": 0.0,
+    "mean_pan": 0.0,
+    "mean_zoom_dive": 0.0,
+    "worst": 0.0
+  },
+  "defaults": {
+    "baseScreenSpaceError": 1024,
+    "cullRequestsWhileMoving": true,
+    "cullRequestsWhileMovingMultiplier": 60,
+    "dynamicScreenSpaceError": true,
+    "dynamicScreenSpaceErrorDensity": 0.0002,
+    "dynamicScreenSpaceErrorFactor": 16,
+    "foveatedConeSize": 0.35,
+    "foveatedScreenSpaceError": true,
+    "foveatedTimeDelay": 0.05,
+    "immediatelyLoadDesiredLevelOfDetail": false,
+    "loadSiblings": false,
+    "maximumRequests": 50,
+    "maximumScreenSpaceError": 16,
+    "progressiveResolutionHeightFraction": 0.5,
+    "requestsByServer": 18,
+    "skipLevelOfDetail": true,
+    "skipLevels": 1,
+    "skipScreenSpaceErrorFactor": 16
+  },
+  "objective": -0.10831571412086487,
+  "predicted": {
+    "cvar90": -0.2735968232154846,
+    "ensemble_spread": 0.18443913757801056,
+    "heap_excess": 0.006265385542064905,
+    "mean": -0.6435292959213257,
+    "mean_dlog_settle": -0.14291146397590637,
+    "mean_dlog_stall": -0.5006176829338074,
+    "mean_fly_to": -0.5390377044677734,
+    "mean_orbit": -0.7616296410560608,
+    "mean_pan": -0.6089200973510742,
+    "mean_zoom_dive": -0.6667844653129578,
+    "worst": 0.14252233505249023
+  },
+  "schema": "gev-opt-tpu-trace-lod/1",
+  "seed": 20261216,
+  "tables": {
+    "descend": {
+      "baseScreenSpaceError": 4096,
+      "foveatedTimeDelay": 0,
+      "immediatelyLoadDesiredLevelOfDetail": true,
+      "maximumScreenSpaceError": 24,
+      "skipLevelOfDetail": false,
+      "skipLevels": 3
+    },
+    "lateral": {
+      "cullRequestsWhileMovingMultiplier": 120,
+      "progressiveResolutionHeightFraction": 0
+    },
+    "settle": {
+      "cullRequestsWhileMoving": false,
+      "cullRequestsWhileMovingMultiplier": 15,
+      "dynamicScreenSpaceErrorDensity": 0.0008,
+      "foveatedScreenSpaceError": false,
+      "immediatelyLoadDesiredLevelOfDetail": true,
+      "maximumRequests": 24,
+      "requestsByServer": 72,
+      "skipLevels": 3
+    }
+  }
+}

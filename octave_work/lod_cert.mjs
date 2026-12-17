@@ -397,11 +397,12 @@ async function oneRun({ arm, url, block, slot, cells, args }) {
     );
     page.on('console', (m) => {
       if (m.type() !== 'error') return;
+      const url = m.location()?.url ?? '';
       const text = m.text().slice(0, 300);
-      if (isExternalError(text, m.location()?.url ?? '')) {
+      if (isExternalError(text, url)) {
         externalErrors.push(text);
       } else {
-        errors.push(text);
+        errors.push(url ? `${text} @ ${url.slice(0, 200)}` : text);
       }
     });
     await page.setViewport({

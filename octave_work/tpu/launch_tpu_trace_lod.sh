@@ -1,0 +1,604 @@
+#!/usr/bin/env bash
+# launch_tpu_trace_lod.sh — Stream 7: real-trace LOD governor search on a queued 4-chip Spot TPU.
+# Derived from launch_tpu_stage0.sh (same fail-closed guarantees):
+# 1. Only gev-opt-s7-* names, labels sprint=gev-opt,owner=kvnloo,budget-cap=500,ttl-min,run-id.
+# 2. Queued resources only: --spot --internal-ips --valid-until-duration; all four approved
+#    4-chip candidates are raced and every losing QR is cancelled by exact name and run-id the
+#    moment the first one goes ACTIVE.
+# 3. watchdog.py --validate-launch for every candidate before anything is created.
+# 4. Guest proves backend == tpu and device count == 4 before the workload runs, runs
+#    trace_lod_jax.py (fit + 10k-world minimax + float64 parity), then self-deletes its QR/VM.
+# 5. Host teardown requires 2x NOT_FOUND and matching sprint/run-id labels before it calls
+#    anything gone, and never deletes a resource carrying foreign labels.
+# 6. Receipts verified (device proof, exit 0, parity) before success.
+#
+#   TRACES_DIR=dir/with/*.jsonl octave_work/tpu/launch_tpu_trace_lod.sh [--dry-run]
+set -euo pipefail
+
+PROJECT="${GCP_PROJECT:-kraj-gpu-credits}"
+GCLOUD="${GCLOUD_BIN:-gcloud}"
+MODE="queued"
+DRY_RUN=0
+PRINT_GUEST_OUT=""
+PRINT_GUEST_CHIPS="4"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run) DRY_RUN=1; shift ;;
+    --mode) MODE="${2:?--mode requires queued|direct}"; shift 2 ;;
+    --print-guest-script) PRINT_GUEST_OUT="${2:?path required}"; PRINT_GUEST_CHIPS="${3:-4}"; shift 3 ;;
+    -h|--help)
+      sed -n '2,16p' "${BASH_SOURCE[0]}"
+      exit 0
+      ;;
+    *) echo "unknown arg: $1" >&2; exit 2 ;;
+  esac
+done
+case "$MODE" in queued|direct) ;; *) echo "invalid --mode $MODE (use queued|direct)" >&2; exit 2 ;; esac
+
+# zone|accelerator|runtime|chips|usd_per_chip_hr|short_tag  (Billing Catalog 6F81-5844-456A Spot)
+CANDIDATES=(
+  "us-south1-a|v6e-4|v2-alpha-tpuv6e|4|0.459758|dal6e4"
+  "us-central1-a|v5litepod-4|v2-alpha-tpuv5-lite|4|0.377295|iow5e4"
+  "us-central1-a|v6e-4|v2-alpha-tpuv6e|4|0.604165|iow6e4"
+  "us-east1-d|v6e-4|v2-alpha-tpuv6e|4|0.604165|sc6e4"
+)
+
+HARD_CAP_MIN="${HARD_CAP_MIN:-60}"
+QUEUE_WAIT_MIN="${QUEUE_WAIT_MIN:-20}"
+POLL_DEADLINE_MIN="${POLL_DEADLINE_MIN:-55}"
+QR_POLL_SLEEP_S="${QR_POLL_SLEEP_S:-20}"
+DONE_POLL_SLEEP_S="${DONE_POLL_SLEEP_S:-30}"
+CLEANUP_SLEEP_S="${CLEANUP_SLEEP_S:-15}"
+CLEANUP_MAX_POLLS="${CLEANUP_MAX_POLLS:-8}"
+BUCKET="${GCS_BUCKET_URI:-gs://kraj-gpu-credits-phase0}"
+XLA_CACHE="${BUCKET}/xla-cache"
+ONLY="${ONLY_CANDIDATE:-}"   # optional "zone|accel" filter, e.g. ONLY_CANDIDATE=us-south1-a|v6e-4
+
+RUN_RAND="$(python3 -c 'import secrets; print(secrets.token_hex(3))')"
+RUN_ID="${RUN_ID_OVERRIDE:-$(date -u +%Y%m%dT%H%M%SZ)-${RUN_RAND}}"
+RUN_ID_LABEL="$(printf '%s' "$RUN_ID" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-' | cut -c1-63)"
+NAME_SUFFIX="$(printf '%s' "$RUN_ID_LABEL" | sed -E 's/^20//; s/t/-/; s/z//' | cut -c1-24)"
+RUN_URI="${BUCKET}/gev-opt/tpu-trace-lod/${RUN_ID}"
+LABELS="sprint=gev-opt,owner=kvnloo,budget-cap=500,ttl-min=${HARD_CAP_MIN},run-id=${RUN_ID_LABEL}"
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WATCHDOG="${HERE}/../gcp/watchdog.py"
+RESULTS="${RESULTS_DIR:-${HERE}/results_trace_lod}"
+TRACES_DIR="${TRACES_DIR:?TRACES_DIR must hold the Phase 1 traces *.jsonl}"
+ls "$TRACES_DIR"/*.jsonl >/dev/null
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/gev-tpu-s7.XXXXXX")"
+
+log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
+
+node_name_for() { printf 'gev-opt-s7-tl-%s-%s' "$1" "$NAME_SUFFIX"; }
+qr_name_for() { printf 'gev-opt-s7-tlq-%s-%s' "$1" "$NAME_SUFFIX"; }
+
+# ---- upfront candidate & watchdog validation --------------------------------------------------
+for c in "${CANDIDATES[@]}"; do
+  IFS='|' read -r z a _ chips pr tag <<<"$c"
+  case "$z" in us-south1-a|us-east1-d|us-central1-a) ;; *) echo "refusing zone $z" >&2; exit 2 ;; esac
+  case "$a" in v6e-4|v5litepod-4) ;; *) echo "refusing accelerator $a" >&2; exit 2 ;; esac
+  if [[ "$z" == "us-south1-a" && "$a" == v5litepod-* ]]; then
+    echo "refusing Dallas v5e trap ($z $a)" >&2; exit 2
+  fi
+  if [[ "$z" == "us-east1-d" && "$a" == v5litepod-* ]]; then
+    echo "refusing SC v5e (no hardware: $z $a)" >&2; exit 2
+  fi
+  nn="$(node_name_for "$tag")"
+  qn="$(qr_name_for "$tag")"
+  python3 - "$nn" "$qn" "$pr" "$chips" <<'PY' || exit 2
+import re, sys
+pat = re.compile(r"^gev-opt-[a-z0-9][a-z0-9-]{0,54}$")
+nn, qn, pr, chips = sys.argv[1], sys.argv[2], float(sys.argv[3]), int(sys.argv[4])
+assert pat.match(nn), f"invalid node name: {nn}"
+assert pat.match(qn), f"invalid qr name: {qn}"
+assert pr * chips <= 5.0, f"price cap fail: {pr}*{chips}"
+PY
+  if [[ -f "$WATCHDOG" ]]; then
+    python3 "$WATCHDOG" --validate-launch --kind tpu --name "$nn" --zone "$z" \
+      --accelerator "$a" --max-run-duration-s "$((HARD_CAP_MIN * 60))" --stage 0 >/dev/null
+  fi
+done
+
+# ---- guest startup script template (fail-closed set -euo pipefail) ----------------------------
+cat >"$WORK/startup.tmpl" <<'GUEST'
+#!/bin/bash
+# Runs as root on the TPU VM. Fail-fast under set -euo pipefail; preserves exact exit code.
+set -euo pipefail
+if [[ "${GEV_GUEST_LOCAL_TEST:-0}" != "1" ]]; then shutdown -h +__HARD_CAP_MIN__ "gev-opt s7 hard cap" || true; fi
+
+export RUN_URI="__RUN_URI__"
+export RUN_ID="__RUN_ID__"
+export XLA_CACHE="__XLA_CACHE__"
+export PROJECT="__PROJECT__"
+export ZONE="__ZONE__"
+export QR_NAME="__QR_NAME__"
+export NODE_NAME="__NODE_NAME__"
+export EXPECTED_CHIPS="__CHIPS__"
+
+PHASE="init"
+W="${GEV_GUEST_WORKDIR:-/opt/gev}"
+mkdir -p "$W/out" "$W/xla"
+cd "$W"
+if [[ "${GEV_GUEST_NO_TEE:-0}" != "1" ]]; then
+  exec > >(tee -a "$W/out/guest.log") 2>&1
+fi
+set -x
+
+finish() {
+  rc=$?
+  set +e
+  python3 - "$rc" "$PHASE" "$RUN_ID" "$W/out/DONE.json" <<'PY' || \
+    printf '{"exit_code": %d, "failed_phase": "%s", "run_id": "%s"}\n' "$rc" "$PHASE" "$RUN_ID" > "$W/out/DONE.json"
+import datetime, json, sys
+rc, phase, run_id, out_path = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+payload = {
+    "exit_code": rc,
+    "failed_phase": "" if rc == 0 else phase,
+    "last_phase": phase,
+    "run_id": run_id,
+    "utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+}
+with open(out_path, "w", encoding="utf-8") as fh:
+    json.dump(payload, fh, indent=1)
+PY
+  if [[ -n "${HB:-}" ]]; then kill "$HB" 2>/dev/null || true; fi
+  if [[ "${GEV_GUEST_LOCAL_TEST:-0}" != "1" ]]; then
+    gcloud storage rsync "$W/xla" "$XLA_CACHE" --recursive --quiet || true
+    gcloud storage cp -r "$W/out/*" "$RUN_URI/out/" --quiet || true
+    gcloud storage cp "$W/out/DONE.json" "$RUN_URI/DONE.json" --quiet || true
+    if [[ -n "$QR_NAME" ]]; then
+      gcloud compute tpus queued-resources delete "$QR_NAME" --project="$PROJECT" --zone="$ZONE" --force --quiet || true
+    fi
+    gcloud compute tpus tpu-vm delete "$NODE_NAME" --project="$PROJECT" --zone="$ZONE" --quiet || true
+    shutdown -h now || true
+  fi
+  exit "$rc"
+}
+trap finish EXIT
+
+if [[ "${GEV_GUEST_LOCAL_TEST:-0}" != "1" ]]; then
+  ( while sleep 60; do gcloud storage cp "$W/out/guest.log" "$RUN_URI/out/guest.log" --quiet >/dev/null 2>&1 || true; done ) &
+  HB=$!
+fi
+
+T0=$(date +%s)
+PHASE="fetch_bundle"
+if [[ "${GEV_GUEST_LOCAL_TEST:-0}" != "1" ]]; then
+  gcloud storage cp "$RUN_URI/bundle.tgz" "$W/"
+  tar -C "$W" -xzf "$W/bundle.tgz"
+  gcloud storage rsync "$XLA_CACHE" "$W/xla" --recursive --quiet || true
+fi
+
+PHASE="install_jax"
+PY="${GEV_GUEST_PYTHON:-}"
+if [[ -z "$PY" ]]; then
+  if curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/opt/uv sh; then
+    if /opt/uv/uv venv -p 3.12 "$W/venv" && /opt/uv/uv pip install -p "$W/venv/bin/python" "jax[tpu]" numpy scipy; then
+      PY="$W/venv/bin/python"
+    fi
+  fi
+fi
+if [[ -z "$PY" ]]; then
+  python3 -m pip install -q "jax[tpu]" scipy -f https://storage.googleapis.com/jax-releases/libtpu_releases.html
+  PY=python3
+fi
+echo "install_s=$(( $(date +%s) - T0 ))" > "$W/out/phase_times.txt"
+
+export JAX_COMPILATION_CACHE_DIR="$W/xla"
+export JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECS=0
+
+PHASE="device_proof"
+"$PY" - "$RUN_ID" "$EXPECTED_CHIPS" "$W/out/devices.json" <<'PY'
+import datetime, json, sys
+import jax
+
+run_id = sys.argv[1]
+expected_chips = int(sys.argv[2])
+out_path = sys.argv[3]
+devs = jax.devices()
+backend = str(jax.default_backend())
+kind = str(devs[0].device_kind) if devs else ""
+info = {
+    "run_id": run_id,
+    "utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "devices": [str(x) for x in devs],
+    "device_kind": kind,
+    "backend": backend,
+    "count": len(devs),
+    "jax": jax.__version__,
+}
+print(devs)
+with open(out_path, "w", encoding="utf-8") as fh:
+    json.dump(info, fh, indent=1)
+if backend.lower() != "tpu" or len(devs) != expected_chips or "tpu" not in kind.lower():
+    sys.stderr.write(f"device proof failed: backend={backend!r} count={len(devs)} expected={expected_chips} kind={kind!r}\n")
+    sys.exit(7)
+PY
+
+PHASE="trace_lod"
+T1=$(date +%s)
+"$PY" trace_lod_jax.py --traces traces/*.jsonl --out-dir "$W/out" --expect-chips "$EXPECTED_CHIPS" 2>&1 | tee "$W/out/trace_lod.log"
+echo "trace_lod_s=$(( $(date +%s) - T1 ))" >> "$W/out/phase_times.txt"
+
+PHASE="complete"
+GUEST
+
+render_startup() { # $1=zone $2=chips $3=qr_name $4=node_name
+  sed \
+    -e "s#__HARD_CAP_MIN__#${HARD_CAP_MIN}#g" \
+    -e "s#__RUN_URI__#${RUN_URI}#g" \
+    -e "s#__RUN_ID__#${RUN_ID}#g" \
+    -e "s#__XLA_CACHE__#${XLA_CACHE}#g" \
+    -e "s#__PROJECT__#${PROJECT}#g" \
+    -e "s#__ZONE__#$1#g" \
+    -e "s#__CHIPS__#$2#g" \
+    -e "s#__QR_NAME__#$3#g" \
+    -e "s#__NODE_NAME__#$4#g" \
+    "$WORK/startup.tmpl" >"$WORK/startup.sh"
+}
+
+if [[ -n "$PRINT_GUEST_OUT" ]]; then
+  render_startup "us-south1-a" "$PRINT_GUEST_CHIPS" "$(qr_name_for dal6e4)" "$(node_name_for dal6e4)"
+  bash -n "$WORK/startup.sh"
+  cp "$WORK/startup.sh" "$PRINT_GUEST_OUT"
+  chmod +x "$PRINT_GUEST_OUT"
+  rm -rf "$WORK"
+  exit 0
+fi
+
+# ---- bundle -----------------------------------------------------------------------------------
+mkdir -p "$WORK/bundle/traces"
+cp "$HERE"/tpu_common.py "$HERE"/trace_lod_jax.py "$WORK/bundle/"
+cp "$TRACES_DIR"/*.jsonl "$WORK/bundle/traces/"
+tar -C "$WORK/bundle" -czf "$WORK/bundle.tgz" .
+
+build_create_cmd() { # zone accel runtime qr_name node_name
+  local zone="$1" accel="$2" runtime="$3" qr_name="$4" node_name="$5"
+  if [[ "$MODE" == "queued" ]]; then
+    CREATE=(
+      "$GCLOUD" compute tpus queued-resources create "$qr_name"
+      --project="$PROJECT" --zone="$zone" --node-id="$node_name"
+      --accelerator-type="$accel" --runtime-version="$runtime"
+      --spot --internal-ips --valid-until-duration="${QUEUE_WAIT_MIN}m"
+      --scopes=https://www.googleapis.com/auth/cloud-platform
+      --labels="$LABELS"
+      --metadata-from-file=startup-script="$WORK/startup.sh"
+      --async --quiet
+    )
+  else
+    CREATE=(
+      "$GCLOUD" compute tpus tpu-vm create "$node_name"
+      --project="$PROJECT" --zone="$zone"
+      --accelerator-type="$accel" --version="$runtime"
+      --spot --internal-ips
+      --scopes=https://www.googleapis.com/auth/cloud-platform
+      --labels="$LABELS"
+      --metadata-from-file=startup-script="$WORK/startup.sh"
+      --quiet
+    )
+  fi
+}
+
+if (( DRY_RUN )); then
+  log "DRY RUN (mode=$MODE): run_id=$RUN_ID bundle=$(du -h "$WORK/bundle.tgz" | cut -f1) uri=$RUN_URI"
+  for c in "${CANDIDATES[@]}"; do
+    IFS='|' read -r z a rt chips pr tag <<<"$c"
+    [[ -z "$ONLY" || "$ONLY" == "$z|$a" ]] || continue
+    nn="$(node_name_for "$tag")"
+    qn="$(qr_name_for "$tag")"
+    render_startup "$z" "$chips" "$([[ "$MODE" == "queued" ]] && echo "$qn" || echo "")" "$nn"
+    bash -n "$WORK/startup.sh" || exit 1
+    build_create_cmd "$z" "$a" "$rt" "$qn" "$nn"
+    printf '%s  ~$%.3f/hr  ' "$c" "$(python3 -c 'import sys; print(float(sys.argv[1])*int(sys.argv[2]))' "$pr" "$chips")"
+    printf '%q ' "${CREATE[@]}"; echo
+  done
+  log "guest script syntax ok; all watchdog validations ok"
+  rm -rf "$WORK"
+  exit 0
+fi
+
+# ---- explicit NOT_FOUND + ownership helpers ---------------------------------------------------
+DESC_STATUS=""
+DESC_STATE=""
+DESC_SPRINT=""
+DESC_RUN_ID=""
+
+describe_resource() { # kind(qr|vm) zone name
+  local kind="$1" zone="$2" name="$3" rc=0
+  DESC_STATUS="ERROR"; DESC_STATE=""; DESC_SPRINT=""; DESC_RUN_ID=""
+  if [[ "$kind" == "qr" ]]; then
+    "$GCLOUD" compute tpus queued-resources describe "$name" \
+      --project="$PROJECT" --zone="$zone" --format=json \
+      >"$WORK/desc.out" 2>"$WORK/desc.err" || rc=$?
+  else
+    "$GCLOUD" compute tpus tpu-vm describe "$name" \
+      --project="$PROJECT" --zone="$zone" --format=json \
+      >"$WORK/desc.out" 2>"$WORK/desc.err" || rc=$?
+  fi
+  local parsed
+  parsed="$(python3 - "$kind" "$rc" "$WORK/desc.out" "$WORK/desc.err" <<'PY'
+import json, sys
+
+kind, rc, out_p, err_p = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+AUTH_NET_MARKERS = (
+    "UNAUTHENTICATED", "PERMISSION_DENIED", "Reauthentication", "reauthenticate", "401", "403",
+    "Could not resolve host", "UNAVAILABLE", "DEADLINE_EXCEEDED", "timeout", "timed out",
+    "Connection", "SSL", "gcloud not found", "HTTPError 5", "Internal error", "RESOURCE_EXHAUSTED",
+)
+NOT_FOUND_MARKERS = ("NOT_FOUND", "was not found", "HTTPError 404", "does not exist")
+
+if rc == 0:
+    try:
+        data = json.loads(open(out_p, encoding="utf-8").read() or "{}")
+    except Exception:
+        print("ERROR|unparseable_json||")
+        sys.exit(0)
+    if kind == "qr":
+        state = str(((data.get("state") or {}).get("state")) or "")
+        specs = (data.get("tpu") or {}).get("nodeSpec")
+        first = specs[0] if isinstance(specs, list) and specs and isinstance(specs[0], dict) else {}
+        node = first.get("node") if isinstance(first.get("node"), dict) else {}
+        labels = node.get("labels") or data.get("labels") or {}
+    else:
+        state = str(data.get("state") or "")
+        labels = data.get("labels") or {}
+    sprint = str(labels.get("sprint", "")) if isinstance(labels, dict) else ""
+    run_id = str(labels.get("run-id", "")) if isinstance(labels, dict) else ""
+    print(f"EXISTS|{state}|{sprint}|{run_id}")
+else:
+    err = open(err_p, encoding="utf-8", errors="replace").read()
+    if any(m in err for m in AUTH_NET_MARKERS):
+        print("ERROR|auth_or_net||")
+    elif any(m in err for m in NOT_FOUND_MARKERS):
+        print("NOT_FOUND|||")
+    else:
+        print("ERROR|unknown||")
+PY
+)"
+  IFS='|' read -r DESC_STATUS DESC_STATE DESC_SPRINT DESC_RUN_ID <<<"$parsed"
+}
+
+OWNED_RESOURCES=()  # entries: "kind|zone|name" — appended ONLY after verified acquisition
+register_owned() { # kind zone name
+  local entry="$1|$2|$3"
+  local existing
+  for existing in "${OWNED_RESOURCES[@]:-}"; do
+    [[ "$existing" == "$entry" ]] && return 0
+  done
+  OWNED_RESOURCES+=("$entry")
+}
+
+delete_if_owned() { # kind zone name
+  local kind="$1" zone="$2" name="$3"
+  local nf_streak=0 poll=0
+  while (( poll <= CLEANUP_MAX_POLLS )); do
+    describe_resource "$kind" "$zone" "$name"
+    case "$DESC_STATUS" in
+      NOT_FOUND)
+        nf_streak=$((nf_streak + 1))
+        if (( nf_streak >= 2 )); then
+          log "cleanup: confirmed $kind/$name in $zone GONE (2x NOT_FOUND)"
+          return 0
+        fi
+        ;;
+      EXISTS)
+        nf_streak=0
+        if [[ "$DESC_SPRINT" != "gev-opt" || "$DESC_RUN_ID" != "$RUN_ID_LABEL" ]]; then
+          log "SAFETY REFUSAL: $kind/$name in $zone has labels sprint=$DESC_SPRINT run-id=$DESC_RUN_ID (expected gev-opt/$RUN_ID_LABEL); refusing to delete!"
+          return 1
+        fi
+        log "cleanup: deleting owned $kind/$name in $zone (state=$DESC_STATE, run-id=$DESC_RUN_ID)"
+        if [[ "$kind" == "qr" ]]; then
+          "$GCLOUD" compute tpus queued-resources delete "$name" \
+            --project="$PROJECT" --zone="$zone" --force --quiet >/dev/null 2>&1 || true
+        else
+          "$GCLOUD" compute tpus tpu-vm delete "$name" \
+            --project="$PROJECT" --zone="$zone" --quiet >/dev/null 2>&1 || true
+        fi
+        ;;
+      ERROR)
+        nf_streak=0
+        log "cleanup: transient describe ERROR for $kind/$name in $zone (never assuming deleted; retry $poll/$CLEANUP_MAX_POLLS)"
+        ;;
+    esac
+    poll=$((poll + 1))
+    (( poll <= CLEANUP_MAX_POLLS )) && sleep "$CLEANUP_SLEEP_S"
+  done
+  log "WARNING: cleanup could not confirm 2x NOT_FOUND for $kind/$name in $zone"
+  return 1
+}
+
+ACTIVE_ZONE=""; ACTIVE_ACCEL=""; ACTIVE_CHIPS=""; ACTIVE_PRICE_HR=""
+ACTIVE_QR=""; ACTIVE_NODE=""; CREATED_AT=""
+
+cleanup() {
+  local rc=$?
+  set +e
+  # Delete owned QRs first (--force), then owned VMs.
+  local entry kind zone name
+  for entry in "${OWNED_RESOURCES[@]:-}"; do
+    [[ -n "$entry" ]] || continue
+    IFS='|' read -r kind zone name <<<"$entry"
+    [[ "$kind" == "qr" ]] && delete_if_owned "$kind" "$zone" "$name"
+  done
+  for entry in "${OWNED_RESOURCES[@]:-}"; do
+    [[ -n "$entry" ]] || continue
+    IFS='|' read -r kind zone name <<<"$entry"
+    [[ "$kind" == "vm" ]] && delete_if_owned "$kind" "$zone" "$name"
+  done
+  if [[ -n "$CREATED_AT" && -n "$ACTIVE_PRICE_HR" ]]; then
+    local secs=$(( $(date +%s) - CREATED_AT ))
+    (( secs < 60 )) && secs=60
+    python3 - "$secs" "$ACTIVE_PRICE_HR" "$ACTIVE_ZONE" "$ACTIVE_ACCEL" "$RUN_ID" "$RESULTS/spend.json" <<'PY' || true
+import json, sys
+s, p = int(sys.argv[1]), float(sys.argv[2])
+json.dump({
+    "run_id": sys.argv[5],
+    "zone": sys.argv[3],
+    "accelerator": sys.argv[4],
+    "tpu_billed_window_s": s,
+    "price_per_hr": p,
+    "est_usd": round(s / 3600 * p, 4),
+    "price_basis": "Cloud Billing Catalog 6F81-5844-456A Spot rate (min 60s), estimated not billing-verified",
+}, open(sys.argv[6], "w"), indent=1)
+print(f"spend: {s}s x ${p}/hr = ${s / 3600 * p:.3f}")
+PY
+  fi
+  rm -rf "$WORK"
+  exit "$rc"
+}
+trap cleanup EXIT INT TERM HUP
+
+# ---- live execution ---------------------------------------------------------------------------
+mkdir -p "$RESULTS"
+"$GCLOUD" storage cp "$WORK/bundle.tgz" "$RUN_URI/bundle.tgz" --quiet
+
+ACQUIRED=0
+RACE=()    # candidate rows whose QR was created
+ALIVE=()   # 1 while that QR may still activate
+for c in "${CANDIDATES[@]}"; do
+  IFS='|' read -r ZONE ACCEL RUNTIME CHIPS PRICE TAG <<<"$c"
+  [[ -z "$ONLY" || "$ONLY" == "$ZONE|$ACCEL" ]] || continue
+  NODE_NAME="$(node_name_for "$TAG")"
+  QR_NAME="$(qr_name_for "$TAG")"
+  # Pre-create gate: require EXPLICIT NOT_FOUND (never treat ERROR as absence!)
+  describe_resource qr "$ZONE" "$QR_NAME"
+  if [[ "$DESC_STATUS" != "NOT_FOUND" ]]; then
+    log "pre-check skip $ZONE/$QR_NAME: describe returned $DESC_STATUS ($DESC_STATE); never reusing/deleting"
+    continue
+  fi
+  describe_resource vm "$ZONE" "$NODE_NAME"
+  if [[ "$DESC_STATUS" != "NOT_FOUND" ]]; then
+    log "pre-check skip $ZONE/$NODE_NAME: describe returned $DESC_STATUS ($DESC_STATE); never reusing/deleting"
+    continue
+  fi
+  render_startup "$ZONE" "$CHIPS" "$QR_NAME" "$NODE_NAME"
+  build_create_cmd "$ZONE" "$ACCEL" "$RUNTIME" "$QR_NAME" "$NODE_NAME"
+  log "racing queued $ACCEL in $ZONE: qr=$QR_NAME node=$NODE_NAME run=$RUN_ID"
+  create_rc=0
+  "${CREATE[@]}" 2>"$WORK/create.err" || create_rc=$?
+  if (( create_rc != 0 )); then
+    tail -n 6 "$WORK/create.err" >&2 || true
+    describe_resource qr "$ZONE" "$QR_NAME"
+    if [[ "$DESC_STATUS" == "EXISTS" && "$DESC_SPRINT" == "gev-opt" && "$DESC_RUN_ID" == "$RUN_ID_LABEL" ]]; then
+      register_owned qr "$ZONE" "$QR_NAME"
+      delete_if_owned qr "$ZONE" "$QR_NAME" || true
+    elif [[ "$DESC_STATUS" == "EXISTS" ]]; then
+      log "SAFETY: $QR_NAME exists with foreign labels (sprint=$DESC_SPRINT run-id=$DESC_RUN_ID); NOT deleting"
+    fi
+    continue
+  fi
+  register_owned qr "$ZONE" "$QR_NAME"
+  register_owned vm "$ZONE" "$NODE_NAME"
+  RACE+=("$c")
+  ALIVE+=(1)
+done
+(( ${#RACE[@]} )) || { log "no QR could be created"; exit 6; }
+
+cancel_race() { # $1 = index to keep (-1 for none); cancels every other raced QR + node by exact name
+  local j
+  for j in "${!RACE[@]}"; do
+    [[ "$j" == "$1" ]] && continue
+    IFS='|' read -r z _ _ _ _ t <<<"${RACE[$j]}"
+    log "race: cancelling $(qr_name_for "$t") in $z"
+    delete_if_owned qr "$z" "$(qr_name_for "$t")" || true
+    delete_if_owned vm "$z" "$(node_name_for "$t")" || true
+    ALIVE[$j]=0
+  done
+}
+
+q_deadline=$(( $(date +%s) + QUEUE_WAIT_MIN * 60 ))
+WIN=-1
+while (( WIN < 0 )); do
+  any_alive=0
+  for i in "${!RACE[@]}"; do
+    (( ALIVE[i] )) || continue
+    IFS='|' read -r ZONE ACCEL RUNTIME CHIPS PRICE TAG <<<"${RACE[$i]}"
+    describe_resource qr "$ZONE" "$(qr_name_for "$TAG")"
+    case "$DESC_STATUS" in
+      EXISTS)
+        log "qr $(qr_name_for "$TAG") ($ZONE $ACCEL) state=$DESC_STATE"
+        case "$DESC_STATE" in
+          ACTIVE) WIN=$i; break ;;
+          FAILED|SUSPENDED|DELETING) ALIVE[$i]=0 ;;
+        esac
+        ;;
+      NOT_FOUND) log "qr $(qr_name_for "$TAG") ($ZONE $ACCEL) NOT_FOUND: dropped by the queue"; ALIVE[$i]=0 ;;
+      ERROR) log "qr $(qr_name_for "$TAG") transient describe ERROR" ;;
+    esac
+    (( ALIVE[i] )) && any_alive=1
+  done
+  (( WIN >= 0 )) && break
+  (( any_alive )) || { log "every raced QR ended before ACTIVE"; break; }
+  if (( $(date +%s) >= q_deadline )); then log "queue wait (${QUEUE_WAIT_MIN}m) expired before any ACTIVE"; break; fi
+  sleep "$QR_POLL_SLEEP_S"
+done
+if (( WIN >= 0 )); then
+  CREATED_AT=$(date +%s)
+  IFS='|' read -r ACTIVE_ZONE ACTIVE_ACCEL _ ACTIVE_CHIPS PRICE TAG <<<"${RACE[$WIN]}"
+  ACTIVE_QR="$(qr_name_for "$TAG")"; ACTIVE_NODE="$(node_name_for "$TAG")"
+  ACTIVE_PRICE_HR="$(python3 -c 'import sys; print(round(float(sys.argv[1])*int(sys.argv[2]),6))' "$PRICE" "$ACTIVE_CHIPS")"
+  log "race won by $ACTIVE_ACCEL in $ACTIVE_ZONE; cancelling losers now"
+  cancel_race "$WIN"
+  ACQUIRED=1
+else
+  cancel_race -1
+fi
+
+(( ACQUIRED )) || { log "no approved candidate acquired capacity (mode=$MODE)"; exit 6; }
+log "acquired $ACTIVE_ACCEL in $ACTIVE_ZONE (~\$${ACTIVE_PRICE_HR}/hr, node=$ACTIVE_NODE); polling for DONE.json"
+
+deadline=$(( CREATED_AT + POLL_DEADLINE_MIN * 60 ))
+miss=0
+while :; do
+  if "$GCLOUD" storage ls "$RUN_URI/DONE.json" >/dev/null 2>&1; then
+    log "DONE.json present in $RUN_URI"
+    break
+  fi
+  describe_resource vm "$ACTIVE_ZONE" "$ACTIVE_NODE"
+  case "$DESC_STATUS" in
+    EXISTS)
+      miss=0
+      case "$DESC_STATE" in
+        PREEMPTED|TERMINATED) log "TPU VM state $DESC_STATE before DONE"; break ;;
+      esac
+      ;;
+    NOT_FOUND)
+      miss=$((miss + 1))
+      log "VM describe NOT_FOUND ($miss/2)"
+      (( miss >= 2 )) && { log "TPU VM gone before DONE"; break; }
+      ;;
+    ERROR)
+      miss=0
+      log "transient VM describe ERROR (ignored)"
+      ;;
+  esac
+  (( $(date +%s) > deadline )) && { log "poll deadline hit"; break; }
+  sleep "$DONE_POLL_SLEEP_S"
+done
+
+sleep 2
+"$GCLOUD" storage cp -r "$RUN_URI/out/*" "$RESULTS/" --quiet || true
+"$GCLOUD" storage cp "$RUN_URI/DONE.json" "$RESULTS/DONE.json" --quiet || true
+printf '%s\n' "$RUN_URI" >"$RESULTS/run_uri.txt"
+log "verifying trace-lod receipts"
+python3 - "$RESULTS" "$ACTIVE_CHIPS" "$RUN_ID" <<'PY'
+import json, sys
+from pathlib import Path
+res, chips, run_id = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+done = json.loads((res / "DONE.json").read_text())
+dev = json.loads((res / "devices.json").read_text())
+search = json.loads((res / "search.json").read_text())
+gov = json.loads((res / "governor_params.json").read_text())
+fit = json.loads((res / "fit.json").read_text())
+assert done["exit_code"] == 0 and done["run_id"] == run_id, done
+assert dev["backend"] == "tpu" and dev["device_count"] == chips, dev
+assert search["mesh"]["size"] == chips and search["worlds"] >= 10000, search["mesh"]
+assert search["float64_parity_max_abs"] < 2e-3, search["float64_parity_max_abs"]
+assert gov["schema"] == "gev-opt-tpu-trace-lod/1"
+print(json.dumps({"verified": True, "device_kind": dev["device_kind"], "chips": dev["device_count"],
+                  "worlds": search["worlds"], "parity": search["float64_parity_max_abs"],
+                  "holdout": fit["holdout"]}, indent=1))
+PY

@@ -1,0 +1,273 @@
+{
+  "worlds": 10000,
+  "members": 16,
+  "world_member_pairs": 160000,
+  "population": 1024,
+  "iters": 40,
+  "mesh": {
+    "axis": "w",
+    "size": 4
+  },
+  "world_sharding": "NamedSharding(mesh=Mesh('w': 4, axis_types=(Auto,)), spec=P('w',), memory_kind=device)",
+  "compile_s": 10.454634563000013,
+  "eval_s": 18.704070480000013,
+  "surrogate_rows_per_s": 350383624.0890809,
+  "float64_parity_max_abs": 1.205174262608466e-6,
+  "parity_candidates": 16,
+  "history": [
+    {
+      "iter": 0,
+      "best_obj": 0.0,
+      "elite_mean_obj": 0.9156638465231541,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 1,
+      "best_obj": 0.0,
+      "elite_mean_obj": 0.6255650295007464,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 2,
+      "best_obj": 0.0,
+      "elite_mean_obj": 0.4079313082180772,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 3,
+      "best_obj": 0.0,
+      "elite_mean_obj": 0.26837386563011234,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 4,
+      "best_obj": 0.0,
+      "elite_mean_obj": 0.16116107586230718,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 5,
+      "best_obj": -0.012648611307144161,
+      "elite_mean_obj": 0.08234994044308278,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 6,
+      "best_obj": -0.07571865659952164,
+      "elite_mean_obj": 0.02928899716534743,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 7,
+      "best_obj": -0.07571865659952164,
+      "elite_mean_obj": -0.020822253843294638,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 8,
+      "best_obj": -0.0899534717798233,
+      "elite_mean_obj": -0.056618967453054336,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 9,
+      "best_obj": -0.0985588686466217,
+      "elite_mean_obj": -0.0808368641833464,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 10,
+      "best_obj": -0.10294693005084991,
+      "elite_mean_obj": -0.0935111493176105,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 11,
+      "best_obj": -0.10519389379024505,
+      "elite_mean_obj": -0.10142591700250027,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 12,
+      "best_obj": -0.1062170135974884,
+      "elite_mean_obj": -0.10412672466507146,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 13,
+      "best_obj": -0.10660477161407471,
+      "elite_mean_obj": -0.10603891194918576,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 14,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10656903081781724,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 15,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 16,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 17,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 18,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 19,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 20,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 21,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 22,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 23,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 24,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 25,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 26,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 27,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 28,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 29,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 30,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 31,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 32,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 33,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 34,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 35,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 36,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 37,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 38,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    },
+    {
+      "iter": 39,
+      "best_obj": -0.10831571412086487,
+      "elite_mean_obj": -0.10831571412086484,
+      "ctrl_obj": 0.0
+    }
+  ],
+  "total_s": 139.250683171,
+  "device": {
+    "backend": "tpu",
+    "device_count": 4,
+    "devices": [
+      "TPU_0(process=0,(0,0,0,0))",
+      "TPU_1(process=0,(1,0,0,0))",
+      "TPU_2(process=0,(0,1,0,0))",
+      "TPU_3(process=0,(1,1,0,0))"
+    ],
+    "device_kind": "TPU v6 lite",
+    "jax_version": "0.12.1",
+    "process_count": 1
+  }
+}

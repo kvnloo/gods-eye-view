@@ -800,3 +800,103 @@ test('the guard installs on the viewer and hands back its disposer', () => {
   assert.equal(scene.postUpdate.numberOfListeners, 0);
   assert.equal(handoffs.size, 0);
 });
+
+test('parked 3D frames leave camera direction, up, and right bit-identical', () => {
+  const s = realControllerScene(450_000);
+  try {
+    s.camera.setView({
+      destination: Cesium.Cartesian3.fromDegrees(139.6917, 35.6895, 450_000),
+      orientation: { heading: 1.2, pitch: -1.1, roll: 0 },
+    });
+    // Prime the guard on one frame, then capture exact parked vectors.
+    s.frame();
+    const d0 = {
+      x: s.camera.direction.x,
+      y: s.camera.direction.y,
+      z: s.camera.direction.z,
+    };
+    const u0 = { x: s.camera.up.x, y: s.camera.up.y, z: s.camera.up.z };
+    const r0 = {
+      x: s.camera.right.x,
+      y: s.camera.right.y,
+      z: s.camera.right.z,
+    };
+    for (let i = 0; i < 60; i++) s.frame();
+    assert.deepEqual(
+      {
+        x: s.camera.direction.x,
+        y: s.camera.direction.y,
+        z: s.camera.direction.z,
+      },
+      d0,
+      'direction mutated across parked frames',
+    );
+    assert.deepEqual(
+      { x: s.camera.up.x, y: s.camera.up.y, z: s.camera.up.z },
+      u0,
+      'up mutated across parked frames',
+    );
+    assert.deepEqual(
+      { x: s.camera.right.x, y: s.camera.right.y, z: s.camera.right.z },
+      r0,
+      'right mutated across parked frames',
+    );
+  } finally {
+    s.dispose();
+  }
+});
+
+test('non-3D scenes still read Cesium camera orientation getters', () => {
+  let reads = 0;
+  const camera = {
+    position: Cesium.Cartesian3.fromDegrees(0, 0, 1_000_000),
+    positionCartographic: { height: 1_000_000 },
+    positionWC: Cesium.Cartesian3.fromDegrees(0, 0, 1_000_000),
+    directionWC: Cesium.Cartesian3.clone(Cesium.Cartesian3.UNIT_Z),
+    upWC: Cesium.Cartesian3.clone(Cesium.Cartesian3.UNIT_Y),
+    transform: Cesium.Matrix4.clone(Cesium.Matrix4.IDENTITY),
+    get heading() {
+      reads++;
+      return 0.25;
+    },
+    get pitch() {
+      reads++;
+      return -1.0;
+    },
+    get roll() {
+      reads++;
+      return 0;
+    },
+  };
+  const scene = {
+    mode: Cesium.SceneMode.SCENE2D,
+    screenSpaceCameraController: {
+      maximumZoomDistance: Infinity,
+      zoomEventTypes: [],
+    },
+    preRender: new Cesium.Event(),
+    postUpdate: new Cesium.Event(),
+  };
+  const dispose = installZoomOutGuard(
+    { scene, camera, canvas: new EventTarget() },
+    {
+      subscribeCameraHandoff: () => () => {},
+      createAggregator: () => ({
+        isMoving: () => false,
+        reset() {},
+        destroy() {},
+      }),
+    },
+  );
+  try {
+    reads = 0;
+    scene.preRender.raiseEvent(scene);
+    assert.equal(
+      reads,
+      3,
+      'expected heading, pitch, roll getter reads outside 3D',
+    );
+  } finally {
+    dispose();
+  }
+});

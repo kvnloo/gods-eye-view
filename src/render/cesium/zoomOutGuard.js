@@ -6,6 +6,7 @@
  * controller's own input, so it lives in the adapter.
  */
 import * as Cesium from 'cesium';
+import { headingPitchRollOf } from './common.js';
 import { cameraFlightActive } from './internals.js';
 
 /** Whole-Earth input limit; explicit camera destinations can go farther. */
@@ -132,9 +133,12 @@ export function installZoomOutGuard(
 
   let lastHeight = camera.positionCartographic?.height;
   let lastPosition = Cesium.Cartesian3.clone(camera.position);
-  let lastHeading = camera.heading;
-  let lastPitch = camera.pitch;
-  let lastRoll = camera.roll;
+  const enuScratch = new Cesium.Matrix4();
+  let {
+    heading: lastHeading,
+    pitch: lastPitch,
+    roll: lastRoll,
+  } = headingPitchRollOf(scene, camera, enuScratch);
   let zoomingOut = false;
   let settling = false;
   const cancel = () => {
@@ -146,6 +150,7 @@ export function installZoomOutGuard(
     const height = camera.positionCartographic?.height;
     const climbing = height > lastHeight + HEIGHT_EPSILON_M;
     const descending = height < lastHeight - HEIGHT_EPSILON_M;
+    let orientation;
     try {
       if (
         scene.mode !== Cesium.SceneMode.SCENE3D ||
@@ -165,6 +170,8 @@ export function installZoomOutGuard(
         // A genuine outward gesture can be blocked by the controller's ceiling.
         settling = true;
       }
+      const currentOrientation = () =>
+        (orientation ??= headingPitchRollOf(scene, camera, enuScratch));
       if (climbing) {
         if (!zoomingOut) return;
         settling = true;
@@ -173,36 +180,39 @@ export function installZoomOutGuard(
         // Outward inertia can lower altitude when Cesium clamps slant range at
         // the ceiling. Finish that correction; fresh inward input cancels above.
         // A stationary correction owns only the pose it last produced.
-        if (
-          !input.outward &&
-          ((!descending &&
-            !Cesium.Cartesian3.equals(camera.position, lastPosition)) ||
-            Math.abs(Cesium.Math.negativePiToPi(camera.heading - lastHeading)) >
+        if (!input.outward) {
+          const { heading, pitch, roll } = currentOrientation();
+          if (
+            (!descending &&
+              !Cesium.Cartesian3.equals(camera.position, lastPosition)) ||
+            Math.abs(Cesium.Math.negativePiToPi(heading - lastHeading)) >
               1e-10 ||
-            Math.abs(camera.pitch - lastPitch) > 1e-10 ||
-            Math.abs(Cesium.Math.negativePiToPi(camera.roll - lastRoll)) >
-              1e-10)
-        )
-          settling = false;
+            Math.abs(pitch - lastPitch) > 1e-10 ||
+            Math.abs(Cesium.Math.negativePiToPi(roll - lastRoll)) > 1e-10
+          )
+            settling = false;
+        }
         if (!settling) return;
       }
       const maxPitch = maxPitchForHeight(height);
-      if (maxPitch === null || !(camera.pitch > maxPitch)) {
+      const { heading, pitch: currentPitch, roll } = currentOrientation();
+      if (maxPitch === null || !(currentPitch > maxPitch)) {
         settling = false;
       } else {
-        const error = maxPitch - camera.pitch;
+        const error = maxPitch - currentPitch;
         const easedPitch =
           Math.abs(error) <= PITCH_SNAP_RAD
             ? maxPitch
-            : camera.pitch + error * PITCH_EASE;
+            : currentPitch + error * PITCH_EASE;
         // A large wheel step must not leave the view above the limb while easing.
         const limbPitch = -Math.acos(
           EARTH_RADIUS_M / (EARTH_RADIUS_M + height),
         );
         const pitch = Math.min(easedPitch, limbPitch);
         camera.setView({
-          orientation: { heading: camera.heading, pitch, roll: camera.roll },
+          orientation: { heading, pitch, roll },
         });
+        orientation = undefined;
         settling = pitch > maxPitch;
       }
       // Observe the end of inertia too; no arbitrary timeout cuts off a long zoom.
@@ -210,9 +220,11 @@ export function installZoomOutGuard(
     } finally {
       lastHeight = camera.positionCartographic?.height;
       lastPosition = Cesium.Cartesian3.clone(camera.position, lastPosition);
-      lastHeading = camera.heading;
-      lastPitch = camera.pitch;
-      lastRoll = camera.roll;
+      const finalOrientation =
+        orientation ?? headingPitchRollOf(scene, camera, enuScratch);
+      lastHeading = finalOrientation.heading;
+      lastPitch = finalOrientation.pitch;
+      lastRoll = finalOrientation.roll;
     }
   };
   const removePreRender = scene.preRender.addEventListener(guard);

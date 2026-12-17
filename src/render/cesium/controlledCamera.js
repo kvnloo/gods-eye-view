@@ -27,7 +27,7 @@
  */
 import * as Cesium from 'cesium';
 import { acquireCameraInput } from './cameraInput.js';
-import { sameEye } from './common.js';
+import { measureAnglesInPlace, sameEye } from './common.js';
 import { reuseEyeGroundHeight } from './eyeGroundHeight.js';
 
 /**
@@ -95,6 +95,9 @@ export function createControlledCamera({
 }) {
   const camera = scene.camera;
   const canvas = scene.canvas;
+  // Heading, pitch and roll read by layers then leave the camera where it
+  // stands, and the pose kept for it (below) stays kept.
+  const ownAngles = measureAnglesInPlace(scene, camera);
   /** The eye last written, while Cesium's camera still stands there. */
   let written = null;
   /** The vertical field of view last written, and the aspect it was for. */
@@ -271,6 +274,7 @@ export function createControlledCamera({
         made.destroy();
       } finally {
         ownInput.release();
+        ownAngles?.();
         if (!scene.isDestroyed?.()) giveBackGroundHeight();
         if (own && ownCollision !== undefined && !scene.isDestroyed?.())
           own.enableCollisionDetection = ownCollision;

@@ -551,11 +551,16 @@ test('a pose measures heading, pitch and roll as Cesium does, and leaves the cam
     const before = bits();
     const pose = port.pose();
     assert.deepEqual(bits(), before, 'the camera is not moved to measure it');
-    // Cesium's own reads move the camera there and back three times; the
-    // first, heading, is read as the pose reads it.
-    const heading = camera.heading;
-    const pitch = camera.pitch;
-    const roll = camera.roll;
+    // Cesium's own reads (the port gives the camera its own, which leave
+    // it be) move the camera there and back three times; the first,
+    // heading, is read as the pose reads it.
+    const native = (name) =>
+      Object.getOwnPropertyDescriptor(Cesium.Camera.prototype, name).get.call(
+        camera,
+      );
+    const heading = native('heading');
+    const pitch = native('pitch');
+    const roll = native('roll');
     assert.equal(pose.heading, heading, `heading ${k}`);
     assert.ok(
       pose.pitch >= -Math.PI / 2 && pose.pitch <= Math.PI / 2,

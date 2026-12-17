@@ -1336,6 +1336,7 @@
   "src/render/stub/stub.test.mjs",
   "src/render/conformance/scenes.test.mjs",
   "src/render/cesium/cameraGoldens.test.mjs",
+  "src/render/cesium/cameraAngles.test.mjs",
   "scripts/record-camera-goldens.mjs",
   "server/standalone/conformance-references.js",
   "dev/conformance/index.html",

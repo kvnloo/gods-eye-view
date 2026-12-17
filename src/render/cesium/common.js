@@ -1,7 +1,8 @@
 /**
  * @module render/cesium/common
- * @description What the Cesium ports share: the contract's listener rules
- * and its positions as Cesium's.
+ * @description What the Cesium ports share: the contract's listener rules,
+ * its positions as Cesium's, and a camera's heading, pitch and roll read
+ * without moving it.
  */
 import * as Cesium from 'cesium';
 
@@ -198,4 +199,201 @@ export function pickEllipsoidAt(scene, camera, x, y) {
   if (!hit) return undefined;
   const t = hit.start > 0 ? hit.start : hit.stop;
   return Cesium.Ray.getPoint(ray, t, new Cesium.Cartesian3());
+}
+
+/**
+ * The east, north and up axes at the eye, as `eastNorthUpAt` last put them:
+ * east x, y and z, north x, y and z, then up x, y and z.
+ */
+const enuAxes = new Float64Array(9);
+
+/**
+ * The eye's direction, up and right in the east-north-up frame at the
+ * eye, as `measureInEastNorthUp` last put them: direction x, y and z, up
+ * x, y and z, then right z.
+ */
+const enuEye = new Float64Array(7);
+
+/**
+ * Puts the east-north-up axes at `p` into `enuAxes`, as Cesium's
+ * `Transforms.eastNorthUpToFixedFrame` computes them (the same arithmetic
+ * in the same order), without the scratch objects it allocates into.
+ */
+function eastNorthUpAt(p, ellipsoid) {
+  const a = enuAxes;
+  const near = Cesium.Math.EPSILON14;
+  if (Math.abs(p.x) <= near && Math.abs(p.y) <= near) {
+    // At the centre and at the poles Cesium uses fixed axes, turned over
+    // south of the equator (which makes -0s of its zeros there).
+    const s = Math.abs(p.z) <= near ? 1 : Math.sign(p.z);
+    a[0] = 0;
+    a[1] = 1;
+    a[2] = 0;
+    a[3] = -1 * s;
+    a[4] = 0 * s;
+    a[5] = 0 * s;
+    a[6] = 0 * s;
+    a[7] = 0 * s;
+    a[8] = 1 * s;
+    return;
+  }
+  const r = ellipsoid.oneOverRadiiSquared;
+  let ux = p.x * r.x;
+  let uy = p.y * r.y;
+  let uz = p.z * r.z;
+  const um = Math.sqrt(ux * ux + uy * uy + uz * uz);
+  ux /= um;
+  uy /= um;
+  uz /= um;
+  let ex = -p.y;
+  let ey = p.x;
+  let ez = 0.0;
+  const em = Math.sqrt(ex * ex + ey * ey + ez * ez);
+  ex /= em;
+  ey /= em;
+  ez /= em;
+  a[0] = ex;
+  a[1] = ey;
+  a[2] = ez;
+  a[3] = uy * ez - uz * ey;
+  a[4] = uz * ex - ux * ez;
+  a[5] = ux * ey - uy * ex;
+  a[6] = ux;
+  a[7] = uy;
+  a[8] = uz;
+}
+
+/**
+ * Puts a camera's direction, up and right into the east-north-up frame at
+ * its eye (`enuEye`), as Cesium's heading, pitch and roll getters do. They
+ * set that frame as the camera's transform, which takes each vector through
+ * the frame's inverse, crosses direction and up for right and normalizes
+ * all three; measure; and set the old transform back. This does the same
+ * arithmetic in the same order without moving the camera, so it measures
+ * the same to the bit. Cesium's round trip leaves direction, up and right
+ * a rounding off where they were, and its camera-update check (to 1e-15)
+ * takes that for a move. Only for 3D, where the transform is used as set.
+ */
+function measureInEastNorthUp(camera, ellipsoid) {
+  eastNorthUpAt(camera.positionWC, ellipsoid);
+  const a = enuAxes;
+  const d = camera.directionWC;
+  const u = camera.upWC;
+  const dx = a[0] * d.x + a[1] * d.y + a[2] * d.z;
+  const dy = a[3] * d.x + a[4] * d.y + a[5] * d.z;
+  const dz = a[6] * d.x + a[7] * d.y + a[8] * d.z;
+  const ux = a[0] * u.x + a[1] * u.y + a[2] * u.z;
+  const uy = a[3] * u.x + a[4] * u.y + a[5] * u.z;
+  const uz = a[6] * u.x + a[7] * u.y + a[8] * u.z;
+  const rx = dy * uz - dz * uy;
+  const ry = dz * ux - dx * uz;
+  const rz = dx * uy - dy * ux;
+  const dm = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  const um = Math.sqrt(ux * ux + uy * uy + uz * uz);
+  enuEye[0] = dx / dm;
+  enuEye[1] = dy / dm;
+  enuEye[2] = dz / dm;
+  enuEye[3] = ux / um;
+  enuEye[4] = uy / um;
+  enuEye[5] = uz / um;
+  enuEye[6] = rz / Math.sqrt(rx * rx + ry * ry + rz * rz);
+}
+
+/** Whether the direction in `enuEye` is off the vertical, as Cesium judges it. */
+function enuLevel() {
+  return !Cesium.Math.equalsEpsilon(
+    Math.abs(enuEye[2]),
+    1.0,
+    Cesium.Math.EPSILON3,
+  );
+}
+
+/**
+ * The angle `enuHeading`, `enuPitch` or `enuRoll` last measured, kept here
+ * rather than returned so that measuring allocates nothing.
+ */
+const enuAngle = new Float64Array(1);
+
+/** Cesium's heading of the frame in `enuEye`, into `enuAngle`. */
+function enuHeading() {
+  const M = Cesium.Math;
+  const e = enuEye;
+  const turn = enuLevel() ? Math.atan2(e[1], e[0]) : Math.atan2(e[4], e[3]);
+  enuAngle[0] = M.TWO_PI - M.zeroToTwoPi(turn - M.PI_OVER_TWO);
+}
+
+/** Cesium's pitch of the frame in `enuEye`, into `enuAngle`. */
+function enuPitch() {
+  enuAngle[0] = Cesium.Math.PI_OVER_TWO - Cesium.Math.acosClamped(enuEye[2]);
+}
+
+/** Cesium's roll of the frame in `enuEye`, into `enuAngle`. */
+function enuRoll() {
+  const M = Cesium.Math;
+  enuAngle[0] = enuLevel()
+    ? M.zeroToTwoPi(Math.atan2(-enuEye[6], enuEye[5]) + M.TWO_PI)
+    : 0.0;
+}
+
+const ANGLES = { heading: enuHeading, pitch: enuPitch, roll: enuRoll };
+
+/**
+ * Gives `camera` its own `heading`, `pitch` and `roll`, which in 3D measure
+ * as Cesium's do without moving the camera, and in other scene modes (and
+ * while morphing) ask Cesium's. Returns what takes them off again, or
+ * nothing when the camera already has its own (another port's) or Cesium's
+ * cannot be found.
+ */
+export function measureAnglesInPlace(scene, camera) {
+  if (Object.hasOwn(camera, 'heading') || !Object.isExtensible(camera))
+    return undefined;
+  const own = {};
+  for (const name of Object.keys(ANGLES)) {
+    let proto = Object.getPrototypeOf(camera);
+    let get;
+    while (proto && !get) {
+      get = Object.getOwnPropertyDescriptor(proto, name)?.get;
+      proto = Object.getPrototypeOf(proto);
+    }
+    if (!get) return undefined;
+    const measure = ANGLES[name];
+    own[name] = {
+      configurable: true,
+      get() {
+        if (scene.mode !== Cesium.SceneMode.SCENE3D) return get.call(this);
+        measureInEastNorthUp(
+          this,
+          scene.mapProjection?.ellipsoid ?? Cesium.Ellipsoid.default,
+        );
+        measure();
+        return enuAngle[0];
+      },
+    };
+  }
+  Object.defineProperties(camera, own);
+  return () => {
+    for (const name of Object.keys(own))
+      if (Object.getOwnPropertyDescriptor(camera, name)?.get === own[name].get)
+        delete camera[name];
+  };
+}
+
+/**
+ * A camera's heading, pitch and roll as Cesium measures them, the frame
+ * measured once for all three in 3D (and the camera left as it was); in
+ * other modes, Cesium's.
+ */
+export function cameraAngles(scene, camera) {
+  if (scene.mode !== Cesium.SceneMode.SCENE3D)
+    return { heading: camera.heading, pitch: camera.pitch, roll: camera.roll };
+  measureInEastNorthUp(
+    camera,
+    scene.mapProjection?.ellipsoid ?? Cesium.Ellipsoid.default,
+  );
+  enuHeading();
+  const heading = enuAngle[0];
+  enuPitch();
+  const pitch = enuAngle[0];
+  enuRoll();
+  return { heading, pitch, roll: enuAngle[0] };
 }

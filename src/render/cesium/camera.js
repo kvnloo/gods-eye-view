@@ -8,7 +8,9 @@
 import * as Cesium from 'cesium';
 import { createCameraEvents } from '../camera/events.js';
 import {
+  cameraAngles,
   listenerList,
+  measureAnglesInPlace,
   pickEllipsoidAt,
   sameEye,
   toCartesian,
@@ -169,6 +171,10 @@ export function createCesiumCamera({
   itemPosition,
 }) {
   const removers = [];
+  // Everything that reads this camera's heading, pitch or roll (the guards
+  // each frame, layers, Cesium itself) then leaves it where it stands.
+  const ownAngles = measureAnglesInPlace(scene, camera);
+  if (ownAngles) removers.push(ownAngles);
   let lastWorld = null;
   let lastMatrices = null;
   let lastFollowFrame = null;
@@ -643,54 +649,10 @@ export function createCesiumCamera({
     }
     keyAt += 1;
   }
-  const enuScratch = new Cesium.Matrix4();
-  /**
-   * Heading, pitch and roll as Cesium's camera measures them: the eye's
-   * direction and up in its east-north-up frame, put through Cesium's own
-   * formulas. Cesium moves the camera into that frame and back for each of
-   * the three; in 3D this reads the frame once and leaves the camera be
-   * (the same heading, and pitch and roll to the last bit or so). In other
-   * modes Cesium's frames differ, and it is asked.
-   */
-  function headingPitchRoll() {
-    if (scene.mode !== Cesium.SceneMode.SCENE3D)
-      return {
-        heading: camera.heading,
-        pitch: camera.pitch,
-        roll: camera.roll,
-      };
-    const m = Cesium.Transforms.eastNorthUpToFixedFrame(
-      camera.positionWC,
-      scene.mapProjection?.ellipsoid ?? Cesium.Ellipsoid.default,
-      enuScratch,
-    );
-    // Into the frame as Cesium's inverse transformation takes them.
-    const d = camera.directionWC;
-    const u = camera.upWC;
-    const dx = m[0] * d.x + m[1] * d.y + m[2] * d.z;
-    const dy = m[4] * d.x + m[5] * d.y + m[6] * d.z;
-    const dz = m[8] * d.x + m[9] * d.y + m[10] * d.z;
-    const ux = m[0] * u.x + m[1] * u.y + m[2] * u.z;
-    const uy = m[4] * u.x + m[5] * u.y + m[6] * u.z;
-    const uz = m[8] * u.x + m[9] * u.y + m[10] * u.z;
-    // Right as Cesium crosses it there: direction × up.
-    const rz = dx * uy - dy * ux;
-    const M = Cesium.Math;
-    const level = !M.equalsEpsilon(Math.abs(dz), 1.0, M.EPSILON3);
-    const heading =
-      M.TWO_PI -
-      M.zeroToTwoPi(
-        (level ? Math.atan2(dy, dx) : Math.atan2(uy, ux)) - M.PI_OVER_TWO,
-      );
-    const pitch = M.PI_OVER_TWO - M.acosClamped(dz);
-    const roll = level ? M.zeroToTwoPi(Math.atan2(-rz, uz) + M.TWO_PI) : 0.0;
-    return { heading, pitch, roll };
-  }
-
   /** A pose read from Cesium's camera (after `poseKeyHolds` keyed it). */
   function readPose() {
     const v = (c) => ({ x: c.x, y: c.y, z: c.z });
-    const { heading, pitch, roll } = headingPitchRoll();
+    const { heading, pitch, roll } = cameraAngles(scene, camera);
     // Cesium has no cartographic position for an eye at the earth's
     // centre; the pose then says so with NaN.
     const carto = camera.positionCartographic ?? {

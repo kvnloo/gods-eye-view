@@ -153,13 +153,13 @@ export function createApplicationTools({
     styleManager.runImmediateNavigation('layer', () =>
       flyToLibraryExtent(viewer, extent),
     ) !== false;
-  dataManager.layers
-    .get('pypsa-lines')
-    ?.module.attachReplayControls(zoomToLayer, (id) => {
-      dataManager.setEnabled(id, true, { origin: 'user' }).catch((error) => {
-        console.warn('[PyPSA] Could not open replay:', error);
-      });
+  function showReplay(id) {
+    dataManager.setEnabled(id, true, { origin: 'user' }).catch((error) => {
+      console.warn('[Replay] Could not open layer:', id, error);
     });
+  }
+  for (const { module } of dataManager.layers.values())
+    module.attachReplayControls?.(zoomToLayer, showReplay);
   // DATA ▸ Library: entries register their layers only when a viewer adds
   // them, after the core catalog is sealed. The browser dialog and the
   // controller share the application lifetime.

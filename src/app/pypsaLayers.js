@@ -7,6 +7,42 @@ import {
 import { t } from '../i18n/index.js';
 import { featureExtent } from '../library/extent.js';
 
+export function weatherAt(cache, index, time) {
+  const rows = cache.frames?.[time];
+  if (
+    !cache.inputSha256 ||
+    cache.inputSha256 !== index.inputSha256 ||
+    !Array.isArray(rows) ||
+    !rows.length
+  )
+    throw new Error('No ERA5 match for this grid and hour');
+  return rows.map(([lon, lat, temp, wind, solar]) => {
+    if (
+      ![lon, lat, temp, wind, solar].every(Number.isFinite) ||
+      Math.abs(lon) > 180 ||
+      Math.abs(lat) > 90
+    )
+      throw new Error('Invalid ERA5 cell');
+    return {
+      type: 'Feature',
+      id: `era5:${lon},${lat}`,
+      geometry: { type: 'Point', coordinates: [lon, lat] },
+      properties: {
+        name: `${temp} °C · ${wind} m/s · ${solar} W/m² · ${time}Z`,
+        valid_time_utc: time + 'Z',
+        temperature_2m_c: temp,
+        wind_100m_m_s: wind,
+        shortwave_prior_hour_w_m2: solar,
+        comparison: 'Model clock assumed UTC, not verified solver input',
+        source: 'ERA5 / Copernicus via Open-Meteo.com · CC BY 4.0',
+        'marker-color':
+          wind >= 10 ? '#db9eff' : wind >= 5 ? '#56cbff' : '#75edca',
+        'marker-size': 'small',
+      },
+    };
+  });
+}
+
 const definitions = {
   lines: ['Lines', '#40d9bb'],
   buses: ['Buses', '#92bfff'],
@@ -31,6 +67,8 @@ export function createPypsaLayers({
   if (!Object.hasOwn(grids, grid)) return [];
   const kinds = grid === 'de' ? Object.keys(definitions) : ['lines', 'buses'];
   const root = `${env?.BASE_URL || '/'}pypsa/${grid}/`;
+  const weatherOn = query.get('twinLayers') === '1' && grid !== 'custom';
+  let weather;
   const visible = new Map();
   const listeners = new Map();
   let index, current, extent, zoomTo;
@@ -62,6 +100,8 @@ export function createPypsaLayers({
         ? current.frame
         : await read(index.snapshots[position][1]);
     const features = replayFeatures(index, frame, position, scenario);
+    if (visible.has('weather'))
+      features.weather = weatherAt(weather, index, frame.time);
     return { position, scenario, frame, features };
   }
   async function initialFeatures(kind) {
@@ -72,6 +112,11 @@ export function createPypsaLayers({
         query.get('pypsaCase') ?? index.cases[0],
       );
       extent = featureExtent(current.features.buses);
+    }
+    if (kind === 'weather') {
+      const cache = weather ?? (await read('weather.json'));
+      current.features.weather = weatherAt(cache, index, current.frame.time);
+      weather = cache;
     }
     return current.features[kind];
   }
@@ -128,7 +173,7 @@ export function createPypsaLayers({
       chips.unshift(step('earlier', -12, '«'));
       chips.push(step('later', 12, '»'));
     }
-    if (index.cases.length > 1) {
+    if (kind !== 'weather' && index.cases.length > 1) {
       const next =
         index.cases[(index.cases.indexOf(scenario) + 1) % index.cases.length];
       chips.push({
@@ -150,19 +195,29 @@ export function createPypsaLayers({
       });
     return {
       chips,
-      info: `SIM · ${frame.time.replace('T', ' ')} · ${scenario}${busy ? ' …' : ''}${error ? ` · ${error}` : ''}`,
-      infoTitle: `${grids[grid]} · SIM · ${position + 1}/${index.snapshots.length} · ${scenario}`,
+      info:
+        kind === 'weather'
+          ? `ERA5 · ${frame.time} UTC assumed${error ? ' · ' + error : ''}`
+          : `SIM · ${frame.time.replace('T', ' ')} · ${scenario}${busy ? ' …' : ''}${error ? ` · ${error}` : ''}`,
+      infoTitle:
+        kind === 'weather'
+          ? 'Open-Meteo · ERA5 reanalysis · 100 m wind · not a solver input'
+          : `${grids[grid]} · SIM · ${position + 1}/${index.snapshots.length} · ${scenario}`,
       legend: kind === 'lines' ? loadingLegend : [],
     };
   }
-  return kinds.map((kind) => {
-    const [label, color] = definitions[kind];
+  return (weatherOn ? [...kinds, 'weather'] : kinds).map((kind) => {
+    const [label, color] =
+      kind === 'weather' ? ['ERA5 weather', '#56cbff'] : definitions[kind];
     const id = `pypsa-${kind}`;
     const layer = createLocalGeoJsonLayer(
       {
         id,
         name: `PyPSA · ${label}`,
-        source: `${grids[grid]} · SIMULATED`,
+        source:
+          kind === 'weather'
+            ? 'Open-Meteo.com · CC BY 4.0'
+            : `${grids[grid]} · SIMULATED`,
         color,
         icon: 'ϟ',
         labels: false,
@@ -175,6 +230,11 @@ export function createPypsaLayers({
       ...layer,
       attachReplayControls(navigate, show) {
         zoomTo = navigate;
+        if (
+          kind === 'weather' &&
+          query.get('twinShow')?.split(',').includes('weather')
+        )
+          show(id);
         if (kind === 'lines' && query.get('pypsaShow') === '1') show(id);
       },
       enable(viewer) {

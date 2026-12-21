@@ -43,6 +43,7 @@ import { createApplicationStreetLevel } from './layers/streetLevel.js';
 import { createInfrastructureLayers } from '../data/infrastructure.js';
 import { localGeoJsonServices } from './localGeojsonServices.js';
 import { createPypsaLayers } from './pypsaLayers.js';
+import { createTwinLayers } from './twinLayers.js';
 import { createBhoteKoshiEventLayer } from '../data/bhoteKoshiEvent.js';
 import { createBhoteKoshiLocatorLayer } from '../data/bhoteKoshiLocator.js';
 
@@ -128,10 +129,10 @@ export function createApplicationCatalog({
     const satellites = createApplicationSatellites({
       source: sources.satellites,
     });
-    const replay = createPypsaLayers({
-      services: localGeoJsonServices,
-      signal,
-    });
+    const replay = [
+      ...createPypsaLayers({ services: localGeoJsonServices, signal }),
+      ...createTwinLayers({ services: localGeoJsonServices }),
+    ];
     const catalog = createLayerCatalog(
       [
         createBhoteKoshiEventLayer(),

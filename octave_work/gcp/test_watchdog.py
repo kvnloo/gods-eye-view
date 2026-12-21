@@ -80,7 +80,7 @@ class TestWatchdogSafety(unittest.TestCase):
         self.assertAlmostEqual(res_cpu["rate_usd_hr"], 0.184, places=3)
 
     def test_cutoff_and_budget_caps_fail_closed(self) -> None:
-        past_cutoff = datetime(2026, 12, 20, 22, 1, tzinfo=timezone.utc)
+        past_cutoff = datetime(2026, 12, 22, 22, 1, tzinfo=timezone.utc)
         with self.assertRaises(wd.SafetyViolation):
             wd.validate_launch_target(
                 kind="gce", name="gev-opt-s0-l4-late", zone="us-east1-b",

@@ -159,6 +159,94 @@ export function createPointsVisibility(scene, camera) {
  *   listeners; `emit` raises one of the port's events (a test's fake camera
  *   that raises its own).
  */
+const hprEnu = new Cesium.Matrix4();
+const hprInv = new Cesium.Matrix4();
+const hprDir = new Cesium.Cartesian3();
+const hprUp = new Cesium.Cartesian3();
+const hprRight = new Cesium.Cartesian3();
+
+/**
+ * Install non-mutating `heading`, `pitch`, and `roll` getters on a 3D Cesium
+ * camera. Cesium's built-in getters temporarily call `_setTransform(ENU)` and
+ * `_setTransform(oldTransform)` on every read, whose round-trip mutates
+ * `camera.up` by ~1e-16..1e-15 per read; repeated reads from guards and HUD
+ * drift `camera.up` past Cesium's `EPSILON15` equality check and trap
+ * `requestRenderMode` in a perpetual idle render loop.
+ */
+export function installNonMutatingHprGetters(scene, camera = scene?.camera) {
+  if (!(camera instanceof Cesium.Camera) || !scene) return;
+  if (Object.hasOwn(camera, 'heading')) return;
+  const proto = Object.getPrototypeOf(camera);
+  const origHeading = Object.getOwnPropertyDescriptor(proto, 'heading')?.get;
+  const origPitch = Object.getOwnPropertyDescriptor(proto, 'pitch')?.get;
+  const origRoll = Object.getOwnPropertyDescriptor(proto, 'roll')?.get;
+  if (!origHeading || !origPitch || !origRoll) return;
+
+  const projectEnu = (cam) => {
+    const ellipsoid = scene.ellipsoid ?? Cesium.Ellipsoid.WGS84;
+    Cesium.Transforms.eastNorthUpToFixedFrame(
+      cam.positionWC,
+      ellipsoid,
+      hprEnu,
+    );
+    Cesium.Matrix4.inverseTransformation(hprEnu, hprInv);
+    Cesium.Matrix4.multiplyByPointAsVector(hprInv, cam.directionWC, hprDir);
+    Cesium.Cartesian3.normalize(hprDir, hprDir);
+    Cesium.Matrix4.multiplyByPointAsVector(hprInv, cam.upWC, hprUp);
+    Cesium.Cartesian3.normalize(hprUp, hprUp);
+    Cesium.Cartesian3.cross(hprDir, hprUp, hprRight);
+    Cesium.Cartesian3.normalize(hprRight, hprRight);
+  };
+
+  Object.defineProperties(camera, {
+    heading: {
+      configurable: true,
+      get() {
+        if (scene.mode === Cesium.SceneMode.MORPHING) return undefined;
+        if (scene.mode !== Cesium.SceneMode.SCENE3D)
+          return origHeading.call(this);
+        projectEnu(this);
+        const h = !Cesium.Math.equalsEpsilon(
+          Math.abs(hprDir.z),
+          1.0,
+          Cesium.Math.EPSILON3,
+        )
+          ? Math.atan2(hprDir.y, hprDir.x) - Cesium.Math.PI_OVER_TWO
+          : Math.atan2(hprUp.y, hprUp.x) - Cesium.Math.PI_OVER_TWO;
+        return Cesium.Math.TWO_PI - Cesium.Math.zeroToTwoPi(h);
+      },
+    },
+    pitch: {
+      configurable: true,
+      get() {
+        if (scene.mode === Cesium.SceneMode.MORPHING) return undefined;
+        if (scene.mode !== Cesium.SceneMode.SCENE3D)
+          return origPitch.call(this);
+        projectEnu(this);
+        return Cesium.Math.PI_OVER_TWO - Cesium.Math.acosClamped(hprDir.z);
+      },
+    },
+    roll: {
+      configurable: true,
+      get() {
+        if (scene.mode === Cesium.SceneMode.MORPHING) return undefined;
+        if (scene.mode !== Cesium.SceneMode.SCENE3D) return origRoll.call(this);
+        projectEnu(this);
+        if (
+          Cesium.Math.equalsEpsilon(
+            Math.abs(hprDir.z),
+            1.0,
+            Cesium.Math.EPSILON3,
+          )
+        )
+          return 0.0;
+        const r = Math.atan2(-hprRight.z, hprUp.z);
+        return Cesium.Math.zeroToTwoPi(r + Cesium.Math.TWO_PI);
+      },
+    },
+  });
+}
+
 export function createCesiumCamera({
   scene,
   camera,
@@ -168,6 +256,7 @@ export function createCesiumCamera({
   now = () => performance.now(),
   itemPosition,
 }) {
+  installNonMutatingHprGetters(scene, camera);
   const removers = [];
   let lastWorld = null;
   let lastMatrices = null;
@@ -377,17 +466,31 @@ export function createCesiumCamera({
    * `up` up (made square to it), in the camera's frame: a `lookAt` frame
    * stays, as Cesium's setView keeps it.
    */
+  const placeAt = new Cesium.Cartesian3();
+  const placeDir = new Cesium.Cartesian3();
+  const placeUp = new Cesium.Cartesian3();
+  const placeRight = new Cesium.Cartesian3();
+  const placeSquare = new Cesium.Cartesian3();
+  const placeInverse = new Cesium.Matrix4();
+
   function placeEye(destination, { direction, up }) {
-    const at = toCartesian(destination);
-    const dir = Cesium.Cartesian3.normalize(
-      toCartesian(direction),
-      new Cesium.Cartesian3(),
+    const at = Cesium.Cartesian3.fromElements(
+      destination.x,
+      destination.y,
+      destination.z,
+      placeAt,
     );
-    const right = Cesium.Cartesian3.normalize(
-      Cesium.Cartesian3.cross(dir, toCartesian(up), new Cesium.Cartesian3()),
-      new Cesium.Cartesian3(),
+    Cesium.Cartesian3.fromElements(
+      direction.x,
+      direction.y,
+      direction.z,
+      placeDir,
     );
-    const square = Cesium.Cartesian3.cross(right, dir, new Cesium.Cartesian3());
+    const dir = Cesium.Cartesian3.normalize(placeDir, placeDir);
+    Cesium.Cartesian3.fromElements(up.x, up.y, up.z, placeUp);
+    Cesium.Cartesian3.cross(dir, placeUp, placeRight);
+    const right = Cesium.Cartesian3.normalize(placeRight, placeRight);
+    const square = Cesium.Cartesian3.cross(right, dir, placeSquare);
     const transform = camera.transform;
     if (
       transform &&
@@ -395,7 +498,7 @@ export function createCesiumCamera({
     ) {
       const inverse = Cesium.Matrix4.inverseTransformation(
         transform,
-        new Cesium.Matrix4(),
+        placeInverse,
       );
       Cesium.Matrix4.multiplyByPoint(inverse, at, camera.position);
       Cesium.Matrix4.multiplyByPointAsVector(inverse, dir, camera.direction);

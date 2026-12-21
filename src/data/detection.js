@@ -375,6 +375,7 @@ let _hostCanvas = null;
 let _hostSurface = null;
 /** @type {CanvasRenderingContext2D|null} Current host-owned paint target. */
 let _ctx = null;
+let _surfaceHasContent = false;
 /** @type {Array} Registered data layers that may expose detectable objects */
 let _layers = [];
 /** @type {Array} Explicit layers provided to initDetection() */
@@ -1651,6 +1652,7 @@ export function initDetection(viewer, layers, onModeChange, runNavigation) {
       id: 'detection-surface-brackets',
       active: _lanesWanted(),
       target: 'shared',
+      shouldPaint: _shouldPaintSurfaceBracketLane,
     },
   );
   // Registered in 'ambient-label' (whose custom painters run strictly AFTER
@@ -1665,6 +1667,7 @@ export function initDetection(viewer, layers, onModeChange, runNavigation) {
       id: 'detection-callouts',
       active: _lanesWanted(),
       target: 'shared',
+      shouldPaint: _shouldPaintCalloutLane,
     },
   );
   _hostSurface = _hostLane.surface;
@@ -2091,6 +2094,7 @@ export function destroyDetection() {
   _hostCanvas = null;
   _hostSurface = null;
   _ctx = null;
+  _surfaceHasContent = false;
   _mode = MODE_OFF;
   _suspended = false;
   _suspendReason = '';
@@ -2476,6 +2480,28 @@ function _syncSurfaceVisibility() {
   if (!_hostSurface) return;
   _hostSurface.style.display = _mode === MODE_OFF ? 'none' : 'block';
   _hostSurface.style.opacity = _suspended || openingPlaying() ? '0' : '1';
+  _hostSurface.style.visibility =
+    _mode === MODE_OFF || _suspended || openingPlaying() || !_surfaceHasContent
+      ? 'hidden'
+      : 'visible';
+}
+
+function _shouldPaintSurfaceBracketLane() {
+  return (
+    _mode !== MODE_OFF && !_suspended && _ambientSurfaceBracketPaths.size > 0
+  );
+}
+
+function _shouldPaintCalloutLane() {
+  return (
+    _mode !== MODE_OFF &&
+    !_suspended &&
+    (_calloutCount > 0 ||
+      _bracketGroups.badges.length > 0 ||
+      _ambientBracketPaths.size > 0 ||
+      _ambientOrbitalPaths.size > 0 ||
+      _protectedBracketPaths.size > 0)
+  );
 }
 
 /**
@@ -2630,7 +2656,12 @@ function _paintDetectionLane(frame) {
     animatingCount: 0,
     animatingBoxCount: 0,
     solvePending: false,
+    surfacePainted: false,
   };
+  _surfaceHasContent = result.surfacePainted === true;
+  if (_hostSurface?.style) {
+    _hostSurface.style.visibility = _surfaceHasContent ? 'visible' : 'hidden';
+  }
   _lastRenderMs = performance.now() - start;
   _lastSolveMs = result.solveMs || 0;
   _lastPaintMs = Math.max(0, _lastRenderMs - _lastSolveMs);
@@ -2678,6 +2709,7 @@ function _paintDetectionLane(frame) {
   ) {
     governorRequestRender('detection-animation');
   }
+  return _surfaceHasContent;
 }
 
 /**
@@ -2863,7 +2895,7 @@ function _collectDetectableObjects(allGlyphs = false) {
  * @param {number} nowMs - Wall-clock time of this frame.
  */
 function _drawScanlines(width, height, nowMs) {
-  if (!_theme.scanline || !_ctx) return;
+  if (!_theme.scanline || !_ctx) return false;
   _ctx.save();
   _ctx.globalAlpha = _theme.scanline;
   _ctx.fillStyle = _theme.labelBg;
@@ -2871,6 +2903,7 @@ function _drawScanlines(width, height, nowMs) {
     _ctx.fillRect(0, y, width, 1);
   }
   _ctx.restore();
+  return true;
 }
 
 // Corner-bracket geometry (appendCornerBracket) and label composition
@@ -2889,7 +2922,7 @@ function _drawScanlines(width, height, nowMs) {
  * @param {number} sampledCount - Total number of objects collected from layers before filtering.
  */
 function _drawModeBanner(visibleCount, sampledCount) {
-  if (!_debugBanner) return;
+  if (!_debugBanner || !_ctx) return false;
   const mode = MODE_LABELS[_mode];
   const paused = _suspended ? `  PAUSED:${_suspendReason || 'transition'}` : '';
   const allocation =
@@ -2899,6 +2932,7 @@ function _drawModeBanner(visibleCount, sampledCount) {
   _ctx.fillRect(12, 12, Math.max(180, _ctx.measureText(text).width + 12), 16);
   _ctx.fillStyle = _theme.label;
   _ctx.fillText(text, 18, 23);
+  return true;
 }
 
 function _detectionKey(layerId, sourceId) {
@@ -5504,9 +5538,9 @@ function _drawOverlay(frame) {
       _collectedAllGlyphs = allGlyphs;
       _lastLabelSolveAt = now;
     }
-    _ctx.font = FONT;
-    _drawScanlines(width, height, now);
-    _drawModeBanner(0, 0);
+    const scanlinesPainted = _drawScanlines(width, height, now);
+    const bannerPainted = _drawModeBanner(0, 0);
+    if (scanlinesPainted || bannerPainted) _ctx.font = FONT;
     _lastDiagnostics = {
       profile: MODE_LABELS[_mode],
       densityPct: _densityPct,
@@ -5547,6 +5581,7 @@ function _drawOverlay(frame) {
       animatingCount: 0,
       animatingBoxCount: 0,
       solvePending: false,
+      surfacePainted: scanlinesPainted || bannerPainted,
     };
   }
   if (objects.length === 0 && _labelArbiter.selectedKeys.size > 0) {
@@ -6445,6 +6480,7 @@ function _drawOverlay(frame) {
   // Brackets now paint on the shared normal-blend lane via `_paintCalloutLane`
   // using the unified Light-Casing stroke, so the screen-blended sensor surface
   // carries only scanlines, echoes, and the optional debug banner.
+  let echoPainted = false;
   if (echoPaths) {
     _ctx.save();
     clipHudText(_ctx, frame);
@@ -6458,6 +6494,7 @@ function _drawOverlay(frame) {
       _ctx.globalAlpha =
         fade * (band / ECHO_ALPHA_STEPS) * bracketPresentationOpacity;
       _ctx.stroke(echoPaths[band]);
+      echoPainted = true;
     }
     _ctx.restore();
   }
@@ -7075,8 +7112,8 @@ function _drawOverlay(frame) {
   }
 
   _lastDiagnostics.groupedGlyphCount = groupedGlyphCount;
-  _drawScanlines(width, height, now);
-  _drawModeBanner(pass.visibleCount, sampledCount);
+  const scanlinesPainted = _drawScanlines(width, height, now);
+  const bannerPainted = _drawModeBanner(pass.visibleCount, sampledCount);
   _releaseSweepRefs();
   return {
     didSolve: pass.didSolve,
@@ -7086,6 +7123,7 @@ function _drawOverlay(frame) {
     animatingBoxCount,
     solvePending: _labelSolveDirty || pass.settleRampPending,
     nextCooldownRetryAt: pass.nextCooldownRetryAt,
+    surfacePainted: echoPainted || scanlinesPainted || bannerPainted,
   };
 }
 

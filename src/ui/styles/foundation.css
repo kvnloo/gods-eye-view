@@ -202,6 +202,14 @@ body {
   z-index: 5;
 }
 
+/* While high-DPI adaptive motion is stepped down (e.g. 8K DPR=4 orbit),
+   suspend expensive per-frame backdrop Gaussian blurs over the live WebGL
+   scene and restore them immediately once the camera settles back to native. */
+:root[data-gev-adaptive-motion='1'] .omnibar-field {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* Canvas cards retain their spatial renderer; this parallel focusable list
    exposes only the currently painted actionable targets to assistive tech. */
 .world-overlay-accessibility {

@@ -385,10 +385,14 @@ function draw() {
   const height = _container.clientHeight;
   if (!(width > 0) || !(height > 0)) return;
   const geo = scopeMaskGeometry(width, height, _featherRatio);
-  const dpr =
-    geo && geo.outerR - geo.innerR < 1
-      ? scopeMaskHardEdgeRatio()
-      : scopeMaskDevicePixelRatio();
+  const hardEdge = Boolean(geo && geo.outerR - geo.innerR < 1);
+  let dpr = hardEdge ? scopeMaskHardEdgeRatio() : scopeMaskDevicePixelRatio();
+  // A smooth feathered radial gradient has no crisp edge; above 4.2 MP
+  // (e.g. 1920x1080 at >=2x = 8.3 MP / 33 MB) draw at CSS pixels (1x) so the
+  // compositor does not alpha-blend a 33 MB quad every frame at 8K.
+  if (!hardEdge && width * height * dpr * dpr > 4_200_000 && dpr > 1) {
+    dpr = 1;
+  }
   _canvas.width = Math.round(width * dpr);
   _canvas.height = Math.round(height * dpr);
   const ctx = _canvas.getContext('2d');

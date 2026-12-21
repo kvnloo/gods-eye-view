@@ -41,6 +41,9 @@ function fixture({
   gl = null,
   adaptive = false,
   dpr = 1,
+  setTimeout: schedule,
+  clearTimeout: unschedule,
+  settleMs,
 } = {}) {
   const primitives = new Collection();
   const scene = {
@@ -82,6 +85,9 @@ function fixture({
     gl,
     adaptive,
     devicePixelRatio: () => dpr,
+    ...(schedule ? { setTimeout: schedule } : {}),
+    ...(unschedule ? { clearTimeout: unschedule } : {}),
+    ...(settleMs !== undefined ? { settleMs } : {}),
   });
   const tick = () => {
     scene.preUpdate.raise();
@@ -526,5 +532,177 @@ test('a drag on the canvas marks slow, GPU-bound frames as load, so the ratio st
     if (withInput) assert.ok(w < 7680, `stepped down under a drag (got ${w})`);
     else assert.equal(w, 7680, 'no input, no camera: idle, not load');
     t.mock.restoreAll();
+  }
+});
+
+test('on an 8K canvas, pointerdown engage() resizes synchronously, drops MSAA during motion, and restores 4x MSAA + 7680px when parked', (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const { widget, scene, quality } = fixture({
+    dpr: 4,
+    msaa: 4,
+    adaptive: true,
+  });
+  let resizes = 0;
+  widget.resize = () => {
+    resizes++;
+    const [w, h] = backingSize(widget, [1920, 1080], 4);
+    widget.canvas.width = w;
+    widget.canvas.height = h;
+    scene.drawingBufferWidth = w;
+    scene.drawingBufferHeight = h;
+  };
+  quality.set({ pixelRatio: 0, msaa: 4 });
+  widget.resize();
+  assert.equal(widget.canvas.width, 7680);
+  assert.equal(scene.msaaSamples, 4);
+  // Warm up past WARMUP_MS
+  for (let i = 0; i < 330; i++) {
+    now += 1000 / 60;
+    scene.postRender.raise();
+  }
+  // Pointerdown engages floor rung immediately and calls widget.resize() synchronously
+  now += 500;
+  const beforeResizes = resizes;
+  widget.canvas.dispatchEvent(new Event('pointerdown'));
+  assert.ok(
+    resizes > beforeResizes,
+    'widget.resize called synchronously on step-down',
+  );
+  assert.equal(
+    widget.canvas.width,
+    1920,
+    'canvas shrunk synchronously to 1920px',
+  );
+  assert.equal(scene.msaaSamples, 1, 'MSAA lowered to 1x during 8K motion');
+  assert.equal(
+    quality.get().msaa,
+    4,
+    'quality.get().msaa preserves configured 4x MSAA',
+  );
+  // Idle snap-back restores 7680px and 4x MSAA
+  now += 5000;
+  scene.postRender.raise();
+  widget.resize();
+  assert.equal(widget.canvas.width, 7680, 'parked 8K width restored');
+  assert.equal(scene.msaaSamples, 4, 'parked 4x MSAA restored');
+  t.mock.restoreAll();
+});
+
+test('8K parked settle timer restores 7680px + 4x MSAA with a single requestRender when requestRenderMode is idle', (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const scheduled = [];
+  const schedule = (fn, ms) => {
+    const token = { fn, ms, cancelled: false };
+    scheduled.push(token);
+    return token;
+  };
+  const unschedule = (token) => {
+    if (token) token.cancelled = true;
+  };
+  const { widget, scene, requests, quality } = fixture({
+    dpr: 4,
+    adaptive: true,
+    setTimeout: schedule,
+    clearTimeout: unschedule,
+    settleMs: 450,
+  });
+  widget.resize = () => {
+    const [w, h] = backingSize(widget, [1920, 1080], 4);
+    widget.canvas.width = w;
+    widget.canvas.height = h;
+    scene.drawingBufferWidth = w;
+    scene.drawingBufferHeight = h;
+  };
+  quality.set({ pixelRatio: 0, msaa: 4 });
+  widget.resize();
+  assert.equal(widget.canvas.width, 7680);
+  // Pointerdown engages floor rung; pointerup arms settle timer without any postRender firing afterwards.
+  now = 6000;
+  widget.canvas.dispatchEvent(new Event('pointerdown'));
+  assert.equal(widget.canvas.width, 1920);
+  assert.equal(scene.msaaSamples, 1);
+  now = 6200;
+  widget.canvas.dispatchEvent(new Event('pointerup'));
+  const rendersBeforeSettle = requests.length;
+  // Advance past settleMs and fire the pending timer: NO postRender needed!
+  now = 6700;
+  const active = scheduled.filter((item) => !item.cancelled);
+  assert.equal(active.length, 1, 'exactly one settle timer armed');
+  active[0].fn();
+  assert.equal(widget.canvas.width, 7680, '7680px restored via settle timer');
+  assert.equal(scene.msaaSamples, 4, '4x MSAA restored via settle timer');
+  assert.equal(
+    requests.length - rendersBeforeSettle,
+    1,
+    'exactly one render requested',
+  );
+  assert.equal(
+    scheduled.filter((item) => !item.cancelled).length,
+    1,
+    'no follow-up settle loop armed after restore',
+  );
+  t.mock.restoreAll();
+});
+
+test('8K adaptive motion sets data-gev-adaptive-motion while stepped down and clears it on settle/dispose', (t) => {
+  const attrs = new Map();
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    documentElement: {
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+    },
+  };
+  try {
+    let now = 0;
+    t.mock.method(performance, 'now', () => now);
+    const scheduled = [];
+    const { widget, quality, dispose } = fixture({
+      dpr: 4,
+      adaptive: true,
+      setTimeout: (fn, ms) => {
+        const tok = { fn, ms, cancelled: false };
+        scheduled.push(tok);
+        return tok;
+      },
+      clearTimeout: (tok) => {
+        if (tok) tok.cancelled = true;
+      },
+      settleMs: 450,
+    });
+    widget.resize = () => {
+      const [w, h] = backingSize(widget, [1920, 1080], 4);
+      widget.canvas.width = w;
+      widget.canvas.height = h;
+    };
+    quality.set({ pixelRatio: 0, msaa: 4 });
+    widget.resize();
+    assert.equal(attrs.has('data-gev-adaptive-motion'), false);
+    now = 6000;
+    widget.canvas.dispatchEvent(new Event('pointerdown'));
+    assert.equal(attrs.get('data-gev-adaptive-motion'), '1');
+    now = 6200;
+    widget.canvas.dispatchEvent(new Event('pointerup'));
+    now = 6700;
+    scheduled
+      .filter((x) => !x.cancelled)
+      .pop()
+      .fn();
+    assert.equal(attrs.has('data-gev-adaptive-motion'), false);
+    now = 7000;
+    widget.canvas.dispatchEvent(new Event('pointerdown'));
+    assert.equal(attrs.get('data-gev-adaptive-motion'), '1');
+    dispose();
+    assert.equal(attrs.has('data-gev-adaptive-motion'), false);
+  } finally {
+    t.mock.restoreAll();
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
   }
 });

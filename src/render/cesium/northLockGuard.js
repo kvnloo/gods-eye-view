@@ -87,16 +87,41 @@ function readGesture(aggregator, controller) {
   return { tilt, look, horizontal, vertical, zoom, anyOther };
 }
 
-function pickCentrePivot(camera, canvas) {
+const scratchCenter2 = new Cesium.Cartesian2();
+const scratchAxis = new Cesium.Cartesian3();
+const scratchBeforePos = new Cesium.Cartesian3();
+const scratchBeforeDir = new Cesium.Cartesian3();
+const scratchBeforeUp = new Cesium.Cartesian3();
+const scratchQuat = new Cesium.Quaternion();
+const scratchRot = new Cesium.Matrix3();
+const scratchRel = new Cesium.Cartesian3();
+const scratchRotVec = new Cesium.Cartesian3();
+const scratchNextPos = new Cesium.Cartesian3();
+const scratchNextDir = new Cesium.Cartesian3();
+const scratchNextUp = new Cesium.Cartesian3();
+const scratchViewOrientation = { direction: scratchNextDir, up: scratchNextUp };
+const scratchViewSpec = {
+  destination: scratchNextPos,
+  orientation: scratchViewOrientation,
+};
+const scratchUndoOrientation = {
+  direction: scratchBeforeDir,
+  up: scratchBeforeUp,
+};
+const scratchUndoSpec = {
+  destination: scratchBeforePos,
+  orientation: scratchUndoOrientation,
+};
+
+function pickCentrePivot(camera, canvas, result) {
   const width = canvas.clientWidth || canvas.width || 0;
   const height = canvas.clientHeight || canvas.height || 0;
   if (!(width > 0 && height > 0) || typeof camera.pickEllipsoid !== 'function')
     return null;
   try {
-    return camera.pickEllipsoid(
-      new Cesium.Cartesian2(width / 2, height / 2),
-      Cesium.Ellipsoid.WGS84,
-    );
+    scratchCenter2.x = width * 0.5;
+    scratchCenter2.y = height * 0.5;
+    return camera.pickEllipsoid(scratchCenter2, Cesium.Ellipsoid.WGS84, result);
   } catch {
     return null;
   }
@@ -109,14 +134,9 @@ function pickCentrePivot(camera, canvas) {
  * single-step rotation leave several degrees of residual at high latitudes.
  */
 function undoOrbitHeading(camera, pivot, targetHeading) {
-  const axis = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(
-    pivot,
-    new Cesium.Cartesian3(),
-  );
+  const axis = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(pivot, scratchAxis);
   if (!axis) return false;
-  const errorNow = () =>
-    Cesium.Math.negativePiToPi(camera.heading - targetHeading);
-  let err = errorNow();
+  let err = Cesium.Math.negativePiToPi(camera.heading - targetHeading);
   if (!Number.isFinite(err)) return false;
   let gain = 1;
   for (
@@ -124,50 +144,28 @@ function undoOrbitHeading(camera, pivot, targetHeading) {
     i < MAX_CORRECTION_STEPS && Math.abs(err) > HEADING_EPSILON_RAD;
     i++
   ) {
-    const beforePos = Cesium.Cartesian3.clone(camera.positionWC);
-    const beforeDir = Cesium.Cartesian3.clone(camera.directionWC);
-    const beforeUp = Cesium.Cartesian3.clone(camera.upWC);
+    Cesium.Cartesian3.clone(camera.positionWC, scratchBeforePos);
+    Cesium.Cartesian3.clone(camera.directionWC, scratchBeforeDir);
+    Cesium.Cartesian3.clone(camera.upWC, scratchBeforeUp);
     const step = Cesium.Math.clamp(err / gain, -Math.PI / 2, Math.PI / 2);
-    const rot = Cesium.Matrix3.fromQuaternion(
-      Cesium.Quaternion.fromAxisAngle(axis, step),
+    Cesium.Quaternion.fromAxisAngle(axis, step, scratchQuat);
+    Cesium.Matrix3.fromQuaternion(scratchQuat, scratchRot);
+    Cesium.Cartesian3.subtract(camera.positionWC, pivot, scratchRel);
+    Cesium.Matrix3.multiplyByVector(scratchRot, scratchRel, scratchRotVec);
+    Cesium.Cartesian3.add(pivot, scratchRotVec, scratchNextPos);
+    Cesium.Matrix3.multiplyByVector(
+      scratchRot,
+      camera.directionWC,
+      scratchRotVec,
     );
-    const rel = Cesium.Cartesian3.subtract(
-      camera.positionWC,
-      pivot,
-      new Cesium.Cartesian3(),
-    );
-    const position = Cesium.Cartesian3.add(
-      pivot,
-      Cesium.Matrix3.multiplyByVector(rot, rel, new Cesium.Cartesian3()),
-      new Cesium.Cartesian3(),
-    );
-    const direction = Cesium.Cartesian3.normalize(
-      Cesium.Matrix3.multiplyByVector(
-        rot,
-        camera.directionWC,
-        new Cesium.Cartesian3(),
-      ),
-      new Cesium.Cartesian3(),
-    );
-    const up = Cesium.Cartesian3.normalize(
-      Cesium.Matrix3.multiplyByVector(
-        rot,
-        camera.upWC,
-        new Cesium.Cartesian3(),
-      ),
-      new Cesium.Cartesian3(),
-    );
-    camera.setView({
-      destination: position,
-      orientation: { direction, up },
-    });
-    const next = errorNow();
+    Cesium.Cartesian3.normalize(scratchRotVec, scratchNextDir);
+    Cesium.Matrix3.multiplyByVector(scratchRot, camera.upWC, scratchRotVec);
+    Cesium.Cartesian3.normalize(scratchRotVec, scratchNextUp);
+    camera.setView(scratchViewSpec);
+    const next = Cesium.Math.negativePiToPi(camera.heading - targetHeading);
     const held = (err - next) / step;
     if (!Number.isFinite(next) || Math.abs(next) >= Math.abs(err)) {
-      camera.setView({
-        destination: beforePos,
-        orientation: { direction: beforeDir, up: beforeUp },
-      });
+      camera.setView(scratchUndoSpec);
       // Across a pole, orbiting about the pivot's normal can have negative gain
       // with respect to the eye's ENU heading: learn the sign on the probe step
       // and retry instead of aborting.

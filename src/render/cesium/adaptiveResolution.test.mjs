@@ -207,3 +207,30 @@ test("engage drops a 33 M-pixel view to the floor at once, and leaves a 2 M one 
   assert.equal(small.engage(1000, 1920 * 1080), false);
   assert.equal(small.ratio(), 2);
 });
+
+test("settle() restores native ratio immediately and resets the run so the restored frame is never mistaken for load", () => {
+  const changes = [];
+  const ratio = createAdaptiveRatio({
+    display: () => 4,
+    onChange: (r) => changes.push(r),
+    warmupMs: 0,
+  });
+  assert.equal(ratio.engage(1000, 7680 * 4320), true);
+  assert.equal(ratio.ratio(), 1);
+  // Sustained 60 FPS motion past UP_HOLD_MS keeps the engaged floor rung while moving.
+  let t = 1000;
+  for (let i = 0; i < 240; i++) {
+    t += 16.7;
+    ratio.frame(t, 5, true);
+  }
+  assert.equal(ratio.ratio(), 1, "stays on floor rung while moving after engage()");
+  // Settle restores native 4x immediately without waiting for another postRender.
+  t += 450;
+  assert.equal(ratio.settle(t), true);
+  assert.equal(ratio.ratio(), 4);
+  assert.equal(ratio.settle(t + 10), false, "already native");
+  // The single restored 8K frame (even with a 65 ms resize/draw cost) does not step back down.
+  ratio.frame(t + 300, 65, false);
+  assert.equal(ratio.ratio(), 4);
+  assert.deepEqual(changes, [1, 4]);
+});

@@ -202,7 +202,7 @@ if "${CREATE_CMD[@]}"; then
   VM_CREATED=1
 else
   if [[ "${MODE}" == "gpu" ]]; then
-    for fb_zone in us-east1-b us-east1-c us-east1-d us-central1-c; do
+    for fb_zone in us-east1-b us-east1-c us-east1-d us-central1-a us-central1-b us-central1-c us-west1-a us-west1-b us-west1-c us-west4-a us-west4-b us-west4-c europe-west4-a europe-west4-b europe-west4-c; do
       [[ "${fb_zone}" == "${ZONE}" ]] && continue
       echo "[LAUNCH] Retrying Spot L4 in fallback zone ${fb_zone}..."
       python3 "${SCRIPT_DIR}/watchdog.py" \

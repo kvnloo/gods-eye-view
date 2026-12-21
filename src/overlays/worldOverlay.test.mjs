@@ -5052,3 +5052,29 @@ test('badges that have not moved solve and paint nothing again', () => {
     env.cleanup();
   }
 });
+
+test('on an 8K DPR=4 viewport, overlay backing store caps at <=4K parked and tracks scene adaptive floor during motion', () => {
+  const env = installMockEnvironment({ width: 1920, height: 1080, dpr: 4 });
+  try {
+    initWorldOverlay(env.viewer);
+    env.viewer.canvas.width = 7680;
+    env.viewer.canvas.height = 4320;
+    setOverlayEntries('8k-probe', [selectedEntry('probe')]);
+    env.advanceTime(120);
+    env.postRender.raise();
+    const canvas = env.document.getElementById('world-overlay-canvas');
+    assert.ok(
+      canvas.width <= 3840 && canvas.height <= 2160,
+      `expected parked 8K overlay <= 3840x2160, got ${canvas.width}x${canvas.height}`,
+    );
+    // Simulate adaptive DPR dropping Cesium canvas to 1920x1080 during motion
+    env.viewer.canvas.width = 1920;
+    env.viewer.canvas.height = 1080;
+    env.advanceTime(16);
+    env.postRender.raise();
+    assert.equal(canvas.width, 1920);
+    assert.equal(canvas.height, 1080);
+  } finally {
+    env.cleanup();
+  }
+});

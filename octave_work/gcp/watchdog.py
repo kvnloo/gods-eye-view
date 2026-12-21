@@ -87,6 +87,8 @@ SKU_SPOT_RATES_USD_HR: dict[tuple[str, str], dict[str, Any]] = {
     ("g2-standard-8", "us-east1"): {"compute_usd_hr": 0.510832, "all_in_usd_hr": 0.525, "proof_class": "a"},
     ("g2-standard-8", "us-central1"): {"compute_usd_hr": 0.510832, "all_in_usd_hr": 0.525, "proof_class": "a"},
     ("g2-standard-8", "us-west1"): {"compute_usd_hr": 0.510832, "all_in_usd_hr": 0.525, "proof_class": "a"},
+    ("g2-standard-8", "us-west4"): {"compute_usd_hr": 0.561915, "all_in_usd_hr": 0.580, "proof_class": "b"},
+    ("g2-standard-8", "europe-west4"): {"compute_usd_hr": 0.561915, "all_in_usd_hr": 0.580, "proof_class": "b"},
     ("c2d-standard-32", "us-south1"): {"compute_usd_hr": 0.169536, "all_in_usd_hr": 0.184, "proof_class": "a"},
     ("c2d-standard-32", "us-east1"): {"compute_usd_hr": 0.660480, "all_in_usd_hr": 0.675, "proof_class": "a"},
     ("c2d-standard-32", "us-central1"): {"compute_usd_hr": 0.660480, "all_in_usd_hr": 0.675, "proof_class": "a"},

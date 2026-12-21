@@ -4,6 +4,12 @@ These are **solved simulations**, not grid telemetry. GEV draws straight bus
 connections, not surveyed power-line routes. Only PyPSA `Line` components are
 shown; links and transformers are not inferred. The globe does not run a solver.
 
+[![SciGRID-DE simulated line loading and the Infrastructure panel](media/pypsa/grid.webp)](media/pypsa/walkthrough.webp)
+
+[Watch the layer toggle and globe navigation](media/pypsa/walkthrough.webp).
+The example shows SciGRID-DE (OSM-derived grid © OpenStreetMap contributors,
+[ODbL](https://www.openstreetmap.org/copyright)). See [data sources](../DATA_SOURCES.md#local-pypsa-simulations-opt-in) before sharing a replay.
+
 ## Open a pack
 
 Generate the pack below, run `npm run dev`, and append one of these queries:

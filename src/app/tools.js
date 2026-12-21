@@ -148,6 +148,18 @@ export function createApplicationTools({
     connect: connectDisplay,
   });
   defer(() => geoFileImport?.destroy());
+  // Both replays and the library respect Cockpit and release any follow owner.
+  const zoomToLayer = (extent) =>
+    styleManager.runImmediateNavigation('layer', () =>
+      flyToLibraryExtent(viewer, extent),
+    ) !== false;
+  dataManager.layers
+    .get('pypsa-lines')
+    ?.module.attachReplayControls(zoomToLayer, (id) => {
+      dataManager.setEnabled(id, true, { origin: 'user' }).catch((error) => {
+        console.warn('[PyPSA] Could not open replay:', error);
+      });
+    });
   // DATA ▸ Library: entries register their layers only when a viewer adds
   // them, after the core catalog is sealed. The browser dialog and the
   // controller share the application lifetime.
@@ -158,12 +170,7 @@ export function createApplicationTools({
     mapStackController,
     shareLink: styleManager.shareLinkManager,
     requestRender: governorRequestRender,
-    // Zoom to layer: an immediate navigation, so Cockpit can refuse it and
-    // the current follow owner is released first (as for imported files).
-    zoomTo: (extent) =>
-      styleManager.runImmediateNavigation('layer', () =>
-        flyToLibraryExtent(viewer, extent),
-      ) !== false,
+    zoomTo: zoomToLayer,
   });
   defer(() => dataLibrary.destroy());
   // Browse: the owner presents the dialog through the store; LayerPanelsView

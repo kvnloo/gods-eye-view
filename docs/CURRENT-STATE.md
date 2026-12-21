@@ -1,5 +1,11 @@
 # God's Eye View Current State
 
+The optional [PyPSA replay](PYPSA.md) (`?pypsaLayers=1`) adds simulated
+transmission lines and buses under Infrastructure. The SciGRID-DE pack
+also exposes generator dispatch, load and storage. All active layers use
+one sample and scenario. Local replay data is not bundled in source control
+or restored from shared layer state.
+
 An aircraft (civil or military) faces its reported ground track, else its
 true heading (readsb `true_heading`). With neither, it faces the way its own
 fixes went (`courseFromFixes`, `src/data/courseFromFixes.js`): the course runs

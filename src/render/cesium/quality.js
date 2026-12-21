@@ -240,8 +240,6 @@ export function createCesiumQuality(
    *  display's own ratio asked for by number (Ultra on any display, High on
    *  a 2x one). */
   let followsAdaptive = true;
-  /** MSAA samples set aside while the adaptive ladder is stepped down. */
-  let msaaStash = null;
 
   /** Draws at `ratio` drawing-buffer pixels per CSS pixel, from the display's. */
   function applyNative(ratio) {
@@ -258,17 +256,6 @@ export function createCesiumQuality(
         onChange: (ratio) => {
           globalThis.__gevAdaptiveTrace?.push(['change', Math.round(performance.now()), ratio]);
           if (followsAdaptive) applyNative(ratio);
-          // MSAA x4 costs a whole frame at the floor rung on an L4 (diag2:
-          // floor p50 50 -> 33.3 ms with it off). Drop it while stepped down,
-          // give it back when the ratio recovers, unless the user changed it.
-          const stepped = ratio < devicePixelRatio();
-          if (stepped && msaaStash === null && scene.msaaSamples > 1) {
-            msaaStash = scene.msaaSamples;
-            scene.msaaSamples = 1;
-          } else if (!stepped && msaaStash !== null) {
-            if (scene.msaaSamples === 1) scene.msaaSamples = msaaStash;
-            msaaStash = null;
-          }
         },
       })
     : null;

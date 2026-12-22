@@ -1,0 +1,63 @@
+body.world-on .gev-view > :not(#cesiumContainer):not(#world-overlay-root),
+body.world-on #loading-screen,
+body.world-on .cesium-viewer-toolbar {
+  display: none !important;
+}
+body.world-on .wc-root {
+  z-index: 50000;
+}
+body.world-on .cesium-widget-credits {
+  position: fixed !important;
+  left: 48% !important;
+  right: auto !important;
+  bottom: 6px !important;
+  z-index: 50001;
+  transform: translateX(-50%) scale(0.84);
+  transform-origin: bottom center;
+  width: max-content !important;
+  white-space: nowrap;
+}
+@media (max-width: 1200px) {
+  body.world-on .cesium-widget-credits {
+    bottom: 45% !important;
+  }
+}
+body.world-on .wc-pair {
+  background: rgb(6 18 29 / 98%);
+  color: #edf9fd;
+  border: 1px solid #528b99;
+  border-radius: 18px;
+  max-width: min(480px, 86vw);
+  margin: auto;
+  padding: 26px;
+  box-shadow: 0 15px 85px #000b;
+  line-height: 1.48;
+  font: 16px/1.5 system-ui;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.wc-pair::backdrop {
+  background: #010810b8;
+}
+.wc-pair a {
+  color: #78f9d0;
+}
+.wc-pair button {
+  padding: 10px 14px;
+  background: #1e3946;
+  color: white;
+  font: inherit;
+  border: 1px solid #4c7686;
+  border-radius: 8px;
+  cursor: pointer;
+  margin: 4px;
+}
+.wc-pair small {
+  display: block;
+  color: #acbfce;
+  margin-top: 16px;
+}
+.wc-pair button:focus-visible,
+.wc-pair button:hover {
+  border-color: #70f5e4;
+}

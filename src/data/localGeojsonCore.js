@@ -536,6 +536,7 @@ export function createLocalGeoJsonLayer(
     osmDerived = false,
     labels = true,
     lineContexts = false,
+    surfaceTiles = false, // Polygon lenses stay on the globe instead of growing label stems.
     labelMax = DEFAULT_LABEL_MAX,
     labelGridPx = DEFAULT_LABEL_GRID_PX,
     loadFeatures = null,
@@ -866,6 +867,7 @@ export function createLocalGeoJsonLayer(
         const priority = labelPriorityFromProperties(properties, id);
         const record = {
           id: recordId,
+          surfaceTile: surfaceTiles && part.kind === 'polygon',
           part,
           carrier,
           lon,
@@ -1753,7 +1755,7 @@ function updateLocalStemGeometry(sizing, record, now, knownDistance = null) {
   // minimum made a marker hundreds of metres tall beside a nearby building.
   const effectiveDistance = Math.max(away, 1);
   const fov = wideFov(sizing.pose);
-  const targetPx = 65;
+  const targetPx = record.surfaceTile ? 0 : 65;
   const fovFactor = 2 * Math.tan(fov / 2) * (targetPx / sizing.canvasHeight);
   const tipHeight = record.groundHeight + effectiveDistance * fovFactor;
   fromDegreesInto(record.lon, record.lat, tipHeight, record.nextTip);

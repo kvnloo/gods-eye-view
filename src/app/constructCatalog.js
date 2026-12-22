@@ -44,6 +44,7 @@ import { createInfrastructureLayers } from '../data/infrastructure.js';
 import { localGeoJsonServices } from './localGeojsonServices.js';
 import { createPypsaLayers } from './pypsaLayers.js';
 import { createTwinLayers } from './twinLayers.js';
+import { createCampaignLayers } from './campaignLayers.js';
 import { createKardashevLayers } from './kardashevLayers.js';
 import { createBhoteKoshiEventLayer } from '../data/bhoteKoshiEvent.js';
 import { createBhoteKoshiLocatorLayer } from '../data/bhoteKoshiLocator.js';
@@ -133,6 +134,7 @@ export function createApplicationCatalog({
     const replay = [
       ...createPypsaLayers({ services: localGeoJsonServices, signal }),
       ...createTwinLayers({ services: localGeoJsonServices }),
+      ...createCampaignLayers({ services: localGeoJsonServices, signal }),
       ...createKardashevLayers({ services: localGeoJsonServices, signal }),
     ];
     const catalog = createLayerCatalog(

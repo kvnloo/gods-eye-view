@@ -792,7 +792,7 @@
   "src/data/pypsaReplay.js",
   "scripts/qa-pypsa.mjs",
   "scripts/qa-twins.mjs",
-  "scripts/qa-kardashevs.mjs",
+  "scripts/qa-kardashev.mjs",
   "src/standalone/layerSources.js",
   "src/app/constructCatalog.test.mjs",
   "src/app/surfaceServices.js",

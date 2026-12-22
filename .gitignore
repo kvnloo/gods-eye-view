@@ -32,3 +32,6 @@ pinokio/.installed
 
 # Transient: a release interrupted mid-assembly (npm run changelog recovers it)
 changelog.d/.assembling/
+
+# Generated research pack, kept local
+/public/kardashev/replay.json
